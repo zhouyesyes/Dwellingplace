@@ -128,7 +128,7 @@ function copySong(song, event) {
           <span class="album-hub" aria-hidden="true" />
         </span>
       </button>
-      <p class="music-caption">{{ current ? (playing ? '正在播放 · ' + current.artist : current.title) : '选首歌，在这里慢慢听。' }}</p>
+      <p class="music-caption">{{ current?.title || '选首歌，在这里慢慢听。' }}</p>
     </div>
     <div ref="lyricBox" class="music-lyrics" tabindex="0" aria-label="歌词" @wheel.passive="browseLyrics" @touchmove.passive="browseLyrics" @pointerdown="browseLyrics" @keydown="browseLyrics">
       <p v-for="(line, i) in lyrics" :key="i" :class="{ current: i === currentLine }" :aria-current="i === currentLine ? 'true' : undefined">{{ line.text }}</p>
@@ -137,7 +137,7 @@ function copySong(song, event) {
     <label class="music-seek" :class="{ disabled: !duration }" :style="{ '--music-progress': (duration ? Math.max(0, Math.min(100, elapsed / duration * 100)) : 0) + '%', '--music-ratio': duration ? Math.max(0, Math.min(1, elapsed / duration)) : 0 }">
       <span class="sr-only">播放进度</span>
       <input type="range" min="0" max="1000" :value="duration ? elapsed / duration * 1000 : 0" :disabled="!duration" @input="player.seek(Number($event.target.value) / 1000)">
-      <span class="music-progress-star" aria-hidden="true">*</span>
+      <span class="music-progress-star" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 2v12M2.8 5l10.4 6m0-6L2.8 11" /></svg></span>
     </label>
     <div class="music-time"><span>{{ time(elapsed) }}</span><span>{{ time(duration) }}</span></div>
     <div class="music-controls">

@@ -113,13 +113,15 @@
 .music-surface.compact .music-lyrics { text-align: center; }
 .music-eyebrow { margin: 0 0 20px; text-align: center; color: var(--shell-muted); font-size: .69rem; letter-spacing: .22em; line-height: 1.6; }
 .music-seek { position: relative; display: block; height: 28px; margin: -10px 0; }
-.music-seek::before { content: ''; position: absolute; left: 9px; right: 9px; top: 13px; height: 2px; border-radius: 2px; background: linear-gradient(to right, var(--shell-orange) var(--music-progress, 0%), var(--shell-line) var(--music-progress, 0%)); pointer-events: none; }
-.music-seek input { appearance: none; -webkit-appearance: none; position: relative; z-index: 1; width: 100%; height: 28px; margin: 0; padding: 0; border: 0; display: block; background: transparent; cursor: pointer; }
-.music-seek input::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 18px; height: 28px; border: 0; background: transparent; }
-.music-seek input::-moz-range-thumb { width: 18px; height: 28px; border: 0; background: transparent; }
+.music-seek::before { content: ''; position: absolute; left: 9px; right: 9px; top: 50%; transform: translateY(-50%); height: 2px; border-radius: 2px; background: linear-gradient(to right, var(--shell-orange) var(--music-progress, 0%), var(--shell-line) var(--music-progress, 0%)); pointer-events: none; }
+.music-seek input { appearance: none; -webkit-appearance: none; position: relative; z-index: 1; width: 100%; height: 28px; margin: 0; padding: 0; border: 0; display: block; opacity: 0; background: transparent; box-shadow: none; cursor: pointer; }
+.music-seek input::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 18px; height: 28px; border: 0; background: transparent; box-shadow: none; }
+.music-seek input::-moz-range-thumb { width: 18px; height: 28px; border: 0; background: transparent; box-shadow: none; }
 .music-seek input::-moz-range-track { background: transparent; border: 0; }
-.music-progress-star { position: absolute; left: calc(9px + (100% - 18px) * var(--music-ratio, 0)); top: 50%; width: 18px; height: 18px; display: grid; place-items: center; transform: translate(-50%, -50%); font: 24px/1 "Qisuo Typewriter", monospace; color: var(--shell-orange); pointer-events: none; }
-.music-seek:focus-within { outline: 2px solid var(--shell-orange); outline-offset: 3px; border-radius: 5px; }
+/* 图形的中心与轨道共用 50%，不再受字体基线或系统滑块外观影响。 */
+.music-progress-star { position: absolute; left: calc(9px + (100% - 18px) * var(--music-ratio, 0)); top: 50%; width: 18px; height: 18px; display: block; transform: translate(-50%, -50%); margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--shell-orange); pointer-events: none; }
+.music-progress-star svg { display: block; width: 100%; height: 100%; }
+.music-seek:has(input:focus-visible) { outline: 2px solid var(--shell-orange); outline-offset: 3px; border-radius: 5px; }
 .music-seek.disabled { opacity: .5; }
 .music-time { display: flex; justify-content: space-between; margin-top: 8px; color: var(--shell-muted); font-size: 0.71rem; }
 .music-controls { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); justify-items: center; align-items: center; margin: 17px 0 0; }
@@ -129,6 +131,12 @@
 .music-controls button:disabled { opacity: .5; }
 .music-surface.compact { padding: 55px 18px 25px; overflow: hidden; }
 .compact .music-album { --album-size: 218px; border-radius: 32px; }
+/* 窄抽屉使用更小的可见按钮，避免五个控件挤成一条。 */
+.compact .music-controls { grid-template-columns: repeat(2, minmax(0, 1fr)) 32px repeat(2, minmax(0, 1fr)); column-gap: 4px; }
+.compact .music-controls button { width: 28px; height: 30px; border-radius: 8px; font-size: 1.25rem; }
+.compact .music-controls .music-play { width: 32px; height: 32px; }
+.compact .music-controls svg { width: 13px; height: 13px; }
+.compact .music-controls .music-play svg { width: 12px; height: 12px; }
 .compact .song-info strong { font-size: .8rem; }
 .compact .song-info small { font-size: .68rem; }
 .compact .album-info { gap: 4px; }
