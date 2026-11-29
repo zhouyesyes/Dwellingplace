@@ -59,6 +59,14 @@ watch(currentLine, () => { if (!browseTimer) followLyric(); }, { flush: "post" }
 onMounted(followLyric);
 onBeforeUnmount(() => clearTimeout(browseTimer));
 const modeName = computed(() => ({ all: "列表循环", one: "单曲循环", shuffle: "随机播放" })[playback.value.mode || "all"]);
+const sleepUntil = computed(() => { musicRevision.value; return player.sleepUntil(); });
+const sleepLabel = computed(() => sleepUntil.value
+  ? new Date(sleepUntil.value).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) + " 暂停"
+  : "定时暂停");
+function setSleepTimer(event) {
+  player.setSleepTimer(Number(event.target.value));
+  event.target.value = "";
+}
 const time = n => Math.floor(n / 60) + ":" + String(Math.floor(n % 60)).padStart(2, "0");
 function search() {
   searchedQuery = query.value.trim();
@@ -155,6 +163,11 @@ function copySong(song, event) {
     <div v-if="current" class="music-source">
       <p v-if="musicStatus" class="music-status" role="status">{{ musicStatus }}</p>
       <button type="button" @click="player.skipSource()">切换音源</button>
+      <select class="music-sleep" aria-label="定时暂停" @change="setSleepTimer">
+        <option value="" disabled selected>{{ sleepLabel }}</option>
+        <option v-for="minutes in [15, 30, 45, 60, 90]" :key="minutes" :value="minutes">{{ minutes }} 分钟后暂停</option>
+        <option v-if="sleepUntil" value="0">取消定时</option>
+      </select>
     </div>
     <div v-if="queueOpen" class="music-queue">
       <div class="queue-tracks">

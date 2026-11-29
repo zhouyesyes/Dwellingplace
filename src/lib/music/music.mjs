@@ -427,7 +427,7 @@ export const lineAt = (lrc, sec) => { let cur = -1; for (let i = 0; i < lrc.leng
 
 // Candidate lookup is concurrent across platforms, including a fresh catalog lookup
 // so an old playlist ID does not prevent finding the currently playable recording.
-function parallelSourceRace(track,{signal,platform,cached}={}) {
+function parallelSourceRace(track,{signal,platform,cached,onResult}={}) {
     const netIds=new Set();
     const net=async(t,emit,signal)=>{
         const identity=String(t.id);if(netIds.has(identity))return;netIds.add(identity);
@@ -484,7 +484,7 @@ function parallelSourceRace(track,{signal,platform,cached}={}) {
         }catch{/* Native and typed-audio recovery both failed for this candidate. */}
         finally{clearTimeout(timer);signal.removeEventListener('abort',abort);}
         if(url)URL.revokeObjectURL(url);return null;
-    },{signal});
+    },{signal,onResult});
 }
 
 // 播放器：一个真的 <audio>，不随界面重画；界面每秒问它一次进度
@@ -496,7 +496,24 @@ export function createPlayer({ load, save, onChange, onStart, resumePosition, on
     let skipTimer=0;const failedTracks=new Set();
     const trackIdentity=t=>`${t.src||'netease'}:${t.id||t.title}`;
     let playRevision=0,fallbackJob=null,fallbackRevision=-1,recoveryFailed=false,resolving=false,sourceTrack=null;
-    let raceController,sourceRace,sourceDisposer,manualSwitch=false;const excludedSources=new Set();
+    let raceController,sourceRace,sourceDisposer,manualSwitch=false;
+    let excludedSources=new Set();
+    const shuffleRounds=new WeakMap();
+    const shuffleKey=t=>norm(t.title)&&norm(t.artist)?JSON.stringify([norm(t.title),norm(t.artist)]):trackIdentity(t);
+    function shuffleNext(playlist,candidates) {
+        const used=shuffleRounds.get(playlist)||new Set();
+        const current=playlist.list[playlist.idx];
+        if(current)used.add(shuffleKey(current));
+        let available=candidates.filter(index=>!used.has(shuffleKey(playlist.list[index])));
+        if(!available.length){
+            used.clear();
+            available=candidates.filter(index=>!current||shuffleKey(playlist.list[index])!==shuffleKey(current));
+            if(!available.length)available=candidates;
+        }
+        shuffleRounds.set(playlist,used);
+        const unique=[...new Map(available.map(index=>[shuffleKey(playlist.list[index]),index])).values()];
+        return unique[Math.floor(Math.random()*unique.length)];
+    }
     let stopWait=null,cancelAudioAttempt=null;
     const waitStep=async(promise,cancel=()=>{})=>{
         let interrupt;
@@ -533,7 +550,7 @@ export function createPlayer({ load, save, onChange, onStart, resumePosition, on
         lrcFor=key;lyricJobKey=key;
         lyricOf(track).then(lines=>{if(current()&&lrcFor===key){lrc=lines;onChange?.('state');}}).catch(()=>{}).finally(()=>{if(current()&&lyricJobKey===key)lyricJobKey='';});
     }
-    async function play(i,{continueFailures=false,playlist=st(),position=0,platform}={}) {
+    async function play(i,{continueFailures=false,playlist=st(),position=0,platform,switching=false}={}) {
         clearTimeout(skipTimer);if(!continueFailures)failedTracks.clear();
         const s = playlist;
         if (i != null) { s.idx = Math.max(0, Math.min(s.list.length - 1, i)); save(); }
@@ -545,8 +562,13 @@ export function createPlayer({ load, save, onChange, onStart, resumePosition, on
         const age = Date.now() - last?.at;
         cachedSource = last && !last.track?.qqPreview && (preferredPlatform || selectedPlatform === last.platform)
             && /^https?:/.test(last.url) && age >= 0 && age < SOURCE_CACHE_MS ? last : null;
-        manualSwitch=false;
-        const revision=++playRevision;stopWait?.();clearTimeout(dog);raceController?.abort();sourceRace=null;releaseSource();excludedSources.clear();
+        manualSwitch=switching;
+        if(!switching || playing!==t)excludedSources=new Set();
+        if(s.mode==='shuffle'){
+            if(!shuffleRounds.has(s))shuffleRounds.set(s,new Set());
+            shuffleRounds.get(s).add(shuffleKey(t));
+        }
+        const revision=++playRevision;stopWait?.();clearTimeout(dog);raceController?.abort();sourceRace=null;releaseSource();
         delete audio.dataset.tried;delete audio.dataset.src;recoveryFailed=false;resolving=true;sources=[];srcIdx=0;sourceTrack=t;
         media.prepare();
         playing = t; swapped = false;
@@ -568,11 +590,11 @@ export function createPlayer({ load, save, onChange, onStart, resumePosition, on
     const next = (auto) => {
         const s = st(); if (!s.list.length) return;
         if (s.mode === 'one' && auto) { audio.currentTime = 0; audio.play().catch(() => {}); return; }
-        s.idx = s.mode === 'shuffle' ? Math.floor(Math.random() * s.list.length) : (s.idx + 1) % s.list.length;
+        s.idx = s.mode === 'shuffle' ? shuffleNext(s,s.list.map((_,index)=>index)) : (s.idx + 1) % s.list.length;
         save(); play();
     };
     const prev = () => { const s = st(); if (!s.list.length) return; s.idx = (s.idx - 1 + s.list.length) % s.list.length; save(); play(); };
-    audio.addEventListener('ended', () => next(true));
+    audio.addEventListener('ended', () => { if(!checkSleepTimer())next(true); });
     audio.addEventListener('loadedmetadata', () => {
         if (startAt && Number.isFinite(audio.duration) && startAt < audio.duration) audio.currentTime = startAt;
     });
@@ -596,7 +618,7 @@ export function createPlayer({ load, save, onChange, onStart, resumePosition, on
         if(failed)failedTracks.add(trackIdentity(failed));
         const candidates=Array.from({length:list.length},(_,offset)=>(s.idx+offset+1)%list.length).filter(index=>!failedTracks.has(trackIdentity(list[index])));
         if(candidates.length){
-            const index=s.mode==='shuffle'?candidates[Math.floor(Math.random()*candidates.length)]:candidates[0],target=list[index];
+            const index=s.mode==='shuffle'?shuffleNext(s,candidates):candidates[0],target=list[index];
             onStatus('这首暂时放不了，正在跳到下一首…');onChange?.('info',`《${failed?.title||'当前歌曲'}》暂时放不了，跳过这首`);
             skipTimer=setTimeout(()=>{if(playRevision===revision&&recoveryFailed){const live=st(),index=live.list.indexOf(target);if(live===s&&index>=0)play(index,{continueFailures:true});}},0);
         }else{onStatus(status);onChange?.('error',failedTracks.size>1?'歌单里的歌曲都暂时放不了，点播放可重新检测':message);}
@@ -608,7 +630,13 @@ export function createPlayer({ load, save, onChange, onStart, resumePosition, on
         const current=()=>playing===t&&playRevision===revision;
         const work=(async()=>{
             while(current()){
-                if(!sourceRace){raceController?.abort();raceController=new AbortController();sourceRace=parallelSourceRace(t,{signal:raceController.signal,platform:selectedPlatform || preferredPlatform,cached:cachedSource});}
+                if(!sourceRace){
+                    raceController?.abort();raceController=new AbortController();
+                    const attempts=excludedSources;
+                    sourceRace=parallelSourceRace(t,{signal:raceController.signal,platform:selectedPlatform || preferredPlatform,cached:cachedSource,onResult:(entry,result)=>{
+                        if(result==='unavailable')attempts.add(entry.u);
+                    }});
+                }
                 const platform = selectedPlatform || preferredPlatform;
                 onStatus(platform?'正在检测'+where(platform)+'音源…':'正在并行检测网易云 / QQ 音源…');
                 const round=new AbortController();
@@ -625,6 +653,7 @@ export function createPlayer({ load, save, onChange, onStart, resumePosition, on
                     }
                     if(manualSwitch){
                         manualSwitch=false;
+                        if(!audio.src)recoveryFailed=true;
                         onStatus('这首歌没有其他可用音源');
                         return;
                     }
@@ -636,11 +665,10 @@ export function createPlayer({ load, save, onChange, onStart, resumePosition, on
                 if(!swapped)for(const key of ['qqQuality','qqPreview','qqRequestedQuality'])if(sourceTrack[key]!==undefined)t[key]=sourceTrack[key];
                 sources=[{...winner,k:winner.cacheKey||winner.k}];srcIdx=0;
                 refreshPresentation(sourceTrack);onStatus('音源已就绪 · '+where());
-                if(manualSwitch && audio.readyState)startAt=audio.currentTime;
-                manualSwitch=false;
                 audio.src=winner.u;audio.dataset.src=winner.remoteUrl||winner.u;audio.dataset.id=sourceTrack.id;
                 if(await startAudio()){
                     if(!current())return;
+                    manualSwitch=false;
                     if (!audio.paused) startAt = 0;
                     failedTracks.clear();raceController?.abort();sourceRace=null;onChange?.();return;
                 }
@@ -674,14 +702,30 @@ export function createPlayer({ load, save, onChange, onStart, resumePosition, on
     audio.addEventListener('error', () => { clearTimeout(dog); if (audio.src&&!recoveryFailed&&!resolving&&!cancelAudioAttempt) fallback(); });
     audio.addEventListener('play', () => onChange?.('state'));
     audio.addEventListener('pause', () => onChange?.('state'));
-    const pausePlayback=()=>{manualSwitch=false;clearTimeout(skipTimer);playRevision++;stopWait?.();resolving=false;clearTimeout(dog);audio.pause();};
+    const pausePlayback=()=>{manualSwitch=false;clearTimeout(skipTimer);playRevision++;stopWait?.();raceController?.abort();sourceRace=null;resolving=false;clearTimeout(dog);audio.pause();};
     const resume = async () => {
         if (recoveryFailed || audio.error || !audio.src || !playing) return play(undefined, { position: resumePosition?.(playing || cur()), platform: selectedPlatform || undefined });
         media.prepare();
         if(!await startAudio())return fallback();
     };
     const media = attachMediaSession(audio,{track:()=>playing,play:resume,next:()=>next(false),prev});
+    let sleepUntil=0,sleepTimer=0;
+    function checkSleepTimer() {
+        if(!sleepUntil||Date.now()<sleepUntil)return;
+        setSleepTimer(0);
+        pausePlayback();
+        onStatus('定时已到，已暂停');
+        return true;
+    }
+    function setSleepTimer(minutes) {
+        clearTimeout(sleepTimer);
+        sleepUntil=minutes>0?Date.now()+minutes*60000:0;
+        if(sleepUntil)sleepTimer=setTimeout(checkSleepTimer,minutes*60000);
+        onChange?.('state');
+    }
+    audio.addEventListener('timeupdate', checkSleepTimer);
     document.addEventListener('visibilitychange', () => {
+        checkSleepTimer();
         clearTimeout(dog);
         if (!document.hidden && !audio.paused && audio.readyState < 2) watch();
     });
@@ -695,17 +739,18 @@ export function createPlayer({ load, save, onChange, onStart, resumePosition, on
         onStatus('');onChange?.();
     }
     return {
-        audio, play, next, prev, stop,
+        audio, play, next, prev, stop, setSleepTimer, sleepUntil:()=>sleepUntil,
         source:()=>({platform:sourcePlatform,preview:sourcePreview}),
         skipSource() {
             if(!playing || recoveryFailed){
                 const track=playing || cur();
-                if(track)return play(undefined,{position:resumePosition?.(track),platform:''});
+                if(track)return play(undefined,{position:resumePosition?.(track),platform:'',switching:true});
                 return;
             }
             if(resolving || manualSwitch)return;
             clearTimeout(skipTimer);
             clearTimeout(dog);
+            startAt=audio.readyState?audio.currentTime:resumePosition?.(playing)||0;
             selectedPlatform='';preferredPlatform='';cachedSource=null;
             raceController?.abort();sourceRace=null;
             // 旧收藏可能只有缓存地址，仍需避开它对应的接口。
@@ -730,6 +775,6 @@ export function createPlayer({ load, save, onChange, onStart, resumePosition, on
             return i;
         },
         remove(i, s = st()) { if(!Number.isInteger(i)||!s.list[i])return;const removed=s.list.splice(i,1)[0];if(i<s.idx)s.idx--;s.idx=Math.max(0,Math.min(s.idx,s.list.length-1));if(playing===removed)stop();save();onChange?.(); },
-        mode() { const s = st(); s.mode = { all: 'one', one: 'shuffle', shuffle: 'all' }[s.mode || 'all']; save(); onChange?.(); },
+        mode() { const s = st(); s.mode = { all: 'one', one: 'shuffle', shuffle: 'all' }[s.mode || 'all']; shuffleRounds.delete(s); save(); onChange?.(); },
     };
 }
