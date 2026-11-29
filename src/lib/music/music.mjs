@@ -529,7 +529,7 @@ export function createPlayer({ load, save, onChange, onStart, resumePosition, on
         try{result=await waitStep(attempt.promise,attempt.cancel);}
         finally{if(cancelAudioAttempt===attempt.cancel)cancelAudioAttempt=null;}
         if(revision!==playRevision)return true;
-        if(result==='blocked'){clearTimeout(dog);onStatus('点播放键继续');onChange?.('error','点一下播放键继续');return true;}
+        if(result==='blocked'){clearTimeout(dog);media.release();onStatus('点播放键继续');onChange?.('error','点一下播放键继续');return true;}
         if(result==='timeout')onStatus('这个来源加载超时，正在换源…');
         if(result==='playing'){watch();return true;}
         clearTimeout(dog);return false;
@@ -610,6 +610,7 @@ export function createPlayer({ load, save, onChange, onStart, resumePosition, on
         if(recoveryFailed)return;recoveryFailed=true;clearTimeout(dog);releaseSource();raceController?.abort();sourceRace=null;
         audio.pause();audio.removeAttribute('src');audio.load();
         if(selectedPlatform){
+            media.release();
             onStatus(where(selectedPlatform)+'暂时放不了，可以再换一个音源。');
             onChange?.('state');
             return;
@@ -621,7 +622,7 @@ export function createPlayer({ load, save, onChange, onStart, resumePosition, on
             const index=s.mode==='shuffle'?shuffleNext(s,candidates):candidates[0],target=list[index];
             onStatus('这首暂时放不了，正在跳到下一首…');onChange?.('info',`《${failed?.title||'当前歌曲'}》暂时放不了，跳过这首`);
             skipTimer=setTimeout(()=>{if(playRevision===revision&&recoveryFailed){const live=st(),index=live.list.indexOf(target);if(live===s&&index>=0)play(index,{continueFailures:true});}},0);
-        }else{onStatus(status);onChange?.('error',failedTracks.size>1?'歌单里的歌曲都暂时放不了，点播放可重新检测':message);}
+        }else{media.release();onStatus(status);onChange?.('error',failedTracks.size>1?'歌单里的歌曲都暂时放不了，点播放可重新检测':message);}
     }
     async function fallback() {
         const t=playing,revision=playRevision;if(!t||recoveryFailed)return;
@@ -653,7 +654,7 @@ export function createPlayer({ load, save, onChange, onStart, resumePosition, on
                     }
                     if(manualSwitch){
                         manualSwitch=false;
-                        if(!audio.src)recoveryFailed=true;
+                        if(!audio.src){recoveryFailed=true;media.release();}
                         onStatus('这首歌没有其他可用音源');
                         return;
                     }
@@ -702,13 +703,13 @@ export function createPlayer({ load, save, onChange, onStart, resumePosition, on
     audio.addEventListener('error', () => { clearTimeout(dog); if (audio.src&&!recoveryFailed&&!resolving&&!cancelAudioAttempt) fallback(); });
     audio.addEventListener('play', () => onChange?.('state'));
     audio.addEventListener('pause', () => onChange?.('state'));
-    const pausePlayback=()=>{manualSwitch=false;clearTimeout(skipTimer);playRevision++;stopWait?.();raceController?.abort();sourceRace=null;resolving=false;clearTimeout(dog);audio.pause();};
+    const pausePlayback=()=>{manualSwitch=false;clearTimeout(skipTimer);playRevision++;stopWait?.();raceController?.abort();sourceRace=null;resolving=false;clearTimeout(dog);audio.pause();media.release();};
     const resume = async () => {
         if (recoveryFailed || audio.error || !audio.src || !playing) return play(undefined, { position: resumePosition?.(playing || cur()), platform: selectedPlatform || undefined });
         media.prepare();
         if(!await startAudio())return fallback();
     };
-    const media = attachMediaSession(audio,{track:()=>playing,play:resume,next:()=>next(false),prev});
+    const media = attachMediaSession(audio,{track:()=>playing,play:resume,pause:pausePlayback,next:()=>next(false),prev});
     let sleepUntil=0,sleepTimer=0;
     function checkSleepTimer() {
         if(!sleepUntil||Date.now()<sleepUntil)return;
@@ -734,7 +735,7 @@ export function createPlayer({ load, save, onChange, onStart, resumePosition, on
         manualSwitch=false;
         selectedPlatform = ''; preferredPlatform = ''; cachedSource = null;
         clearTimeout(skipTimer);failedTracks.clear();playRevision++;presentationRevision++;stopWait?.();raceController?.abort();sourceRace=null;releaseSource();resolving=false;recoveryFailed=false;sourceTrack=null;playing=null;confirmedSource='';sourcePlatform='';sourcePreview=false;sources=[];srcIdx=0;lrc=[];lrcFor='';clearTimeout(dog);
-        audio.pause();audio.removeAttribute('src');delete audio.dataset.src;delete audio.dataset.id;delete audio.dataset.tried;audio.load();
+        audio.pause();media.release();audio.removeAttribute('src');delete audio.dataset.src;delete audio.dataset.id;delete audio.dataset.tried;audio.load();
         try { if(navigator.mediaSession)navigator.mediaSession.metadata=null; } catch { /* Optional host API. */ }
         onStatus('');onChange?.();
     }
