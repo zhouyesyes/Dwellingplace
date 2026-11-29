@@ -1,6 +1,15 @@
 // 返回上一页；如果是直接打开的页面（没有上一页），就回到指定页面
+export const navigationArea = path => {
+  const first = String(path || "/").split(/[?#]/)[0].split("/")[1];
+  if (["chat", "group"].includes(first)) return "chat";
+  if (["books", "read"].includes(first)) return "books";
+  return first || "home";
+};
 export function goBack(router, fallback) {
-  if (window.history.state?.back) router.back();
+  if (fallback === "/" || router.currentRoute.value.path === fallback) return router.replace("/");
+  const back = window.history.state?.back;
+  // 抽屉切换过区域后，返回只在当前区域内走，不绕回以前打开的别处。
+  if (back && navigationArea(back) === navigationArea(router.currentRoute.value.path)) router.back();
   else router.replace(fallback);
 }
 

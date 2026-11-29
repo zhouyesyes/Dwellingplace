@@ -1,4 +1,5 @@
 <script setup>
+import GlobalMenu from "../components/GlobalMenu.vue";
 // 小世界：他的像素小屋。点点房间里的东西，他和小东西们会有反应
 import { ref, computed, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -103,6 +104,7 @@ const goChat = () => router.push(`/chat/${role.value.id}`);
 <template>
   <div v-if="role" class="page">
     <header class="head">
+      <GlobalMenu />
       <button class="icon-btn" aria-label="返回" @click="exit"><Icon name="back" /></button>
       <h1>{{ role.name }} 的小世界</h1>
     </header>

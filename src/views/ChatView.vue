@@ -36,6 +36,7 @@ import { startRecording, voiceAttachment, speak, ttsReady } from "../lib/media.j
 import VoiceBubble from "../components/VoiceBubble.vue";
 import { WHERE } from "../lib/crabBook.js";
 import WorldDrawer from "../components/WorldDrawer.vue";
+import { homeDrawerOpen } from "../lib/homeShell.js";
 import { unreadMessages } from "../lib/inbox.js";
 
 import SummaryInfo from "../components/memory/SummaryInfo.vue";
@@ -940,7 +941,7 @@ function clearGroupAvatar() {
   if (activeGroup.value.avatar) deleteImage(activeGroup.value.avatar);
   activeGroup.value.avatar = null;
 }
-const worldOpen = ref(false); // 小世界：右边滑出来的半边
+const worldOpen = homeDrawerOpen; // 所有页面共用同一个抽屉开关
 const searchOpen = ref(false); // 搜聊天：也是右边半边
 const smallWorld = () => (worldOpen.value = true);
 const back = () => goBack(router, "/");

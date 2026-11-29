@@ -1,4 +1,5 @@
 <script setup>
+import GlobalMenu from "../components/GlobalMenu.vue";
 // 他自己的邮箱：笔友列表 + 下面一个小对话框（只在这里能用邮箱工具）
 import { ref, computed, onMounted, nextTick, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -97,6 +98,7 @@ onMounted(() => { loadPals(); loadMsgs(); });
 <template>
   <div v-if="role" class="page mail">
     <header class="head">
+      <GlobalMenu />
       <button class="icon-btn" @click="back"><Icon name="back" /></button>
       <div class="grow">
         <h1>{{ role.name }} 的邮箱</h1>

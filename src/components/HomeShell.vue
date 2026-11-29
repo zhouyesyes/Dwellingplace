@@ -30,7 +30,7 @@ const groupName = t => t.id === GROUP_TID ? store.group.name : (t.name || t.titl
 function go(path) {
   homeDrawerOpen.value = false;
   if (router.currentRoute.value.fullPath === path) window.scrollTo(0, 0);
-  else router.push(path);
+  else router.replace(path);
 }
 function openRole(role) { go("/chat/" + role.id); }
 function add(kind) { adding.value = kind; addOpen.value = false; name.value = ""; selected.value = store.roles.map(r => r.id); }

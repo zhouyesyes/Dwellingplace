@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, watch } from "vue";
 import { useRoute } from "vue-router";
 import WorldDrawer from "./components/WorldDrawer.vue";
 import Icon from "./components/Icon.vue";
@@ -9,12 +9,13 @@ import FullEditor from "./components/FullEditor.vue";
 import { store } from "./store/index.js";
 import { toastText } from "./lib/toast.js";
 
+import { homeDrawerOpen } from "./lib/homeShell.js";
 import { fileActivity } from "./lib/filePicker.js";
 
 const route = useRoute();
 const tab = computed(() => route.meta.tab);
-const worldOpen = ref(false);
-watch(() => route.path, () => { worldOpen.value = false; });
+const worldOpen = homeDrawerOpen;
+watch(() => route.path, () => { worldOpen.value = false; }, { flush: "sync" });
 
 // iPhone：聊天页是整屏固定的，键盘弹出时 iOS 会把整页（window / visualViewport）顶上去，
 // 键盘收起后有时不复原：顶栏不见了、下面空一截、触摸位置和画面对不上，输入框点不动。
@@ -82,8 +83,8 @@ watch(() => store.settings.fontSize, size => {
     <component :is="Component" :key="inChat() ? route.path : undefined" />
   </RouterView>
   <Foreground v-if="tab" />
-  <button v-if="tab && tab !== 'home'" class="icon-btn public-drawer-button" :class="{ 'bench-menu': tab === 'bench' }" aria-label="打开抽屉" @click="worldOpen = true"><Icon name="menu" /></button>
-  <WorldDrawer v-if="tab && tab !== 'home'" :open="worldOpen" @close="worldOpen = false" />
+  <button v-if="tab" class="icon-btn public-drawer-button" :class="{ 'bench-menu': tab === 'bench' }" aria-label="打开抽屉" @click="worldOpen = true"><Icon name="menu" /></button>
+  <WorldDrawer v-if="!inChat()" :open="worldOpen" @close="worldOpen = false" />
   <Cropper />
   <FullEditor />
   <!-- 选图时不再盖一层「请在相册中选择」，只在处理图片的那一会儿提示一下 -->

@@ -1,4 +1,5 @@
 <script setup>
+import GlobalMenu from "../components/GlobalMenu.vue";
 // 信箱的大页面：从上往下看进信盒子，点一封拆开看；右上角写信（先挑信纸）
 import { ref, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -65,6 +66,7 @@ async function send(callHim) {
 <template>
   <div class="letters">
     <header class="head">
+      <GlobalMenu />
       <button class="icon-btn" aria-label="返回" @click="goBack(router, `/chat/${rid}`)"><Icon name="back" /></button>
       <div class="grow title">
         <h1>Letters</h1>

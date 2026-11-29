@@ -1,4 +1,5 @@
 <script setup>
+import GlobalMenu from "../components/GlobalMenu.vue";
 // 共读室：两页——书（封面一格格排着，下面写读到百分之几）、读书统计。
 // 点封面去读；长按（或「…」里的整理）看这本书的卡片：进度、评分、读后感、换封面
 import { ref, computed } from "vue";
@@ -97,6 +98,7 @@ const finished = computed(() => books.value.filter(b => b.mine).length);
 <template>
   <div class="room">
     <header class="head">
+      <GlobalMenu />
       <button class="icon-btn" aria-label="返回" @click="goBack(router, '/')"><Icon name="back" /></button>
       <div class="acts">
         <button class="icon-btn" aria-label="讨论室" @click="router.push('/books/talk/hall')"><Icon name="chat" /></button>

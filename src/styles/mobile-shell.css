@@ -111,13 +111,19 @@
 .music-lyrics .current { color: var(--shell-orange); font-size: 0.93rem; font-weight: 600; }
 .music-lyrics .lyric-empty { height: 100%; }
 .music-surface.compact .music-lyrics { text-align: center; }
-.music-seek { display: block; }
-.music-seek input { appearance: none; -webkit-appearance: none; width: 100%; height: 3px; margin: 0; padding: 0; border: 0; border-radius: 3px; display: block; background: linear-gradient(to right, var(--shell-orange) var(--music-progress, 0%), var(--shell-line) var(--music-progress, 0%)); }
-.music-seek input::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--shell-orange); }
-.music-seek input::-moz-range-thumb { width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--shell-orange); }
+.music-eyebrow { margin: 0 0 20px; text-align: center; color: var(--shell-muted); font-size: .69rem; letter-spacing: .22em; line-height: 1.6; }
+.music-seek { position: relative; display: block; height: 28px; margin: -10px 0; }
+.music-seek::before { content: ''; position: absolute; left: 9px; right: 9px; top: 13px; height: 2px; border-radius: 2px; background: linear-gradient(to right, var(--shell-orange) var(--music-progress, 0%), var(--shell-line) var(--music-progress, 0%)); pointer-events: none; }
+.music-seek input { appearance: none; -webkit-appearance: none; position: relative; z-index: 1; width: 100%; height: 28px; margin: 0; padding: 0; border: 0; display: block; background: transparent; cursor: pointer; }
+.music-seek input::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 18px; height: 28px; border: 0; background: transparent; }
+.music-seek input::-moz-range-thumb { width: 18px; height: 28px; border: 0; background: transparent; }
+.music-seek input::-moz-range-track { background: transparent; border: 0; }
+.music-progress-star { position: absolute; left: calc(9px + (100% - 18px) * var(--music-ratio, 0)); top: 50%; width: 18px; height: 18px; display: grid; place-items: center; transform: translate(-50%, -50%); font: 24px/1 "Qisuo Typewriter", monospace; color: var(--shell-orange); pointer-events: none; }
+.music-seek:focus-within { outline: 2px solid var(--shell-orange); outline-offset: 3px; border-radius: 5px; }
+.music-seek.disabled { opacity: .5; }
 .music-time { display: flex; justify-content: space-between; margin-top: 8px; color: var(--shell-muted); font-size: 0.71rem; }
 .music-controls { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); justify-items: center; align-items: center; margin: 17px 0 0; }
-.music-controls button { border: 0; background: none; color: var(--shell-orange); width: 32px; height: 36px; display: grid; place-items: center; padding: 0; line-height: 1; font-size: 1.64rem; }
+.music-controls button { border: 0; background: color-mix(in srgb, var(--shell-muted) 12%, var(--shell-paper)); border-radius: 11px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--card) 75%, transparent); color: var(--shell-ink); width: 40px; height: 40px; display: grid; place-items: center; padding: 0; line-height: 1; font-size: 1.64rem; }
 .music-controls .music-play svg { display: block; }
 .music-controls .music-play { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--shell-orange); color: #fffaf6; font-size: 1rem; }
 .music-controls button:disabled { opacity: .5; }
@@ -298,3 +304,7 @@ html:has(.home-shell:not(.compact))::-webkit-scrollbar,
 }
 .background-row button:first-child { flex: 1; }
 .background-row .background-delete { justify-content: center; min-width: 30px; }
+
+/* 自绘页头的菜单与返回并排放置，右侧操作仍靠右。 */
+.head:has(> .global-menu) { justify-content: flex-start; gap: 8px; }
+.head:has(> .global-menu) > .acts { margin-left: auto; }

@@ -115,6 +115,7 @@ function copySong(song, event) {
 </script>
 <template>
   <section class="music-surface" :class="{ compact }" aria-label="公共音乐播放器">
+    <p class="music-eyebrow">OUR LITTLE SOUNDTRACK</p>
     <div class="music-heading">
       <button class="music-album" :class="{ playing }" :aria-pressed="playing" :aria-label="(playing ? '暂停' : '播放') + '：' + (current?.title || '音乐')" :disabled="!playback.list.length" @click="player.toggle()">
         <span class="album-info">
@@ -133,7 +134,11 @@ function copySong(song, event) {
       <p v-for="(line, i) in lyrics" :key="i" :class="{ current: i === currentLine }" :aria-current="i === currentLine ? 'true' : undefined">{{ line.text }}</p>
       <p v-if="!lyrics.length" class="lyric-empty">{{ loadingLyrics ? "正在加载歌词…" : current ? "暂无歌词" : "选首歌，在这里慢慢听。" }}</p>
     </div>
-    <label class="music-seek"><span class="sr-only">播放进度</span><input type="range" min="0" max="1000" :value="duration ? elapsed / duration * 1000 : 0" :disabled="!duration" :style="{ '--music-progress': (duration ? Math.min(100, elapsed / duration * 100) : 0) + '%' }" @input="player.seek(Number($event.target.value) / 1000)"></label>
+    <label class="music-seek" :class="{ disabled: !duration }" :style="{ '--music-progress': (duration ? Math.max(0, Math.min(100, elapsed / duration * 100)) : 0) + '%', '--music-ratio': duration ? Math.max(0, Math.min(1, elapsed / duration)) : 0 }">
+      <span class="sr-only">播放进度</span>
+      <input type="range" min="0" max="1000" :value="duration ? elapsed / duration * 1000 : 0" :disabled="!duration" @input="player.seek(Number($event.target.value) / 1000)">
+      <span class="music-progress-star" aria-hidden="true">*</span>
+    </label>
     <div class="music-time"><span>{{ time(elapsed) }}</span><span>{{ time(duration) }}</span></div>
     <div class="music-controls">
       <button :aria-label="modeName + '，点击切换'" :title="modeName" @click="player.mode()"><span aria-hidden="true">{{ playback.mode === 'shuffle' ? '⤨' : playback.mode === 'one' ? '↻₁' : '↻' }}</span></button>

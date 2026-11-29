@@ -1,4 +1,5 @@
 <script setup>
+import GlobalMenu from "../components/GlobalMenu.vue";
 // 一篇笔记：纯文字，自动保存。点正文进入编辑。
 // 底下：他们挂的小纸条（她点好才改）
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
@@ -82,6 +83,7 @@ async function remove() {
 <template>
   <div v-if="note" class="page note">
     <header class="top">
+      <GlobalMenu />
       <button class="icon-btn" aria-label="返回" @click="back"><Icon name="back" /></button>
       <span class="crumb">{{ crumb }}</span>
       <button class="icon-btn" :aria-label="editing ? '完成' : '编辑'" @click="editing ? (editing = false, flushNote(id)) : startEdit()"><Icon :name="editing ? 'check' : 'edit'" /></button>

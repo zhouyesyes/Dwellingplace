@@ -1,4 +1,5 @@
 <script setup>
+import GlobalMenu from "../components/GlobalMenu.vue";
 // 读书：一章一章读。点一下 → 选中那一句（长按可以自己拖着选），下面出来一张小卡片：复制、划线、写想法、问问他。
 // 写了话的划线，句子照常连着读，只在那句下面划线；便利贴贴在这一段的末尾（你的黄、他的蓝）。
 // 一段里有几句都贴了：线尾标个小角标 1 2 3，便利贴上也标同一个数。同一句贴了三张以上就叠起来，点开再看。
@@ -768,6 +769,7 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { month: "numeric", day:
 <template>
   <div v-if="b" class="reader" :class="prefs.bg" :style="pageStyle" @pointerdown="act" @keydown="act">
     <header class="bar">
+      <GlobalMenu />
       <button class="icon-btn" aria-label="返回" @click="goBack(router, '/books')"><Icon name="back" /></button>
       <div class="t">
         <b>{{ b.title }}</b>
