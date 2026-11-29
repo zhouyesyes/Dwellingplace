@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, watch, onMounted, onBeforeUnmount } from "vue";
 import Icon from "./Icon.vue";
+import quietCover from "../assets/music/quiet-hours.svg";
 import { getMusicPlayer, activePlaylist, playingPlaylist, playFromPlaylist, musicLibrary, musicRevision, musicStatus, addPlaylist, savedPosition } from "../lib/musicPlayer.js";
 import { searchSongs, resolveCover, lyricOf, lineAt } from "../lib/music/music.mjs";
 import { toast } from "../lib/toast.js";
@@ -115,14 +116,24 @@ function copySong(song, event) {
 <template>
   <section class="music-surface" :class="{ compact }" aria-label="公共音乐播放器">
     <div class="music-heading">
-      <div class="record" :class="{ playing }"><div class="record-cover"><Icon name="music" :size="30" /><img v-if="current?.cover" :key="current.cover" :src="current.cover" alt="" referrerpolicy="no-referrer" @error="$event.target.hidden = true"></div></div>
-      <div class="song-info"><strong>{{ current?.title || "A little music" }}</strong><small>{{ current?.artist || "Your shared soundtrack" }}</small></div>
+      <button class="music-album" :class="{ playing }" :aria-pressed="playing" :aria-label="(playing ? '暂停' : '播放') + '：' + (current?.title || '音乐')" :disabled="!playback.list.length" @click="player.toggle()">
+        <span class="album-info">
+          <span class="album-equalizer" aria-hidden="true"><i /><i /><i /><i /><i /></span>
+          <span class="song-info"><small>{{ current?.artist || "Your shared soundtrack" }}</small><strong>{{ current?.title || "A little music" }}</strong></span>
+          <span class="album-time">{{ time(elapsed) }} / {{ time(duration) }}</span>
+        </span>
+        <span class="album-sleeve">
+          <img class="album-art" :src="current?.cover || quietCover" alt="" referrerpolicy="no-referrer" @error="$event.target.src = quietCover">
+          <span class="album-hub" aria-hidden="true" />
+        </span>
+      </button>
+      <p class="music-caption">{{ current ? (playing ? '正在播放 · ' + current.artist : current.title) : '选首歌，在这里慢慢听。' }}</p>
     </div>
     <div ref="lyricBox" class="music-lyrics" tabindex="0" aria-label="歌词" @wheel.passive="browseLyrics" @touchmove.passive="browseLyrics" @pointerdown="browseLyrics" @keydown="browseLyrics">
       <p v-for="(line, i) in lyrics" :key="i" :class="{ current: i === currentLine }" :aria-current="i === currentLine ? 'true' : undefined">{{ line.text }}</p>
       <p v-if="!lyrics.length" class="lyric-empty">{{ loadingLyrics ? "正在加载歌词…" : current ? "暂无歌词" : "选首歌，在这里慢慢听。" }}</p>
     </div>
-    <label class="music-seek"><span class="sr-only">播放进度</span><input type="range" min="0" max="1000" :value="duration ? elapsed / duration * 1000 : 0" :disabled="!duration" @input="player.seek(Number($event.target.value) / 1000)"></label>
+    <label class="music-seek"><span class="sr-only">播放进度</span><input type="range" min="0" max="1000" :value="duration ? elapsed / duration * 1000 : 0" :disabled="!duration" :style="{ '--music-progress': (duration ? Math.min(100, elapsed / duration * 100) : 0) + '%' }" @input="player.seek(Number($event.target.value) / 1000)"></label>
     <div class="music-time"><span>{{ time(elapsed) }}</span><span>{{ time(duration) }}</span></div>
     <div class="music-controls">
       <button :aria-label="modeName + '，点击切换'" :title="modeName" @click="player.mode()"><span aria-hidden="true">{{ playback.mode === 'shuffle' ? '⤨' : playback.mode === 'one' ? '↻₁' : '↻' }}</span></button>

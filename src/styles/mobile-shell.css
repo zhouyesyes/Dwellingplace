@@ -75,38 +75,57 @@
 .shell-form > div { display: flex; justify-content: end; gap: 12px; }
 .shell-form button { border: 0; padding: 9px 14px; border-radius: 9px; background: var(--shell-peach); color: var(--shell-ink); }
 .music-surface { position: relative; padding: 65px 24px 30px; margin: 20px 0 0; background: radial-gradient(ellipse at 35% 45%, color-mix(in srgb, var(--shell-peach) 65%, transparent), transparent 70%); }
-.music-heading { display: flex; align-items: center; gap: 22px; }
-.music-surface:not(.compact) .music-heading { flex-direction: column; gap: 12px; text-align: center; }
-.music-surface:not(.compact) .record { width: 156px; height: 156px; }
-.music-surface:not(.compact) .record-cover { width: 90px; height: 90px; }
-.record { width: 128px; height: 128px; flex: none; border-radius: 50%; border: 1px solid var(--shell-line); display: grid; place-items: center; background: repeating-radial-gradient(circle, transparent 0 3px, rgb(255 255 255 / 65%) 4px 5px), color-mix(in srgb, var(--card) 60%, transparent); box-shadow: 0 3px 15px rgb(82 67 53 / 5%); }
-.record-cover { position: relative; width: 70px; height: 70px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--shell-pink); color: var(--shell-orange); }
-.record-cover img, .track-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.record.playing .record-cover { animation: record-turn 18s linear infinite; }
+.music-heading { display: grid; justify-items: center; gap: 12px; min-width: 0; }
+/* 滑起与旋转分开：外层只沿竖轴移动，封面只绕自己的圆心转。 */
+.music-album { --album-size: 244px; position: relative; display: block; width: min(var(--album-size), 100%); aspect-ratio: 1; padding: 0; border: 0; border-radius: 37px; overflow: hidden; isolation: isolate; color: var(--shell-ink); background: linear-gradient(145deg, var(--shell-pink), var(--shell-peach)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--card) 65%, transparent), 0 8px 24px rgb(82 67 53 / 5%); cursor: pointer; font: inherit; }
+.music-album:focus-visible { outline: 2px solid var(--shell-orange); outline-offset: 4px; }
+.music-album:disabled { cursor: default; }
+.album-sleeve { position: absolute; inset: 0; z-index: 1; display: block; overflow: hidden; border-radius: inherit; transform: translateY(0); transition: transform 1.15s cubic-bezier(.22,.8,.2,1), border-radius 1.15s cubic-bezier(.22,.8,.2,1), box-shadow 1.15s; }
+.album-art { display: block; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 50%; animation: record-turn 22s linear infinite; animation-play-state: paused; }
+.music-album:not(.playing) .album-art { animation: none; transform: rotate(0deg); }
+.album-hub { position: absolute; left: 50%; top: 50%; width: 21%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; border: 1px solid rgb(255 255 255 / 60%); background: linear-gradient(135deg, rgb(231 223 219 / 85%), rgb(255 255 255 / 60%) 42%, rgb(191 180 180 / 70%)); box-shadow: 0 0 0 5px rgb(103 91 97 / 15%), inset 0 0 0 5px rgb(255 255 255 / 30%); opacity: 0; transition: opacity .65s; }
+.album-hub::after { content: ''; position: absolute; inset: 25%; border-radius: 50%; background: var(--shell-paper); box-shadow: inset 0 1px 3px rgb(82 67 53 / 25%); border: 1px solid rgb(255 255 255 / 50%); }
+.album-info { position: absolute; inset: 54% 12px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; opacity: 0; transform: translateY(13px); filter: blur(7px); transition: opacity .7s .15s, transform .9s .15s, filter .9s .15s; }
+.song-info { min-width: 0; width: 100%; display: grid; gap: 4px; text-align: center; line-height: 1.5; }
+.song-info strong { font-size: .88rem; font-weight: 500; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.song-info small { font-size: .72rem; color: var(--shell-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.album-time { font-size: .66rem; color: var(--shell-muted); font-variant-numeric: tabular-nums; }
+.album-equalizer { display: flex; align-items: center; justify-content: center; gap: 3px; height: 18px; flex: none; }
+.album-equalizer i { width: 2px; height: 6px; border-radius: 2px; background: var(--shell-orange); animation: album-pulse .9s ease-in-out infinite alternate; animation-play-state: paused; }
+.album-equalizer i:nth-child(2) { height: 12px; animation-delay: -.5s; }
+.album-equalizer i:nth-child(3) { height: 18px; animation-delay: -.2s; }
+.album-equalizer i:nth-child(4) { height: 10px; animation-delay: -.7s; }
+.album-equalizer i:nth-child(5) { animation-delay: -.4s; }
+.music-album.playing .album-sleeve { border-radius: 50%; transform: translateY(-48%); box-shadow: 0 14px 24px rgb(82 67 53 / 15%); }
+.music-album.playing .album-art, .music-album.playing .album-equalizer i { animation-play-state: running; }
+.music-album.playing .album-hub { opacity: 1; transition-delay: .18s; }
+.music-album.playing .album-info { opacity: 1; filter: blur(0); transform: translateY(0); }
+.music-caption { margin: 0; max-width: 100%; text-align: center; overflow-wrap: anywhere; font-size: .72rem; line-height: 1.6; color: var(--shell-muted); }
+.track-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 @keyframes record-turn { to { transform: rotate(360deg); } }
-.song-info { min-width: 0; max-width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; line-height: 1.5; }
-.song-info strong { font-size: 1.07rem; overflow-wrap: anywhere; }
-.song-info small { font-size: 0.86rem; color: var(--shell-muted); overflow-wrap: anywhere; }
+@keyframes album-pulse { to { transform: scaleY(.35); } }
+@media (prefers-reduced-motion: reduce) { .album-sleeve, .album-info, .album-hub { transition: none; } .album-art, .album-equalizer i { animation: none; } }
 .music-lyrics { position: relative; height: 90px; overflow-y: auto; overscroll-behavior-y: contain; margin: 17px 0 19px; text-align: center; }
 .music-lyrics:has(.current) { padding-block: 30px; }
 .music-lyrics p { display: grid; align-content: center; min-height: 30px; font-size: 0.79rem; color: var(--shell-muted); margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
 .music-lyrics .current { color: var(--shell-orange); font-size: 0.93rem; font-weight: 600; }
 .music-lyrics .lyric-empty { height: 100%; }
-.music-surface.compact .music-lyrics { text-align: left; }
+.music-surface.compact .music-lyrics { text-align: center; }
 .music-seek { display: block; }
-.music-seek input { width: 100%; accent-color: var(--shell-orange); height: 3px; display: block; }
+.music-seek input { appearance: none; -webkit-appearance: none; width: 100%; height: 3px; margin: 0; padding: 0; border: 0; border-radius: 3px; display: block; background: linear-gradient(to right, var(--shell-orange) var(--music-progress, 0%), var(--shell-line) var(--music-progress, 0%)); }
+.music-seek input::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--shell-orange); }
+.music-seek input::-moz-range-thumb { width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--shell-orange); }
 .music-time { display: flex; justify-content: space-between; margin-top: 8px; color: var(--shell-muted); font-size: 0.71rem; }
-.music-controls { display: flex; justify-content: space-between; align-items: center; margin: 17px 0 0; }
+.music-controls { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); justify-items: center; align-items: center; margin: 17px 0 0; }
 .music-controls button { border: 0; background: none; color: var(--shell-orange); width: 32px; height: 36px; display: grid; place-items: center; padding: 0; line-height: 1; font-size: 1.64rem; }
 .music-controls .music-play svg { display: block; }
 .music-controls .music-play { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--shell-orange); color: #fffaf6; font-size: 1rem; }
 .music-controls button:disabled { opacity: .5; }
 .music-surface.compact { padding: 55px 18px 25px; overflow: hidden; }
-.compact .music-heading { gap: 12px; margin-left: -52px; }
-.compact .record { width: 124px; height: 124px; }
-.compact .song-info { flex: 1; }
-.compact .song-info strong { font-size: 0.86rem; }
-.compact .song-info small { font-size: 0.71rem; }
+.compact .music-album { --album-size: 218px; border-radius: 32px; }
+.compact .song-info strong { font-size: .8rem; }
+.compact .song-info small { font-size: .68rem; }
+.compact .album-info { gap: 4px; }
 .music-queue { margin-top: 20px; }
 .music-source { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 10px; }
 .music-source .music-status { margin: 0; }
@@ -170,12 +189,12 @@
 .chat .composer { border: 1px solid var(--shell-line); background: var(--card); border-radius: 24px; box-shadow: 0 4px 20px rgb(60 40 30 / 4%); }
 .chat .composer textarea { font-size: 0.93rem; }
 .chat .composer .send.on { background: var(--shell-orange); color: #fff; }
-@media (prefers-reduced-motion: reduce) { .record.playing .record-cover { animation: none; } .home-drawer-enter-active, .home-drawer-leave-active, .home-drawer-panel { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .home-drawer-enter-active, .home-drawer-leave-active, .home-drawer-panel { transition: none !important; } }
 .chat > .top .who .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chat > .top .icon-btn { background: var(--card); box-shadow: 0 2px 12px rgb(60 40 30 / 4%); }
 .chat .ctx .bar b { background: var(--shell-orange); }
 .mode-panel .ctx .bar { display: inline-block; }
-@media (max-width: 360px) { .music-heading { gap: 15px; } .record { width: 110px; height: 110px; } .home-drawer-panel { min-width: 190px; } .shell-heading h1 { font-size: 1.86rem; } }
+@media (max-width: 360px) { .music-heading { gap: 15px; } .home-drawer-panel { min-width: 190px; } .shell-heading h1 { font-size: 1.86rem; } }
 .compact .shell-actions .icon-btn { width: 28px; height: 28px; }
 /* 聊天界面和正文共用全局字体。 */
 .chat .mode-panel, .chat .stamp { font-family: var(--shell-font); }
