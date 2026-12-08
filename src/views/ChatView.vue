@@ -35,7 +35,8 @@ import { onlySticker, stickerUrl, withStickers, stickersOf } from "../lib/sticke
 import { startRecording, voiceAttachment, speak, ttsReady } from "../lib/media.js";
 import VoiceBubble from "../components/VoiceBubble.vue";
 import { WHERE } from "../lib/crabBook.js";
-import WorldDrawer from "../components/WorldDrawer.vue";
+import HomeShell from "../components/HomeShell.vue";
+const chatControlsOpen = ref(false);
 import { tabletLayout, sidebarAction } from "../lib/layout.js";
 import { homeDrawerOpen } from "../lib/homeShell.js";
 import { unreadMessages } from "../lib/inbox.js";
@@ -994,7 +995,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     <div class="bg" :style="bgUrl ? { backgroundImage: `url(${bgUrl})` } : {}" />
 
     <header class="top" :class="{ grp: isGroup }">
-      <button v-if="!tabletLayout" class="icon-btn" aria-label="打开首页抽屉" @click="worldOpen = true"><Icon name="menu" /></button>
+      <button class="icon-btn" aria-label="回主页" @click="router.replace('/')"><Icon name="back" /></button>
       <GroupAvatar v-if="isGroup" :group="activeGroup" :size="34" class="g-ava" />
       <div class="who">
         <div v-if="thread?.studio" class="name">Studio</div>
@@ -1003,6 +1004,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
         <div v-if="role.signature && !thread?.studio" class="sig">{{ role.signature }}</div>
       </div>
       <button v-if="isGroup" class="icon-btn" aria-label="群设置" @click="groupSetOpen = true"><Icon name="settings" /></button>
+      <button v-if="!isGroup" class="icon-btn" aria-label="聊天设置" @click="chatControlsOpen = true"><Icon name="settings" :size="18" /></button>
       <button class="mode-toggle" :aria-expanded="modeOpen" @click="modeOpen = !modeOpen"><span class="mode-label">{{ replyMode === 'cli' ? 'CLI' : 'Chat' }}</span><Icon name="chevronDown" :size="12" /></button>
       <button class="icon-btn" aria-label="搜索消息" @click="searchOpen = true"><Icon name="search" :size="19" /></button>
       <div v-if="modeOpen" class="mode-panel">
@@ -1276,7 +1278,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
       <p v-else class="tip">在「设置 → API」里给模型点星标，就会出现在这里</p>
     </Sheet>
 
-    <WorldDrawer :open="worldOpen" :role="isGroup ? realRole : role" :thread="thread" @close="worldOpen = false" @threads="worldOpen = false; isGroup ? router.push('/') : (threadsOpen = true)" @search="worldOpen = false; searchOpen = true" @summary="worldOpen = false; openSummary()" />
+    <Sheet :open="chatControlsOpen" title="Chat settings" @close="chatControlsOpen = false"><HomeShell compact controls-only :role="isGroup ? realRole : role" :thread="thread" @threads="chatControlsOpen = false; threadsOpen = true" @summary="chatControlsOpen = false; openSummary()" /></Sheet>
 
     <!-- 群设置：群名、群头像、背景、摘要记忆 -->
     <Sheet v-if="isGroup" :open="groupSetOpen" title="群设置" @close="groupSetOpen = false">

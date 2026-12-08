@@ -9,7 +9,7 @@ import Avatar from "./Avatar.vue";
 import GroupAvatar from "./GroupAvatar.vue";
 import Icon from "./Icon.vue";
 import MusicPlayer from "./MusicPlayer.vue";
-const props = defineProps({ compact: Boolean, role: Object, thread: Object });
+const props = defineProps({ compact: Boolean, controlsOnly: Boolean, role: Object, thread: Object });
 const emit = defineEmits(["threads", "summary"]);
 const router = useRouter();
 const addOpen = ref(false), name = ref(""), adding = ref(""), selected = ref([]);
@@ -61,6 +61,7 @@ const spaces = [
   ["Settings", "/settings"],
 ];
 onMounted(async () => {
+  if (props.controlsOnly) return;
   timer = setInterval(() => { now.value = new Date(); }, 60000);
   await Promise.all(store.threads.filter(t => !t.mail && !t.studio).map(async t => {
     const messages = await loadMessages(t.id);
@@ -71,7 +72,7 @@ onBeforeUnmount(() => clearInterval(timer));
 </script>
 <template>
   <section class="home-shell" :class="{ compact }">
-    <div class="shell-actions">
+    <template v-if="!controlsOnly"><div class="shell-actions">
       <button v-if="compact" class="icon-btn" aria-label="关闭抽屉" @click="homeDrawerOpen = false"><Icon name="close" /></button>
       <button v-else class="icon-btn" aria-label="添加小机或群聊" @click="addOpen = !addOpen"><Icon name="plus" /></button>
       <div v-if="addOpen" class="add-menu"><button @click="add('role')">添加小机</button><button @click="add('group')">添加群聊</button></div>
@@ -92,9 +93,10 @@ onBeforeUnmount(() => clearInterval(timer));
         <GroupAvatar :size="38" :group="t.id === GROUP_TID ? store.group : t" /><span class="thread-copy"><strong>{{ groupName(t) }}</strong><small>{{ preview(t) }}</small></span><span class="thread-meta"><time>{{ shortTime(t.updatedAt) }}</time><b v-if="unreadMessages(t).length">{{ unreadMessages(t).length }}</b></span>
       </button>
     </div>
-    <details v-if="compact && role" class="shell-section"><summary><svg class="star" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2.8 5l10.4 6m0-6L2.8 11" /></svg><span>Chat settings</span></summary><button v-for="[label, action] in settings" :key="label" class="space-link" @click="action"><i />{{ label }}</button><label v-if="thread" class="thread-pet-picker"><span><i />Desktop pet</span><select aria-label="当前对话的桌宠" :value="thread.petKind || 'inherit'" @change="thread.petKind = $event.target.value"><option value="inherit">跟随原设置</option><option value="octopus">小章鱼</option><option value="crab">小螃蟹</option><option value="none">不显示</option></select></label></details>
-    <details class="shell-section"><summary><svg class="star" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2.8 5l10.4 6m0-6L2.8 11" /></svg><span>Shared spaces</span></summary><button v-for="[label, path] in spaces" :key="label" class="space-link" @click="go(path)"><i />{{ label }}</button></details>
-    <MusicPlayer :compact="compact" />
+    </template>
+    <details v-if="compact && role" class="shell-section" :open="controlsOnly"><summary><svg class="star" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2.8 5l10.4 6m0-6L2.8 11" /></svg><span>Chat settings</span></summary><button v-for="[label, action] in settings" :key="label" class="space-link" @click="action"><i />{{ label }}</button><label v-if="thread" class="thread-pet-picker"><span><i />Desktop pet</span><select aria-label="当前对话的桌宠" :value="thread.petKind || 'inherit'" @change="thread.petKind = $event.target.value"><option value="inherit">跟随原设置</option><option value="octopus">小章鱼</option><option value="crab">小螃蟹</option><option value="none">不显示</option></select></label></details>
+    <details v-if="!controlsOnly" class="shell-section"><summary><svg class="star" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2.8 5l10.4 6m0-6L2.8 11" /></svg><span>Shared spaces</span></summary><button v-for="[label, path] in spaces" :key="label" class="space-link" @click="go(path)"><i />{{ label }}</button></details>
+    <MusicPlayer v-if="!controlsOnly" :compact="compact" />
     <div v-if="adding" class="shell-form-mask" @click.self="adding = ''"><form class="shell-form" @submit.prevent="saveNew"><h2>{{ adding === "role" ? "添加小机" : "添加群聊" }}</h2><input v-model="name" autofocus required maxlength="60" placeholder="名字"><label v-for="r in adding === 'group' ? store.roles : []" :key="r.id"><input v-model="selected" type="checkbox" :value="r.id">{{ r.name }}</label><div><button type="button" @click="adding = ''">取消</button><button class="btn" type="submit" :disabled="adding === 'group' && !selected.length">添加</button></div></form></div>
   </section>
 </template>

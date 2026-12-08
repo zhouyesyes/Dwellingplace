@@ -5,7 +5,7 @@ import quietCover from "../assets/music/quiet-hours.svg";
 import { getMusicPlayer, activePlaylist, playingPlaylist, playFromPlaylist, musicLibrary, musicRevision, musicStatus, addPlaylist, savedPosition } from "../lib/musicPlayer.js";
 import { searchSongs, resolveCover, lyricOf, lineAt } from "../lib/music/music.mjs";
 import { toast } from "../lib/toast.js";
-defineProps({ compact: Boolean });
+defineProps({ compact: Boolean, carousel: Boolean });
 const player = getMusicPlayer();
 const queueOpen = ref(false), query = ref(""), results = ref([]), searching = ref(false), error = ref("");
 let searchVersion = 0;
@@ -16,6 +16,28 @@ const playback = computed(() => { musicRevision.value; return playingPlaylist();
 const library = computed(musicLibrary);
 const current = computed(() => { musicRevision.value; return player.current(); });
 const playing = computed(() => { musicRevision.value; return player.playing(); });
+// 封面固定尺寸；抽屉变宽只增加可见卡片，不改变卡片大小。
+const coverCards = computed(() => {
+  const list = playback.value.list;
+  if (!list.length) return [];
+  const index = Math.max(0, list.indexOf(current.value));
+  const count = Math.min(5, list.length);
+  const start = -Math.floor(count / 2);
+  return Array.from({ length: count }, (_, n) => {
+    const offset = start + n, i = (index + offset + list.length) % list.length;
+    return { song: list[i], index: i, offset };
+  });
+});
+function chooseCover(card) { player.play(card.index, { playlist: playback.value }); }
+const swipeStart = ref(null);
+function endCoverSwipe(event) {
+  if (!swipeStart.value) return;
+  const dx = event.changedTouches[0].clientX - swipeStart.value.x;
+  const dy = event.changedTouches[0].clientY - swipeStart.value.y;
+  swipeStart.value = null;
+  if (Math.abs(dx) > 35 && Math.abs(dx) > Math.abs(dy) * 1.5) dx < 0 ? player.next() : player.prev();
+}
+watch(coverCards, cards => loadCovers(cards.map(card => card.song)), { immediate: true });
 const elapsed = computed(() => { musicRevision.value; return player.audio.readyState ? player.audio.currentTime : savedPosition(current.value); });
 const duration = computed(() => { musicRevision.value; return Number.isFinite(player.audio.duration) ? player.audio.duration : 0; });
 const previewLyrics = ref([]);
@@ -122,13 +144,16 @@ function copySong(song, event) {
 }
 </script>
 <template>
-  <section class="music-surface" :class="{ compact }" aria-label="公共音乐播放器">
+  <section class="music-surface" :class="{ compact, 'song-carousel': carousel, 'is-playing': playing }" aria-label="公共音乐播放器">
     <p class="music-eyebrow">OUR LITTLE SOUNDTRACK</p>
-    <div class="music-heading">
+    <div class="music-heading" @touchstart.passive="e => swipeStart = { x: e.touches[0].clientX, y: e.touches[0].clientY }" @touchend.passive="endCoverSwipe" @touchcancel="swipeStart = null">
+      <div v-if="carousel" class="music-cover-deck">
+        <button v-for="card in coverCards.filter(c => c.offset !== 0)" :key="card.offset" class="music-neighbor" :style="{ '--song-offset': card.offset, '--song-distance': Math.abs(card.offset) }" :aria-label="'播放：' + card.song.title" @click="chooseCover(card)"><img :src="card.song.cover || quietCover" alt="" referrerpolicy="no-referrer" @error="$event.target.src = quietCover"></button>
+      </div>
       <button class="music-album" :class="{ playing }" :aria-pressed="playing" :aria-label="(playing ? '暂停' : '播放') + '：' + (current?.title || '音乐')" :disabled="!playback.list.length" @click="player.toggle()">
         <span class="album-info">
           <span class="album-equalizer" aria-hidden="true"><i /><i /><i /><i /><i /></span>
-          <span class="song-info"><small>{{ current?.artist || "Your shared soundtrack" }}</small><strong>{{ current?.title || "A little music" }}</strong></span>
+          <span class="song-info"><strong>{{ current?.title || "A little music" }}</strong><small>{{ current?.artist || "Your shared soundtrack" }}</small></span>
           <span class="album-time">{{ time(elapsed) }} / {{ time(duration) }}</span>
         </span>
         <span class="album-sleeve">
@@ -136,7 +161,7 @@ function copySong(song, event) {
           <span class="album-hub" aria-hidden="true" />
         </span>
       </button>
-      <p class="music-caption">{{ current?.title || '选首歌，在这里慢慢听。' }}</p>
+      <p class="music-caption">{{ current?.title || '选首歌，在这里慢慢听。' }}<small v-if="carousel && !playing">{{ current?.artist }}</small></p>
     </div>
     <div ref="lyricBox" class="music-lyrics" tabindex="0" aria-label="歌词" @wheel.passive="browseLyrics" @touchmove.passive="browseLyrics" @pointerdown="browseLyrics" @keydown="browseLyrics">
       <p v-for="(line, i) in lyrics" :key="i" :class="{ current: i === currentLine }" :aria-current="i === currentLine ? 'true' : undefined">{{ line.text }}</p>
@@ -169,7 +194,7 @@ function copySong(song, event) {
         <option v-if="sleepUntil" value="0">取消定时</option>
       </select>
     </div>
-    <div v-if="queueOpen" class="music-queue">
+    <div v-if="queueOpen || (carousel && !current)" class="music-queue">
       <div class="queue-tracks">
         <div v-for="(song, i) in playlist.list" :key="song.src + ':' + song.id" class="queue-track" :class="{ active: song === current }">
           <button @click="playFromPlaylist(i)">

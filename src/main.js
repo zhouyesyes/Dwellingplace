@@ -34,3 +34,5 @@ loadStore().then(() => {
   startCrabBook();
   startCodexJobs();
 });
+
+import "./styles/music-dock.css";

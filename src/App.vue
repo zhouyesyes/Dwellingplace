@@ -1,32 +1,24 @@
 <script setup>
-import { computed, watch, ref, nextTick } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { computed, watch } from "vue";
+import { useRoute } from "vue-router";
 import WorldDrawer from "./components/WorldDrawer.vue";
-import HomeShell from "./components/HomeShell.vue";
-import { tabletLayout, requestSidebarAction } from "./lib/layout.js";
+import MusicDock from "./components/MusicDock.vue";
+import { musicTabletWidth, startMusicResize, adjustMusicWidth } from "./lib/musicDock.js";
+import { tabletLayout } from "./lib/layout.js";
 import Icon from "./components/Icon.vue";
 import Foreground from "./components/Foreground.vue";
 import Cropper from "./components/Cropper.vue";
 import FullEditor from "./components/FullEditor.vue";
-import { store, roleById, latestThreadOf, MAIN, GROUP_TID } from "./store/index.js";
+import { store } from "./store/index.js";
 import { toastText } from "./lib/toast.js";
 
 import { homeDrawerOpen } from "./lib/homeShell.js";
 import { fileActivity } from "./lib/filePicker.js";
 
 const route = useRoute();
-const router = useRouter();
-const lastRoleId = ref(MAIN);
-watch(() => route.params.roleId, id => { if (roleById(id)) lastRoleId.value = id; }, { immediate: true });
 const tab = computed(() => route.meta.tab);
 const worldOpen = homeDrawerOpen;
-const sidebarRole = computed(() => roleById(route.params.roleId) || roleById(lastRoleId.value) || roleById(MAIN));
-const sidebarThread = computed(() => route.path.startsWith('/group') ? store.threads.find(t => t.id === (route.params.groupId || GROUP_TID)) : store.threads.find(t => t.id === route.params.threadId) || store.threads.find(t => t.id === sidebarRole.value?.lastThreadId) || latestThreadOf(sidebarRole.value?.id));
 watch(tabletLayout, () => { worldOpen.value = false; });
-async function sidebarNavigate(type) {
-  if (!inChat()) { await router.replace('/chat/' + (sidebarRole.value?.id || MAIN)); await nextTick(); }
-  requestSidebarAction(type);
-}
 watch(() => route.path, () => { worldOpen.value = false; }, { flush: "sync" });
 
 // iPhone：聊天页是整屏固定的，键盘弹出时 iOS 会把整页（window / visualViewport）顶上去，
@@ -91,8 +83,8 @@ watch(() => store.settings.fontSize, size => {
 </script>
 
 <template>
-  <div class="app-workspace" :class="{ 'is-tablet': tabletLayout }">
-  <aside v-if="tabletLayout" class="tablet-sidebar" aria-label="常驻导航"><HomeShell compact :role="sidebarRole" :thread="sidebarThread" @summary="sidebarNavigate('summary')" @threads="sidebarNavigate('threads')" /></aside>
+  <div class="app-workspace" :class="{ 'is-tablet': tabletLayout }" :style="{ '--sidebar-width': musicTabletWidth + 'px' }">
+  <aside v-if="tabletLayout" class="tablet-sidebar" aria-label="音乐区"><MusicDock tablet @resize="adjustMusicWidth" /></aside>
   <div class="workspace-page" aria-label="当前页面">
   <RouterView v-slot="{ Component }">
     <component :is="Component" :key="inChat() ? route.path : undefined" />
@@ -101,7 +93,8 @@ watch(() => store.settings.fontSize, size => {
   </div>
   <Foreground v-if="tab" />
   <button v-if="tab && !tabletLayout && route.path !== '/'" class="icon-btn public-drawer-button" :class="{ 'bench-menu': tab === 'bench' }" aria-label="打开抽屉" @click="worldOpen = true"><Icon name="menu" /></button>
-  <WorldDrawer v-if="!inChat()" :open="worldOpen" @close="worldOpen = false" />
+  <button v-if="!tabletLayout" class="music-edge-tab" :class="{ 'is-open': worldOpen }" :aria-hidden="worldOpen" :tabindex="worldOpen ? -1 : 0" aria-label="展开音乐抽屉，可左右拖动" @pointerdown="startMusicResize" @click="event => { if (event.detail === 0) worldOpen = true; }"><span /></button>
+  <WorldDrawer :open="worldOpen" @close="worldOpen = false" />
   <Cropper />
   <FullEditor />
   <!-- 选图时不再盖一层「请在相册中选择」，只在处理图片的那一会儿提示一下 -->
