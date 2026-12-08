@@ -4,7 +4,7 @@ import { reactive } from 'vue';
 import { getMusicPlayer } from './musicPlayer.js';
 import { lyricOf, lineAt } from './music/music.mjs';
 
-export const lyricsWindowState = reactive({ open: false, busy: false, error: '', kind: '' });
+export const lyricsWindowState = reactive({ open: false, ready: false, busy: false, error: '', kind: '' });
 let session;
 const font = '"PingFang SC", -apple-system, sans-serif';
 export function lyricsWindowSupport(doc = document, win = window) {
@@ -38,7 +38,7 @@ function cleanup(s) {
   s.cleanups.forEach(fn => fn());
   if (s.video) { s.video.pause(); s.video.srcObject = null; s.video.remove(); }
   s.stream?.getTracks().forEach(track => track.stop());
-  if (session === s) { session = null; lyricsWindowState.open = false; lyricsWindowState.kind = ''; }
+  if (session === s) { session = null; lyricsWindowState.open = false; lyricsWindowState.ready = false; lyricsWindowState.kind = ''; }
 }
 export async function closeLyricsWindow() {
   const s = session;
@@ -117,9 +117,50 @@ async function waitForVideo(promise) {
   try { return await Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('画中画视频没有准备好')), 10000); })]); }
   finally { clearTimeout(timer); }
 }
+// iOS 对点击许可很严格：视频先准备好，第二次点击内直接请求系统画中画。
+function hideVideo(s) {
+  if(!s?.video)return;
+  if(s.video.parentElement!==document.body)document.body.append(s.video);
+  s.video.style.cssText='position:fixed;width:1px;height:1px;left:-10px;bottom:0;pointer-events:none;';
+}
+export function attachLyricsPreview(host) {
+  const s=session;if(!host||!s?.video||!s.ready)return;
+  host.append(s.video);s.video.controls=true;
+  s.video.style.cssText='display:block;width:100%;max-width:320px;aspect-ratio:2;margin:12px auto;border-radius:14px;background:#000;';
+}
+export function releaseLyricsPreview(host) { if(host&&session?.video&&host.contains(session.video))hideVideo(session); }
+function markPipOpen(s) {
+  if(s.closed||session!==s)return;
+  s.ready=false;hideVideo(s);
+  lyricsWindowState.ready=false;lyricsWindowState.open=true;lyricsWindowState.kind=s.kind;
+}
+function pipError(error,stage) {
+  const name=error?.name||'UnknownError';
+  const standalone=!!navigator.standalone||window.matchMedia?.('(display-mode: standalone)').matches;
+  const detail=name==='NotAllowedError'?'系统未允许这次打开操作，请保持栖所在前台，直接再点一次打开按钮。':name==='NotSupportedError'?'系统不接受当前动态歌词画面。':'系统未能完成这次操作。';
+  return `${stage}失败（${name}）。${detail}${standalone?' 你正在主屏幕模式中，可以在 Safari 打开同一地址再试。':''}`;
+}
+async function requestPreparedPip(s) {
+  lyricsWindowState.busy=true;lyricsWindowState.error='';
+  try {
+    const video=s.video;
+    // API 调用前不 await，保留这次按钮点击的许可。
+    if(video.webkitSetPresentationMode&&video.webkitSupportsPresentationMode?.('picture-in-picture')) {
+      video.webkitSetPresentationMode('picture-in-picture');
+      if(video.webkitPresentationMode!=='picture-in-picture')throw new DOMException('系统未进入画中画','NotSupportedError');
+    } else if(document.pictureInPictureEnabled&&video.requestPictureInPicture) {
+      await video.requestPictureInPicture();
+    } else throw new DOMException('系统不接受此视频','NotSupportedError');
+    markPipOpen(s);
+  } catch(error) {
+    lyricsWindowState.error=pipError(error,'打开系统悬浮窗');
+    // 保留原生视频预览，设备允许时还能使用视频自带的画中画入口。
+  } finally {lyricsWindowState.busy=false;}
+}
 export async function openLyricsWindow() {
   if (lyricsWindowState.busy) return;
   if (session && lyricsWindowState.open) return closeLyricsWindow();
+  if (session?.ready) return requestPreparedPip(session);
   lyricsWindowState.error = '';
   const kind = lyricsWindowSupport();
   if (!kind) {
@@ -128,7 +169,7 @@ export async function openLyricsWindow() {
   const player = getMusicPlayer();
   if (!player.current()) { lyricsWindowState.error = '先选一首歌，再开启悬浮歌词。'; return; }
   lyricsWindowState.busy = true;
-  const s = session = { player, cleanups: [], lines: [], closed: false, clock: window };
+  const s = session = { player, kind, cleanups: [], lines: [], closed: false, clock: window };
   try {
     if (kind === 'document') {
       // 必须在点击事件中立刻请求，避免丢失浏览器的用户手势许可。
@@ -142,11 +183,9 @@ export async function openLyricsWindow() {
       s.timer = window.setInterval(() => s.render?.(), 250);
       s.render();
       await waitForVideo(video.play());
-      if (kind === 'video') await video.requestPictureInPicture();
-      else {
-        if (video.webkitSupportsPresentationMode && !video.webkitSupportsPresentationMode('picture-in-picture')) throw new Error('当前视频无法画中画');
-        video.webkitSetPresentationMode('picture-in-picture');
-      }
+      if(s.closed)return;
+      s.ready=true;lyricsWindowState.ready=true;lyricsWindowState.kind=kind;
+      listen(s,video,'enterpictureinpicture',()=>markPipOpen(s));
       let pauseTimer;
       s.cleanups.push(() => clearTimeout(pauseTimer));
       listen(s, video, 'pause', () => {
@@ -159,16 +198,16 @@ export async function openLyricsWindow() {
       });
       listen(s, video, 'play', () => { if (!s.closed && lyricsWindowState.open && !s.player.playing()) Promise.resolve(s.player.toggle()).catch(() => {}); });
       listen(s, video, 'leavepictureinpicture', () => cleanup(s));
-      listen(s, video, 'webkitpresentationmodechanged', () => { if (video.webkitPresentationMode !== 'picture-in-picture') cleanup(s); });
+      listen(s, video, 'webkitpresentationmodechanged', () => { if(video.webkitPresentationMode==='picture-in-picture')markPipOpen(s);else if(lyricsWindowState.open)cleanup(s); });
     }
-    lyricsWindowState.open = true; lyricsWindowState.kind = kind;
+    if(kind==='document'){lyricsWindowState.open = true;lyricsWindowState.kind = kind;}
     for (const event of ['timeupdate', 'playing', 'pause', 'seeked', 'loadedmetadata', 'emptied']) listen(s, player.audio, event, () => s.render?.());
     listen(s, document, 'visibilitychange', () => s.render?.());
     listen(s, window, 'pagehide', () => cleanup(s));
     s.timer ??= s.clock.setInterval(() => s.render?.(), 250);
     s.render();
-  } catch {
+  } catch(error) {
     cleanup(s);
-    lyricsWindowState.error = '系统未能打开歌词画中画，音乐仍沿用原播放器。可先播放歌曲后再试；iPhone 添加到主屏幕后的支持情况需要实测。';
+    lyricsWindowState.error = pipError(error,'准备歌词画面');
   } finally { lyricsWindowState.busy = false; }
 }

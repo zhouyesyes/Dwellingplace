@@ -57,7 +57,7 @@
 @media(pointer:coarse){.music-dock .music-controls button{position:relative;}.music-dock .music-controls button::after{content:'';position:absolute;inset:-7px;}}
 .music-edge-tab.is-open {opacity:0;pointer-events:none;}
 @media(min-width:768px) and (min-height:600px){.workspace-page .simple-home{min-height:100dvh;}}
-:root[data-theme='dark'] .simple-home .dashboard-cover.photo{background-color:var(--shell-paper);background-blend-mode:soft-light;}
+
 .music-float-entry {margin-top:18px;text-align:center;}
 .music-float-entry button {padding:7px 13px;border:1px solid var(--shell-line);border-radius:16px;background:var(--card);color:var(--shell-muted);font:inherit;font-size:11px;}
 .music-float-entry button[aria-pressed='true'] {color:var(--shell-orange);}
@@ -80,3 +80,7 @@
 .music-dock .music-lyrics,.music-dock .queue-tracks{overscroll-behavior-y:auto;touch-action:pan-y;}
 .music-dock-scroll,.music-dock *{scrollbar-width:none;}
 .music-dock-scroll::-webkit-scrollbar,.music-dock *::-webkit-scrollbar{display:none;width:0;height:0;}
+
+.simple-home .dashboard-toolbar{justify-content:flex-end;}
+.music-dock-scroll>header{justify-content:flex-end;}
+.music-dock .music-open-search{display:block;width:100%;margin:18px 0 0;}

@@ -2,6 +2,7 @@
 import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { goHome, useSwipeBack } from "./lib/nav.js";
+import { useAppearance } from "./lib/appearance.js";
 import WorldDrawer from "./components/WorldDrawer.vue";
 import MusicDock from "./components/MusicDock.vue";
 import { musicTabletWidth, startMusicResize, adjustMusicWidth } from "./lib/musicDock.js";
@@ -16,6 +17,7 @@ import { toastText } from "./lib/toast.js";
 import { homeDrawerOpen } from "./lib/homeShell.js";
 import { fileActivity } from "./lib/filePicker.js";
 
+useAppearance();
 const route = useRoute();
 const router = useRouter();
 useSwipeBack(() => { if (route.path !== '/') goHome(router); });

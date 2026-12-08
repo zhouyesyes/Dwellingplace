@@ -5,9 +5,13 @@ import quietCover from "../assets/music/quiet-hours.svg";
 import { getMusicPlayer, activePlaylist, playingPlaylist, playFromPlaylist, musicLibrary, musicRevision, musicStatus, addPlaylist, savedPosition } from "../lib/musicPlayer.js";
 import { searchSongs, resolveCover, lyricOf, lineAt } from "../lib/music/music.mjs";
 import { toast } from "../lib/toast.js";
-import { lyricsWindowState, openLyricsWindow } from "../lib/musicLyricsWindow.js";
+import { lyricsWindowState, openLyricsWindow, closeLyricsWindow, attachLyricsPreview, releaseLyricsPreview } from "../lib/musicLyricsWindow.js";
 defineProps({ compact: Boolean, carousel: Boolean });
 const player = getMusicPlayer();
+const pipPreview=ref(null);
+watch(()=>lyricsWindowState.ready,()=>nextTick(()=>{if(lyricsWindowState.ready)attachLyricsPreview(pipPreview.value);else releaseLyricsPreview(pipPreview.value);}));
+onMounted(()=>{if(lyricsWindowState.ready)attachLyricsPreview(pipPreview.value);});
+onBeforeUnmount(()=>{if(!lyricsWindowState.open&&(lyricsWindowState.ready||lyricsWindowState.busy))closeLyricsWindow();else releaseLyricsPreview(pipPreview.value);});
 const queueOpen = ref(false), query = ref(""), results = ref([]), searching = ref(false), error = ref("");
 let searchVersion = 0;
 const searchPanel = ref(null), searchScroll = ref(null), source = ref("auto"), page = ref(0), hasNext = ref(false);
@@ -186,7 +190,7 @@ function copySong(song, event) {
       <button aria-label="下一首" :disabled="!playback.list.length" @click="player.next()">›</button>
       <button aria-label="展开或收起歌单" :aria-expanded="queueOpen" @click="queueOpen = !queueOpen"><Icon name="menu" :size="18" /></button>
     </div>
-    <div class="music-float-entry"><button type="button" :aria-pressed="lyricsWindowState.open" :disabled="lyricsWindowState.busy" @click="openLyricsWindow">{{ lyricsWindowState.busy ? '正在打开…' : lyricsWindowState.open ? '关闭悬浮歌词' : '悬浮歌词 · 试验' }}</button><p v-if="lyricsWindowState.error" role="status">{{ lyricsWindowState.error }}</p><p v-else-if="lyricsWindowState.open">已打开系统小窗，可切换到其他 App 试试。后台歌词更新以设备实际表现为准。</p></div>
+    <div class="music-float-entry"><button type="button" :aria-pressed="lyricsWindowState.open" :disabled="lyricsWindowState.busy" @click="openLyricsWindow">{{ lyricsWindowState.busy ? '正在准备…' : lyricsWindowState.open ? '关闭悬浮歌词' : lyricsWindowState.ready ? '打开系统悬浮窗' : '悬浮歌词 · 试验' }}</button><div ref="pipPreview" v-show="lyricsWindowState.ready" class="pip-preview"></div><p v-if="lyricsWindowState.ready">画面已准备好。再点一次上方按钮打开系统小窗，也可以尝试预览视频自带的画中画入口。</p><button v-if="lyricsWindowState.ready" type="button" @click="closeLyricsWindow">取消准备</button><p v-if="lyricsWindowState.error" role="status">{{ lyricsWindowState.error }}</p><p v-else-if="lyricsWindowState.open">已打开系统小窗，可切换到其他 App 试试。后台歌词更新以设备实际表现为准。</p></div>
     <div v-if="current" class="music-source">
       <p v-if="musicStatus" class="music-status" role="status">{{ musicStatus }}</p>
       <button type="button" @click="player.skipSource()">切换音源</button>
@@ -215,8 +219,8 @@ function copySong(song, event) {
         <p v-if="!playlist.list.length">歌单还是空的，搜一首喜欢的歌。</p>
       </div>
       <div class="playlist-switch"><select v-model="library.active" aria-label="切换歌单"><option v-for="p in library.playlists" :key="p.id" :value="p.id">{{ p.name }}</option></select><button aria-label="新建歌单" @click="newList">+</button></div>
-      <button class="music-open-search" type="button" @click="searchPanel.showModal()">搜歌</button>
     </div>
+    <button class="music-open-search" type="button" @click="searchPanel.showModal()">搜歌</button>
     <dialog ref="searchPanel" class="music-search-panel" aria-label="搜歌" @keydown.stop>
       <header class="music-search-header">
         <form class="music-search" @submit.prevent="search"><input v-model="query" aria-label="搜歌" placeholder="Search songs"><select v-model="source" aria-label="搜索音源"><option value="auto">自动</option><option value="netease">网易云</option><option value="qq">QQ 音乐</option></select><button :disabled="searching">{{ searching ? "…" : "Search" }}</button></form>
