@@ -1,5 +1,4 @@
 <script setup>
-import GlobalMenu from "../components/GlobalMenu.vue";
 // 信箱的大页面：从上往下看进信盒子，点一封拆开看；右上角写信（先挑信纸）
 import { ref, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -66,8 +65,7 @@ async function send(callHim) {
 <template>
   <div class="letters">
     <header class="head">
-      <GlobalMenu />
-      <button class="icon-btn" aria-label="返回" @click="goBack(router, `/chat/${rid}`)"><Icon name="back" /></button>
+      <button class="icon-btn" aria-label="返回" @click="goBack(router, '/')"><Icon name="back" /></button>
       <div class="grow title">
         <h1>Letters</h1>
         <p class="sub"><template v-if="others.length">{{ role?.name }} · </template>{{ letters.length ? `${letters.length} 封信` : "还没有信" }}<template v-if="letters.some(l => l.from !== 'me' && !l.readAt)"> · 有没拆的</template></p>

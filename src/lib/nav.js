@@ -17,7 +17,7 @@ export function goBack(router, fallback) {
 import { onMounted, onBeforeUnmount } from "vue";
 export function useSwipeBack(onBack) {
   let sx = 0, sy = 0, on = false;
-  const start = e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; on = sx < 28; };
+  const start = e => { if (e.target.closest?.(".music-edge-tab, .home-drawer-mask, .music-resize, .right-drawer-mask")) { on = false; return; } const t = e.touches[0]; sx = t.clientX; sy = t.clientY; on = sx < 28; };
   const end = e => {
     if (!on) return;
     on = false;

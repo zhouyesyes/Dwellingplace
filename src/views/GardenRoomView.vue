@@ -1,5 +1,4 @@
 <script setup>
-import GlobalMenu from "../components/GlobalMenu.vue";
 // 小房间退出使用，旧链接仍可查看原来的对话和摘要。
 import { ref, computed, watch, onMounted, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -28,7 +27,6 @@ watch(() => [route.params.roleId, route.params.room], load);
 <template>
   <div v-if="role && room" class="rt" style="--dock: 0px">
     <header class="bar">
-      <GlobalMenu />
       <button class="icon-btn" aria-label="返回" @click="goBack(router, `/chat/${role.id}`)"><Icon name="back" /></button>
       <div class="ttl"><b>{{ room.label }} · 旧对话</b><small>房间已停用，记录仍保留</small></div>
       <button class="btn small" @click="router.push(`/chat/${role.id}`)">去聊天</button>

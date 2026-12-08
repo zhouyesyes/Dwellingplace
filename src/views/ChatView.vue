@@ -36,8 +36,8 @@ import { startRecording, voiceAttachment, speak, ttsReady } from "../lib/media.j
 import VoiceBubble from "../components/VoiceBubble.vue";
 import { WHERE } from "../lib/crabBook.js";
 import HomeShell from "../components/HomeShell.vue";
-const chatControlsOpen = ref(false);
-import { tabletLayout, sidebarAction } from "../lib/layout.js";
+import SideDrawer from "../components/SideDrawer.vue";
+const chatControlsOpen = ref(false), chatPanelTab = ref("settings");
 import { homeDrawerOpen } from "../lib/homeShell.js";
 import { unreadMessages } from "../lib/inbox.js";
 
@@ -763,7 +763,7 @@ async function jumpTo(id) {
 
 // 搜索里点「去这段对话」：换到那个对话（不在就打开），再滚到那一条、闪一下
 async function goFound(id, mid) {
-  searchOpen.value = false;
+  chatControlsOpen.value = false;
   if (id !== threadId.value) { await openThread(id); router.replace(`/chat/${role.value.id}/${id}`); }
   settleStop?.(); // 别再把画面拽回最底下
   await nextTick();
@@ -943,14 +943,10 @@ function clearGroupAvatar() {
   if (activeGroup.value.avatar) deleteImage(activeGroup.value.avatar);
   activeGroup.value.avatar = null;
 }
-const worldOpen = homeDrawerOpen; // 所有页面共用同一个抽屉开关
-watch(sidebarAction, action => {
-  if (!tabletLayout.value || !action) return;
-  if (action.type === 'summary') openSummary();
-  if (action.type === 'threads') threadsOpen.value = true;
+watch(homeDrawerOpen, on => { if (on) chatControlsOpen.value = false; });
+watch(chatControlsOpen, on => {
+  if (on) { homeDrawerOpen.value = false; modeOpen.value = false; chatPanelTab.value = 'settings'; }
 });
-const searchOpen = ref(false); // 搜聊天：也是右边半边
-const smallWorld = () => (worldOpen.value = true);
 const back = () => goBack(router, "/");
 
 // 只在头像内记录短点按；移动、长按和取消都不算双击，不拦截滚动。
@@ -1003,10 +999,8 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
         <div v-if="!thread?.studio" class="name">{{ role.name }}<span v-if="moodFace && !isGroup" class="mood" :title="moodFace.word"><PixelArt :grid="moodFace.grid" :size="20" /></span></div>
         <div v-if="role.signature && !thread?.studio" class="sig">{{ role.signature }}</div>
       </div>
-      <button v-if="isGroup" class="icon-btn" aria-label="群设置" @click="groupSetOpen = true"><Icon name="settings" /></button>
-      <button v-if="!isGroup" class="icon-btn" aria-label="聊天设置" @click="chatControlsOpen = true"><Icon name="settings" :size="18" /></button>
       <button class="mode-toggle" :aria-expanded="modeOpen" @click="modeOpen = !modeOpen"><span class="mode-label">{{ replyMode === 'cli' ? 'CLI' : 'Chat' }}</span><Icon name="chevronDown" :size="12" /></button>
-      <button class="icon-btn" aria-label="搜索消息" @click="searchOpen = true"><Icon name="search" :size="19" /></button>
+      <button class="icon-btn" aria-label="聊天设置与搜索" :aria-expanded="chatControlsOpen" @click="chatControlsOpen = true"><Icon name="settings" :size="19" /></button>
       <div v-if="modeOpen" class="mode-panel">
         <button v-if="ctxInfo" class="ctx" :class="ctxInfo.level" @click="ctxOpen = true">
           <span>{{ fmtTokens(ctxInfo.ctx) }}<template v-if="ctxInfo.limit"> / {{ fmtTokens(ctxInfo.limit) }}</template><template v-else> tokens</template></span>
@@ -1278,7 +1272,14 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
       <p v-else class="tip">在「设置 → API」里给模型点星标，就会出现在这里</p>
     </Sheet>
 
-    <Sheet :open="chatControlsOpen" title="Chat settings" @close="chatControlsOpen = false"><HomeShell compact controls-only :role="isGroup ? realRole : role" :thread="thread" @threads="chatControlsOpen = false; threadsOpen = true" @summary="chatControlsOpen = false; openSummary()" /></Sheet>
+    <SideDrawer :open="chatControlsOpen" title="Chat" @close="chatControlsOpen = false">
+      <nav class="chat-drawer-tabs" aria-label="聊天抽屉内容"><button :aria-pressed="chatPanelTab === 'settings'" @click="chatPanelTab = 'settings'">Chat settings</button><button :aria-pressed="chatPanelTab === 'search'" @click="chatPanelTab = 'search'">Search</button></nav>
+      <template v-if="chatPanelTab === 'settings'">
+        <button v-if="isGroup" class="chat-group-settings" @click="chatControlsOpen = false; groupSetOpen = true">Group settings <Icon name="right" :size="14" /></button>
+        <HomeShell compact controls-only :role="isGroup ? realRole : role" :thread="thread" @threads="chatControlsOpen = false; threadsOpen = true" @summary="chatControlsOpen = false; openSummary()" />
+      </template>
+      <SearchPanel v-else embedded :open="chatControlsOpen" :role-id="role.id" @close="chatPanelTab = 'settings'" @go="goFound" />
+    </SideDrawer>
 
     <!-- 群设置：群名、群头像、背景、摘要记忆 -->
     <Sheet v-if="isGroup" :open="groupSetOpen" title="群设置" @close="groupSetOpen = false">
@@ -1313,7 +1314,6 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
         <SumVersions :owner="thread" @restored="sumEdit.text = thread.summary?.text || ''" />
       </template>
     </Sheet>
-    <SearchPanel :open="searchOpen" :role-id="role.id" @close="searchOpen = false" @go="goFound" />
 
     <!-- 消息操作：手指旁边一列小选项 -->
     <Teleport to="body">

@@ -1,5 +1,4 @@
 <script setup>
-import GlobalMenu from "../components/GlobalMenu.vue";
 // 共写：在写的书一本本排着（像素书桌还在做，做好了再换上）。点一本进去；右上放新书
 import { computed } from "vue";
 import { useRouter } from "vue-router";
@@ -31,7 +30,6 @@ const when = ts => new Date(ts).toLocaleDateString("zh-CN", { month: "numeric", 
 <template>
   <div class="page write">
     <header class="head">
-      <GlobalMenu />
       <button class="icon-btn" aria-label="返回" @click="goBack(router, '/')"><Icon name="back" /></button>
       <span class="grow" />
       <button class="icon-btn" aria-label="放一本新书" @click="add"><Icon name="plus" /></button>

@@ -51,7 +51,6 @@ const settings = computed(() => [
   ["Stickers", () => go("/settings/stickers?owner=" + (props.role?.id || MAIN))],
   ["Voice & drawing", () => go("/settings/media")],
   ["Wake-up", () => go("/settings/wake/" + (props.role?.id || MAIN))],
-  ["Little room", () => go("/room/" + (props.role?.id || MAIN))],
   ["Switch conversation", () => emit("threads")],
 ]);
 const spaces = [

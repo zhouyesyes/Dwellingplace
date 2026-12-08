@@ -1,5 +1,4 @@
 <script setup>
-import GlobalMenu from "../components/GlobalMenu.vue";
 // 他自己的邮箱：笔友列表 + 下面一个小对话框（只在这里能用邮箱工具）
 import { ref, computed, onMounted, nextTick, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -16,7 +15,7 @@ const router = useRouter();
 const role = computed(() => roleById(route.params.roleId));
 if (!role.value) router.replace("/");
 const server = computed(() => role.value && serversForMode(role.value.id, "mail").find(isMailServer));
-const back = () => goBack(router, `/room/${role.value?.id}`);
+const back = () => goBack(router, '/');
 
 // ---------- 笔友 ----------
 const pals = ref([]);
@@ -98,8 +97,7 @@ onMounted(() => { loadPals(); loadMsgs(); });
 <template>
   <div v-if="role" class="page mail">
     <header class="head">
-      <GlobalMenu />
-      <button class="icon-btn" @click="back"><Icon name="back" /></button>
+      <button class="icon-btn" aria-label="返回" @click="back"><Icon name="back" /></button>
       <div class="grow">
         <h1>{{ role.name }} 的邮箱</h1>
         <p v-if="me?.email" class="sub">{{ me.email }}<template v-if="me.unread_in_inbox"> · {{ me.unread_in_inbox }} 封未读</template></p>

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import WorldDrawer from "./components/WorldDrawer.vue";
 import MusicDock from "./components/MusicDock.vue";
 import { musicTabletWidth, startMusicResize, adjustMusicWidth } from "./lib/musicDock.js";
@@ -16,6 +16,7 @@ import { homeDrawerOpen } from "./lib/homeShell.js";
 import { fileActivity } from "./lib/filePicker.js";
 
 const route = useRoute();
+const router = useRouter();
 const tab = computed(() => route.meta.tab);
 const worldOpen = homeDrawerOpen;
 watch(tabletLayout, () => { worldOpen.value = false; });
@@ -86,13 +87,13 @@ watch(() => store.settings.fontSize, size => {
   <div class="app-workspace" :class="{ 'is-tablet': tabletLayout }" :style="{ '--sidebar-width': musicTabletWidth + 'px' }">
   <aside v-if="tabletLayout" class="tablet-sidebar" aria-label="音乐区"><MusicDock tablet @resize="adjustMusicWidth" /></aside>
   <div class="workspace-page" aria-label="当前页面">
+  <button v-if="tab && route.path !== '/' && !(tab === 'bench' && route.query.f)" class="icon-btn public-exit-button" aria-label="返回主页" @click="router.replace('/')"><Icon name="back" /></button>
   <RouterView v-slot="{ Component }">
     <component :is="Component" :key="inChat() ? route.path : undefined" />
   </RouterView>
   </div>
   </div>
   <Foreground v-if="tab" />
-  <button v-if="tab && !tabletLayout && route.path !== '/'" class="icon-btn public-drawer-button" :class="{ 'bench-menu': tab === 'bench' }" aria-label="打开抽屉" @click="worldOpen = true"><Icon name="menu" /></button>
   <button v-if="!tabletLayout" class="music-edge-tab" :class="{ 'is-open': worldOpen }" :aria-hidden="worldOpen" :tabindex="worldOpen ? -1 : 0" aria-label="展开音乐抽屉，可左右拖动" @pointerdown="startMusicResize" @click="event => { if (event.detail === 0) worldOpen = true; }"><span /></button>
   <WorldDrawer :open="worldOpen" @close="worldOpen = false" />
   <Cropper />

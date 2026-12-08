@@ -6,7 +6,7 @@ import { searchChats, snippet, isFav, toggleFav, whoName } from "../lib/recall.j
 import { meName } from "../lib/chat.js";
 import Icon from "./Icon.vue";
 
-const props = defineProps({ open: Boolean, roleId: String });
+const props = defineProps({ open: Boolean, roleId: String, embedded: Boolean });
 const emit = defineEmits(["close", "go"]);
 const role = computed(() => roleById(props.roleId));
 const me = computed(() => (role.value ? meName(role.value) : "我"));
@@ -31,22 +31,22 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { year: "numeric", month
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport to="body" :disabled="embedded">
     <Transition name="sp">
-      <div v-if="open && role" class="sp-mask" @click="emit('close')">
+      <div v-if="open && role" class="sp-mask" :class="{ embedded }" @click.self="!embedded && emit('close')">
         <aside class="sp" @click.stop>
           <div class="sp-head">
             <div class="tabs">
               <button :class="{ on: view === 'chats' }" @click="view = 'chats'">搜聊天</button>
               <button :class="{ on: view === 'favs' }" @click="view = 'favs'">收藏<template v-if="favs.length"> {{ favs.length }}</template></button>
             </div>
-            <button class="x" aria-label="关上" @click="emit('close')"><Icon name="close" :size="18" /></button>
+            <button v-if="!embedded" class="x" aria-label="关上" @click="emit('close')"><Icon name="close" :size="18" /></button>
           </div>
 
           <template v-if="view === 'chats'">
             <div class="search">
               <Icon name="search" :size="17" />
-              <input v-model="q" placeholder="搜你们说过的话（空格隔开：都要有）" />
+              <input v-model="q" aria-label="搜索聊天记录" placeholder="搜你们说过的话（空格隔开：都要有）" />
             </div>
             <div class="hits">
               <article v-for="h in hits" :key="h.m.id" class="hit" :class="{ mine: h.m.from === 'user' }" @click="openHit[h.m.id] = !openHit[h.m.id]">
@@ -108,4 +108,7 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { year: "numeric", month
 .sp-enter-active .sp, .sp-leave-active .sp { transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
 .sp-enter-from, .sp-leave-to { opacity: 0; }
 .sp-enter-from .sp, .sp-leave-to .sp { transform: translateX(100%); }
+.sp-mask.embedded{position:static;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;}
+.embedded .sp{position:static;width:100%;height:auto;padding:0;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:0;box-shadow:none;}
+.embedded .tabs{gap:0;}.embedded .tabs button{padding:6px 10px;}.embedded .search{padding:9px 10px;}
 </style>

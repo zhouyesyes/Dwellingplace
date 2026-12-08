@@ -1,5 +1,4 @@
 <script setup>
-import GlobalMenu from "../components/GlobalMenu.vue";
 // 像素书桌（还在做，没装上）：整屏的像素画，按高度铺满，左右可以划一点。墙上书架的书 = 你在写的书。
 // 现在只能从 #/write/desk 打开看看；做好了再换成共写的入口
 // 白天 / 夜里跟着时间走，点窗户可以换；左上返回，书架上的书点进去
@@ -40,7 +39,6 @@ const latest = () => { const p = [...books.value].sort((a, b) => b.updatedAt - a
       <DeskScene :night="night" :books="books" :notes="wallNotes" @open="open" @add="add" @toggle="night = !night" @paper="latest" @note="openNote" />
     </div>
     <header class="over">
-      <GlobalMenu />
       <button class="icon-btn" aria-label="返回" @click="goBack(router, '/')"><Icon name="back" /></button>
       <div class="label"><b>共写</b><span>{{ books.length ? (fresh ? `${fresh} 张新便利贴` : `${books.length} 本在写`) : "点书架上的空位，放第一本书" }}</span></div>
     </header>

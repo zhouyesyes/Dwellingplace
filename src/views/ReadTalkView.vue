@@ -1,5 +1,4 @@
 <script setup>
-import GlobalMenu from "../components/GlobalMenu.vue";
 // 共读的讨论室：/books/talk/<书的 id>（一本书一间），/books/talk/hall（共读室里的大讨论室）。
 // 我的话有气泡；他的话没有气泡，直接占满一行（和共写的讨论一样）。点一句可以删、他的可以重新说；右上角「⋯」整理讨论、看摘要
 import { ref, computed, nextTick, onMounted, onBeforeUnmount } from "vue";
@@ -114,7 +113,6 @@ onBeforeUnmount(() => ro?.disconnect());
 <template>
   <div class="rt" :style="{ '--dock': dockH + 'px' }">
     <header class="bar">
-      <GlobalMenu />
       <button class="icon-btn" aria-label="返回" @click="goBack(router, book ? `/read/${book.id}` : '/books')"><Icon name="back" /></button>
       <div class="ttl"><b>{{ roomTitle(id) }}</b><small>{{ sub }}</small></div>
       <button v-if="book" class="icon-btn" aria-label="回到书里" @click="router.push(`/read/${book.id}`)"><Icon name="file" /></button>

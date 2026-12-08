@@ -1,5 +1,4 @@
 <script setup>
-import GlobalMenu from "../components/GlobalMenu.vue";
 // 一本书（共写）：点进来就是和他的讨论。上面一条短短的页头图（往下慢慢淡掉，讨论从它下面滑过去），像这本书的样子；
 // 右上角「资料」从右边滑出半边：封面、书名、书脊颜色、定位、简介，下面是一个个资料夹（卡片）。
 // 卡片上可以贴便利贴：你的黄色，他的蓝色；他的可以「采纳」（接到卡片里）或撕掉。讨论页的背景、气泡颜色可以自己换
@@ -301,7 +300,6 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { month: "numeric", day:
     <!-- 顶上：返回、书名，右边搜索、资料、更多（浮在讨论上面，讨论从下面滑过去） -->
     <header class="top">
       <div class="bar">
-        <GlobalMenu />
         <button class="glass" aria-label="回书桌" @click="goBack(router, '/write')"><Icon name="back" :size="20" /></button>
         <b class="ttl">{{ p.title }}</b>
         <button class="glass" aria-label="搜索和收藏" @click="finder = true"><Icon name="search" :size="19" /></button>
