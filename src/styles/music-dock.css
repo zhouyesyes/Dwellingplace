@@ -1,7 +1,7 @@
 /* 音乐与页面导航分开；所有字使用苹方优先的系统无衬线字体。 */
 :root { --display-font: var(--font); }
-.music-dock { position: relative; min-height: 100%; padding: calc(var(--safe-top) + 18px) 0 max(24px, var(--safe-bottom)); color: var(--shell-ink); background: linear-gradient(155deg,var(--shell-paper),color-mix(in srgb,var(--shell-peach) 30%,var(--shell-paper))); }
-.music-dock > header { display:flex;align-items:center;justify-content:space-between;padding:0 22px;min-height:30px;color:var(--shell-muted);font-size:10px;letter-spacing:1.5px; }
+.music-dock { position: relative; height:100%; min-height:0; overflow:hidden; color: var(--shell-ink); background: linear-gradient(155deg,var(--shell-paper),color-mix(in srgb,var(--shell-peach) 30%,var(--shell-paper))); }
+.music-dock-scroll > header { display:flex;align-items:center;justify-content:space-between;padding:0 22px;min-height:30px;color:var(--shell-muted);font-size:10px;letter-spacing:1.5px; }
 .music-dock .music-surface { margin:0;padding:32px 24px 20px;background:none; }
 .music-dock .music-eyebrow { margin-bottom:26px; font-family:var(--font);font-size:9px;letter-spacing:1.5px; }
 .music-dock .music-heading { position:relative;gap:14px;touch-action:pan-y; }
@@ -23,10 +23,9 @@
 @keyframes music-star-spin {to{transform:rotate(360deg)}}
 .music-edge-tab {position:fixed;left:0;top:42%;width:28px;height:64px;padding:0;border:0;background:none;z-index:45;touch-action:none;cursor:ew-resize;display:flex;align-items:center;}
 .music-edge-tab span {width:7px;height:44px;background:var(--shell-orange);opacity:.6;}
-.music-resize {position:absolute;right:0;top:40%;width:24px;height:76px;border:0;padding:0;background:none;z-index:5;touch-action:none;cursor:ew-resize;display:grid;place-items:center;}
-.music-resize span {display:block;width:4px;height:44px;border-radius:3px;background:var(--shell-orange);opacity:.5;}
-.home-drawer-panel.music-only-panel {max-width:calc(100vw - 24px);height:100dvh;min-height:100dvh;overflow-y:auto;border-radius:0 23px 23px 0;box-shadow:12px 0 35px rgb(65 45 30 / 12%);background:var(--shell-paper);}
-.music-only-panel .music-dock {min-height:100%;}
+.music-resize {position:absolute;right:0;top:0;bottom:0;width:16px;height:100%;border:0;border-radius:0;padding:0;background:none;box-shadow:none;z-index:5;touch-action:pan-y;cursor:ew-resize;}
+.home-drawer-panel.music-only-panel {max-width:calc(100vw - 24px);height:100dvh;min-height:100dvh;overflow:hidden;border-radius:0 23px 23px 0;box-shadow:12px 0 35px rgb(65 45 30 / 12%);background:var(--shell-paper);}
+.music-only-panel .music-dock {height:100%;min-height:0;}
 .simple-home .dashboard-cover {z-index:0;width:100%;border:0;cursor:pointer;height:245px;background:radial-gradient(ellipse at 20% 5%,var(--shell-pink),transparent 65%),radial-gradient(ellipse at 90% 0,var(--shell-peach),transparent 70%);mask-image:linear-gradient(#000 40%,transparent);}
 .simple-home .dashboard-cover.photo {background-size:cover;background-position:center;}
 .cover-edit {position:absolute;right:22px;top:75px;font-size:10px;color:var(--shell-muted);opacity:0;}
@@ -47,8 +46,8 @@
 .home-dashboard textarea {font:inherit;resize:vertical;width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);}
 @media(min-width:768px) and (min-height:600px){
  .app-workspace.is-tablet {grid-template-columns:clamp(240px,var(--sidebar-width),calc(100vw - 280px)) minmax(0,1fr);}
- .tablet-sidebar {overflow:visible;display:flex;}
- .tablet-sidebar .music-dock {flex:1;min-width:0;height:100%;overflow-y:auto;}
+ .tablet-sidebar {overflow:hidden;display:flex;border-right:0;}
+ .tablet-sidebar .music-dock {flex:1;min-width:0;height:100%;overflow:hidden;}
  .simple-home .dashboard-profile {padding-top:65px;}
  .workspace-page .home-dashboard .dashboard-place {pointer-events:auto;}
 }
@@ -74,3 +73,10 @@
 .right-drawer-panel .shell-section>summary{display:none;}
 .right-drawer-panel .space-link{font-size:12px;min-height:40px;}
 .chat-group-settings{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:none;color:var(--shell-ink);font:12px var(--font);padding:10px 0;margin-bottom:10px;border-bottom:1px solid var(--shell-line);}
+
+/* 只有内容区纵向滚动，边界热区独立负责调宽，不画额外的线。 */
+.music-dock-scroll{height:100%;min-height:0;overflow-x:hidden;overflow-y:auto;padding:calc(var(--safe-top) + 18px) 0 max(24px,var(--safe-bottom));overscroll-behavior-y:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;}
+.music-dock .music-surface.compact{overflow:visible;}
+.music-dock .music-lyrics,.music-dock .queue-tracks{overscroll-behavior-y:auto;touch-action:pan-y;}
+.music-dock-scroll,.music-dock *{scrollbar-width:none;}
+.music-dock-scroll::-webkit-scrollbar,.music-dock *::-webkit-scrollbar{display:none;width:0;height:0;}
