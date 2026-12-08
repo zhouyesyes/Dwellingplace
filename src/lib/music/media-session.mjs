@@ -5,7 +5,7 @@ export function attachMediaSession(audio, { track, play, pause, next, prev }) {
     const session = navigator.mediaSession;
     // MediaSession supplies lock-screen controls; AudioSession selects WebKit's
     // audio use case. Request playback only when music actually starts.
-    let previousType, ownsAudioSession = false;
+    let previousType, ownsAudioSession = false, continuing = false;
     const prepare = () => {
         try {
             const audioSession = navigator.audioSession;
@@ -15,6 +15,7 @@ export function attachMediaSession(audio, { track, play, pause, next, prev }) {
         } catch { /* Older engines may omit or reject this optional API. */ }
     };
     const release = () => {
+        continuing = false;update();
         if (!ownsAudioSession) return;
         try {
             if (navigator.audioSession?.type === 'playback') navigator.audioSession.type = previousType || 'auto';
@@ -23,10 +24,10 @@ export function attachMediaSession(audio, { track, play, pause, next, prev }) {
     };
     const update = () => {
         if (!session) return;
-        try { session.playbackState = audio.paused ? 'paused' : 'playing'; } catch { /* optional API */ }
+        try { session.playbackState = continuing || !audio.paused ? 'playing' : 'paused'; } catch { /* optional API */ }
     };
     const metadata = () => {
-        prepare();update();const t = track();
+        continuing=false;prepare();update();const t = track();
         if (session && t && globalThis.MediaMetadata) {
             try { session.metadata = new MediaMetadata({title:t.title || '',artist:t.artist || ''}); } catch { /* optional API */ }
         }
@@ -37,7 +38,8 @@ export function attachMediaSession(audio, { track, play, pause, next, prev }) {
     // 歌曲结束后还要找下一首音源，换歌期间保留系统音频会话。
     const stopped = () => { update(); };
     audio.addEventListener('playing',metadata);audio.addEventListener('pause',stopped);audio.addEventListener('ended',stopped);
-    return { prepare, release, dispose: () => {
+    const transition = () => { continuing=true;prepare();update(); };
+    return { prepare, release, transition, dispose: () => {
         release();
         audio.removeEventListener('playing',metadata);audio.removeEventListener('pause',stopped);audio.removeEventListener('ended',stopped);
         for (const name of Object.keys(actions)) { try { session?.setActionHandler(name,null); } catch { /* optional */ } }
