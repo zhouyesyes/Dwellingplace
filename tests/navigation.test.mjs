@@ -20,7 +20,7 @@ test('聊天设置退出保留具体会话，普通页面仍回主页',()=>{
   assert.equal(chatReturnTarget('/chat/main/old-thread?mid=message'),'/chat/main/old-thread?mid=message');
   assert.equal(exitTarget({path:'/settings/stickers',query:{returnChat:'/chat/main/old-thread'}}),'/chat/main/old-thread');
   assert.equal(exitTarget({path:'/books',query:{returnChat:'/chat/main/old-thread'}}),'/');
-  assert.equal(exitTarget({path:'/settings/media',query:{}}),'/');
+  assert.equal(exitTarget({path:'/settings/media',query:{}}),'/settings');
   for(const invalid of ['https://evil.example/chat/main','//evil.example/chat/main','/settings','/','/chat/main/a/b',null,['/chat/main']])assert.equal(chatReturnTarget(invalid),null);
 });
 test('设置入口记录实际线程，表情包归属与嵌套设置不丢失',async()=>{
@@ -32,4 +32,16 @@ test('设置入口记录实际线程，表情包归属与嵌套设置不丢失',
  assert.equal(inheritChatReturn({path:'/',query:{}},from),null);
  assert.equal(inheritChatReturn({path:'/settings/media',query:{}},{path:'/',query:{}}),null);
  assert.equal(inheritChatReturn({path:'/settings/api/new',query:{returnChat:'/group/group-id'}},from),null);
+});
+
+
+test('详情退回所属列表，列表再回主页；与聊天来源例外互不干扰',()=>{
+ for(const [path,target] of [['/read/book','/books'],['/books/talk/book','/books'],['/books/talk/hall','/books'],['/write/project','/write'],['/write/desk','/write'],['/settings/api/new','/settings/apis'],['/settings/mcp/server','/settings/tools'],['/settings/stickers','/settings'],['/books','/'],['/write','/'],['/chat/main/thread','/'],['/settings','/']])assert.equal(exitTarget({path}),target,path);
+ const bench={notes:{note:{folder:'child'}},folders:{child:{parent:'parent'},parent:{}}};
+ assert.equal(exitTarget({path:'/bench/n/note',params:{id:'note'}},bench),'/bench?f=child');
+ assert.equal(exitTarget({path:'/bench',query:{f:'child'}},bench),'/bench?f=parent');
+ assert.equal(exitTarget({path:'/bench',query:{f:'parent'}},bench),'/bench');
+ assert.equal(exitTarget({path:'/bench/n/missing',params:{id:'missing'}},bench),'/bench');
+ assert.equal(exitTarget({path:'/bench',query:{f:'deleted'}},bench),'/bench');
+ assert.equal(exitTarget({path:'/bench'},bench),'/');
 });

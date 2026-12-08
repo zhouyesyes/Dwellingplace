@@ -91,7 +91,7 @@ watch(() => store.settings.fontSize, size => {
   <div class="app-workspace" :class="{ 'is-tablet': tabletLayout }" :style="{ '--sidebar-width': musicTabletWidth + 'px' }">
   <aside v-if="tabletLayout" class="tablet-sidebar" aria-label="音乐区"><MusicDock tablet @resize="adjustMusicWidth" /></aside>
   <div class="workspace-page" aria-label="当前页面">
-  <button v-if="tab && route.path !== '/' && !(tab === 'bench' && route.query.f)" class="icon-btn public-exit-button" :aria-label="route.query.returnChat ? '返回聊天' : '返回主页'" @click="exitPage(router)"><Icon name="back" /></button>
+  <button v-if="tab && route.path !== '/' && !(tab === 'bench' && route.query.f)" class="icon-btn public-exit-button" aria-label="返回" @click="exitPage(router)"><Icon name="back" /></button>
   <RouterView v-slot="{ Component }">
     <component :is="Component" :key="inChat() ? route.path : undefined" />
   </RouterView>

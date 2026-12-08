@@ -12,7 +12,7 @@ import { blockMd } from "../lib/inlineMd.js";
 import { vAutoGrow } from "../lib/autogrow.js";
 import { sumTokens, fmtTok } from "../lib/budget.js";
 import { toast } from "../lib/toast.js";
-import { goHome } from "../lib/nav.js";
+import { exitPage } from "../lib/nav.js";
 import Icon from "../components/Icon.vue";
 import Sheet from "../components/Sheet.vue";
 
@@ -32,7 +32,7 @@ const stick = () => { if (scroller.value) scroller.value.scrollTop = scroller.va
 const down = () => nextTick(() => { stick(); requestAnimationFrame(stick); });
 
 onMounted(async () => {
-  if (id.value !== HALL && !book.value) return goHome(router);
+  if (id.value !== HALL && !book.value) return exitPage(router);
   msgs.value = await loadRoom(id.value);
   down();
 });
@@ -113,7 +113,7 @@ onBeforeUnmount(() => ro?.disconnect());
 <template>
   <div class="rt" :style="{ '--dock': dockH + 'px' }">
     <header class="bar">
-      <button class="icon-btn" aria-label="返回" @click="goHome(router)"><Icon name="back" /></button>
+      <button class="icon-btn" aria-label="返回" @click="exitPage(router)"><Icon name="back" /></button>
       <div class="ttl"><b>{{ roomTitle(id) }}</b><small>{{ sub }}</small></div>
       <button v-if="book" class="icon-btn" aria-label="回到书里" @click="router.push(`/read/${book.id}`)"><Icon name="file" /></button>
       <button class="icon-btn" aria-label="更多" @click="menu = true"><Icon name="more" /></button>

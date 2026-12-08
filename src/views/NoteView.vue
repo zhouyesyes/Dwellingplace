@@ -9,7 +9,7 @@ import FolderPicker from "../components/bench/FolderPicker.vue";
 import { store } from "../store/index.js";
 import { toast } from "../lib/toast.js";
 import { vAutoGrow } from "../lib/autogrow.js";
-import { goHome } from "../lib/nav.js";
+import { exitPage } from "../lib/nav.js";
 import {
   bench, loadBench, editNote, flushNote, renameNote, moveNote, deleteNote,
   tipsOf, applyTip, rejectTip, tipKindLabel, pathOf,
@@ -27,12 +27,12 @@ onMounted(async () => {
   if (route.query.fresh) { editing.value = true; await nextTick(); titleEl.value?.focus(); titleEl.value?.select(); }
 });
 watch(note, n => { if (n && document.activeElement !== titleEl.value) titleText.value = n.title; }, { immediate: true });
-// 这篇被别的设备删了：退出到主页
-watch(() => [bench.ready, note.value], () => { if (bench.ready && !note.value) goHome(router); });
+// 这篇被别的设备删了：退出到所属列表
+watch(() => [bench.ready, note.value], () => { if (bench.ready && !note.value) exitPage(router); });
 // 换了一篇（点链接跳过去）：回到阅读状态
 watch(id, () => { editing.value = false; });
 
-const back = () => { flushNote(id.value); goHome(router); };
+const back = () => { flushNote(id.value); exitPage(router); };
 onBeforeUnmount(() => flushNote(id.value));
 
 // ---------- 正文 ----------
@@ -73,7 +73,7 @@ async function remove() {
   menu.value = false;
   if (!confirm(`删掉「${note.value.title}」？删了就找不回来了。`)) return;
   await deleteNote(id.value);
-  goHome(router);
+  exitPage(router);
 }
 </script>
 

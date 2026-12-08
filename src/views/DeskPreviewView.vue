@@ -6,7 +6,7 @@ import { ref, computed, onMounted, nextTick } from "vue";
 import { useRouter } from "vue-router";
 import { projects, newProject, freshNotes } from "../lib/writing.js";
 import { isNight, WALL } from "../lib/deskScene.js";
-import { goHome } from "../lib/nav.js";
+import { exitPage } from "../lib/nav.js";
 import Icon from "../components/Icon.vue";
 import DeskScene from "../components/write/DeskScene.vue";
 
@@ -39,7 +39,7 @@ const latest = () => { const p = [...books.value].sort((a, b) => b.updatedAt - a
       <DeskScene :night="night" :books="books" :notes="wallNotes" @open="open" @add="add" @toggle="night = !night" @paper="latest" @note="openNote" />
     </div>
     <header class="over">
-      <button class="icon-btn" aria-label="返回" @click="goHome(router)"><Icon name="back" /></button>
+      <button class="icon-btn" aria-label="返回" @click="exitPage(router)"><Icon name="back" /></button>
       <div class="label"><b>共写</b><span>{{ books.length ? (fresh ? `${fresh} 张新便利贴` : `${books.length} 本在写`) : "点书架上的空位，放第一本书" }}</span></div>
     </header>
   </div>

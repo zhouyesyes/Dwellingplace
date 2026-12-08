@@ -12,8 +12,37 @@ export function chatReturnTarget(value) {
   }catch{return null;}
 }
 const isSettings=path=>/^\/settings(?:\/|$)/.test(path||'');
-export function exitTarget(route) { return isSettings(route.path)&&chatReturnTarget(route.query?.returnChat)||'/'; }
-export const exitPage=router=>router.replace(exitTarget(router.currentRoute.value));
+// 按页面归属退出一层，不依赖浏览器历史，直接打开详情也能正确返回。
+export function exitTarget(route, bench = {}) {
+  const path=route.path||'', query=route.query||{};
+  const chat=isSettings(path)&&chatReturnTarget(query.returnChat);
+  if(chat)return chat;
+  if(/^\/(?:read\/|books\/talk\/)/.test(path))return '/books';
+  if(path.startsWith('/write/'))return '/write';
+  if(path.startsWith('/bench/n/')) {
+    const folder=bench.notes?.[route.params?.id]?.folder;
+    return folder&&bench.folders?.[folder]?'/bench?f='+encodeURIComponent(folder):'/bench';
+  }
+  if(path==='/bench'&&query.f) {
+    const parent=bench.folders?.[query.f]?.parent;
+    return parent&&parent!==query.f&&bench.folders?.[parent]?'/bench?f='+encodeURIComponent(parent):'/bench';
+  }
+  if(path.startsWith('/settings/api/'))return '/settings/apis';
+  if(path.startsWith('/settings/mcp/'))return '/settings/tools';
+  if(isSettings(path)&&path!=='/settings')return '/settings';
+  if(path.startsWith('/garden/')&&route.params?.roleId)return '/room/'+encodeURIComponent(route.params.roleId);
+  return '/';
+}
+export async function exitPage(router) {
+  const route=router.currentRoute.value;
+  let data;
+  if(route.path.startsWith('/bench')) {
+    const notes=await import('./notes.js');
+    await notes.loadBench();data=notes.bench;
+    if(router.currentRoute.value!==route)return;
+  }
+  return router.replace(exitTarget(route,data));
+}
 export function openChatSettings(router,target,threadId) {
   const from=router.currentRoute.value,to=router.resolve(target);
   let origin=chatReturnTarget(from.fullPath||from.path);
