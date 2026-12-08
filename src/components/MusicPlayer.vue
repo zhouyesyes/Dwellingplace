@@ -5,6 +5,7 @@ import quietCover from "../assets/music/quiet-hours.svg";
 import { getMusicPlayer, activePlaylist, playingPlaylist, playFromPlaylist, musicLibrary, musicRevision, musicStatus, addPlaylist, savedPosition } from "../lib/musicPlayer.js";
 import { searchSongs, resolveCover, lyricOf, lineAt } from "../lib/music/music.mjs";
 import { toast } from "../lib/toast.js";
+import { lyricsWindowState, openLyricsWindow } from "../lib/musicLyricsWindow.js";
 defineProps({ compact: Boolean, carousel: Boolean });
 const player = getMusicPlayer();
 const queueOpen = ref(false), query = ref(""), results = ref([]), searching = ref(false), error = ref("");
@@ -185,6 +186,7 @@ function copySong(song, event) {
       <button aria-label="下一首" :disabled="!playback.list.length" @click="player.next()">›</button>
       <button aria-label="展开或收起歌单" :aria-expanded="queueOpen" @click="queueOpen = !queueOpen"><Icon name="menu" :size="18" /></button>
     </div>
+    <div class="music-float-entry"><button type="button" :aria-pressed="lyricsWindowState.open" :disabled="lyricsWindowState.busy" @click="openLyricsWindow">{{ lyricsWindowState.busy ? '正在打开…' : lyricsWindowState.open ? '关闭悬浮歌词' : '悬浮歌词 · 试验' }}</button><p v-if="lyricsWindowState.error" role="status">{{ lyricsWindowState.error }}</p><p v-else-if="lyricsWindowState.open">已打开系统小窗，可切换到其他 App 试试。后台歌词更新以设备实际表现为准。</p></div>
     <div v-if="current" class="music-source">
       <p v-if="musicStatus" class="music-status" role="status">{{ musicStatus }}</p>
       <button type="button" @click="player.skipSource()">切换音源</button>
