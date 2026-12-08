@@ -8,7 +8,7 @@ import { lettersOf, writeLetter } from "../lib/letters.js";
 import { generate } from "../lib/chat.js";
 import { todayYmd } from "../lib/dates.js";
 import { toast } from "../lib/toast.js";
-import { goBack } from "../lib/nav.js";
+import { goHome } from "../lib/nav.js";
 import Icon from "../components/Icon.vue";
 import LetterRack from "../components/letters/LetterRack.vue";
 import LetterOpen from "../components/letters/LetterOpen.vue";
@@ -65,7 +65,7 @@ async function send(callHim) {
 <template>
   <div class="letters">
     <header class="head">
-      <button class="icon-btn" aria-label="返回" @click="goBack(router, '/')"><Icon name="back" /></button>
+      <button class="icon-btn" aria-label="返回" @click="goHome(router)"><Icon name="back" /></button>
       <div class="grow title">
         <h1>Letters</h1>
         <p class="sub"><template v-if="others.length">{{ role?.name }} · </template>{{ letters.length ? `${letters.length} 封信` : "还没有信" }}<template v-if="letters.some(l => l.from !== 'me' && !l.readAt)"> · 有没拆的</template></p>

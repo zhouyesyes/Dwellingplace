@@ -1,10 +1,10 @@
 <script setup>
 import { useRouter } from "vue-router";
 import Icon from "./Icon.vue";
-import { goBack } from "../lib/nav.js";
-const props = defineProps({ title: String, home: { type: String, default: "/settings" } });
+import { goHome } from "../lib/nav.js";
+defineProps({ title: String });
 const router = useRouter();
-const back = () => goBack(router, props.home);
+const back = () => goHome(router);
 </script>
 
 <template>

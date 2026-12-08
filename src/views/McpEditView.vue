@@ -3,7 +3,7 @@ import { reactive, ref, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { store, MAIN, CRAB } from "../store/index.js";
 import { newServer, parseMcpJson, refreshTools } from "../lib/mcp.js";
-import { goBack } from "../lib/nav.js";
+import { goHome } from "../lib/nav.js";
 import { toast } from "../lib/toast.js";
 import { openEditor } from "../lib/editor.js";
 import SubHeader from "../components/SubHeader.vue";
@@ -14,7 +14,7 @@ const route = useRoute();
 const router = useRouter();
 const isNew = route.params.id === "new";
 const original = isNew ? null : store.mcpServers.find(s => s.id === route.params.id);
-if (!isNew && !original) router.replace("/settings/tools");
+if (!isNew && !original) goHome(router);
 
 const form = reactive(JSON.parse(JSON.stringify(original || newServer({ roleIds: [MAIN] })))); // 只有一个 AI：新加的都给他用
 form.disabledTools ??= [];
@@ -74,14 +74,14 @@ function save() {
   if (original) Object.assign(original, JSON.parse(JSON.stringify(form)));
   else store.mcpServers.push(JSON.parse(JSON.stringify(form)));
   toast(form.tools.length ? "已保存" : "已保存（还没读取工具，记得点「测试并读取工具」）", 2500);
-  goBack(router, "/settings/tools");
+  goHome(router);
 }
 
 function remove() {
   if (!confirm(`删除「${original.name}」？`)) return;
   store.mcpServers.splice(store.mcpServers.indexOf(original), 1);
   for (const k of Object.keys(store.toolRooms || {})) if (k.split("|")[1] === original.id) delete store.toolRooms[k]; // 它的勾选一起清掉
-  router.replace("/settings/tools");
+  goHome(router);
 }
 </script>
 

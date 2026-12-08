@@ -9,7 +9,7 @@ import FolderPicker from "../components/bench/FolderPicker.vue";
 import { store } from "../store/index.js";
 import { toast } from "../lib/toast.js";
 import { vAutoGrow } from "../lib/autogrow.js";
-import { goBack, useSwipeBack } from "../lib/nav.js";
+import { goHome } from "../lib/nav.js";
 import {
   bench, loadBench, editNote, flushNote, renameNote, moveNote, deleteNote,
   tipsOf, applyTip, rejectTip, tipKindLabel, pathOf,
@@ -27,13 +27,12 @@ onMounted(async () => {
   if (route.query.fresh) { editing.value = true; await nextTick(); titleEl.value?.focus(); titleEl.value?.select(); }
 });
 watch(note, n => { if (n && document.activeElement !== titleEl.value) titleText.value = n.title; }, { immediate: true });
-// 这篇被别的设备删了：回到列表
-watch(() => [bench.ready, note.value], () => { if (bench.ready && !note.value) router.replace("/bench"); });
+// 这篇被别的设备删了：退出到主页
+watch(() => [bench.ready, note.value], () => { if (bench.ready && !note.value) goHome(router); });
 // 换了一篇（点链接跳过去）：回到阅读状态
 watch(id, () => { editing.value = false; });
 
-const back = () => { flushNote(id.value); goBack(router, note.value?.folder ? `/bench?f=${note.value.folder}` : "/bench"); };
-useSwipeBack(back);
+const back = () => { flushNote(id.value); goHome(router); };
 onBeforeUnmount(() => flushNote(id.value));
 
 // ---------- 正文 ----------
@@ -73,9 +72,8 @@ async function pick(f) { picking.value = false; await moveNote(id.value, f); }
 async function remove() {
   menu.value = false;
   if (!confirm(`删掉「${note.value.title}」？删了就找不回来了。`)) return;
-  const folder = note.value.folder;
   await deleteNote(id.value);
-  router.replace(folder ? `/bench?f=${folder}` : "/bench");
+  goHome(router);
 }
 </script>
 

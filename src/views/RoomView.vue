@@ -5,6 +5,7 @@ import { useRoute, useRouter } from "vue-router";
 import { store, roleById, CRAB } from "../store/index.js";
 import { serversForMode, isMailServer } from "../lib/mcp.js";
 import { hasXinchao, dashToken, refreshMind, snapOf, fetchCabin, xinchaoStatus } from "../lib/xinchao.js";
+import { goHome } from "../lib/nav.js";
 import Icon from "../components/Icon.vue";
 import Avatar from "../components/Avatar.vue";
 import PixelRoom from "../components/room/PixelRoom.vue";
@@ -28,17 +29,8 @@ function switchTo(r) {
   switchOpen.value = false;
   if (r.id !== role.value.id) router.replace(`/room/${r.id}`);
 }
-// 退出：回到现在这个人的聊天
-function exit() {
-  const target = `/chat/${role.value.id}`;
-  const back = window.history.state?.back;
-  if (back === target) return router.back();
-  if (back && back.startsWith("/chat/")) {
-    const off = router.afterEach(() => { off(); router.replace(target); });
-    return router.back();
-  }
-  router.replace(target);
-}
+// 旧房间页面也直接退出到主页。
+const exit = () => goHome(router);
 
 // 心潮：醒着还是睡着、此刻的心情
 const snap = computed(() => snapOf(role.value));

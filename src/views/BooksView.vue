@@ -7,7 +7,7 @@ import { store, MAIN, roleById } from "../store/index.js";
 import { importBook, progressOf, readingTotals, fmtDur } from "../lib/books.js";
 import { pickFile } from "../lib/images.js";
 import { toast } from "../lib/toast.js";
-import { goBack } from "../lib/nav.js";
+import { goHome } from "../lib/nav.js";
 import Icon from "../components/Icon.vue";
 import BookCover from "../components/books/BookCover.vue";
 import BookInfo from "../components/books/BookInfo.vue";
@@ -97,7 +97,7 @@ const finished = computed(() => books.value.filter(b => b.mine).length);
 <template>
   <div class="room">
     <header class="head">
-      <button class="icon-btn" aria-label="返回" @click="goBack(router, '/')"><Icon name="back" /></button>
+      <button class="icon-btn" aria-label="返回" @click="goHome(router)"><Icon name="back" /></button>
       <div class="acts">
         <button class="icon-btn" aria-label="讨论室" @click="router.push('/books/talk/hall')"><Icon name="chat" /></button>
         <button class="icon-btn" :disabled="busy" aria-label="放一本书" @click="add(false)"><Icon name="plus" /></button>

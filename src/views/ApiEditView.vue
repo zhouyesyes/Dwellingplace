@@ -4,7 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import { store, uid, apiById, today, fmtTokens } from "../store/index.js";
 import { API_TYPES, newApi, fetchModels, isPlan } from "../lib/providers.js";
 import { toast } from "../lib/toast.js";
-import { goBack } from "../lib/nav.js";
+import { goHome } from "../lib/nav.js";
 import SubHeader from "../components/SubHeader.vue";
 import Sheet from "../components/Sheet.vue";
 import Icon from "../components/Icon.vue";
@@ -13,7 +13,7 @@ const route = useRoute();
 const router = useRouter();
 const isNew = route.params.id === "new";
 const original = isNew ? null : apiById(route.params.id);
-if (!isNew && !original) router.replace("/settings/apis");
+if (!isNew && !original) goHome(router);
 
 const form = reactive(JSON.parse(JSON.stringify(original || newApi("anthropic"))));
 form.favModels ??= [];
@@ -159,20 +159,20 @@ function save() {
   if (makeDefault.value) store.defaultApiId = id;
   else if (store.defaultApiId === id) store.defaultApiId = null;
   toast("已保存");
-  goBack(router, "/settings/apis");
+  goHome(router);
 }
 
 function remove() {
   if (!confirm(`删除「${original.name}」？`)) return;
   store.apis.splice(store.apis.indexOf(original), 1);
   if (store.defaultApiId === original.id) store.defaultApiId = store.apis[0]?.id ?? null;
-  router.replace("/settings/apis");
+  goHome(router);
 }
 </script>
 
 <template>
   <div class="page">
-    <SubHeader home="/settings/apis" :title="isNew ? '添加 API' : '编辑 API'">
+    <SubHeader :title="isNew ? '添加 API' : '编辑 API'">
       <button class="btn small" :disabled="!valid" @click="save">保存</button>
     </SubHeader>
 

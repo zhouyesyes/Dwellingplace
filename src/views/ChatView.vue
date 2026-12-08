@@ -49,7 +49,7 @@ import AskCard from "../components/AskCard.vue";
 import GardenRoomCard from "../components/GardenRoomCard.vue";
 import { askAnswerText } from "../lib/ask.js";
 import { cardOf, urlsIn, onlyUrl } from "../lib/linkcard.js";
-import { goBack } from "../lib/nav.js";
+import { goHome } from "../lib/nav.js";
 import Avatar from "../components/Avatar.vue";
 import Icon from "../components/Icon.vue";
 import HtmlBlock from "../components/HtmlBlock.vue";
@@ -947,7 +947,6 @@ watch(homeDrawerOpen, on => { if (on) chatControlsOpen.value = false; });
 watch(chatControlsOpen, on => {
   if (on) { homeDrawerOpen.value = false; modeOpen.value = false; chatPanelTab.value = 'settings'; }
 });
-const back = () => goBack(router, "/");
 
 // 只在头像内记录短点按；移动、长按和取消都不算双击，不拦截滚动。
 let avatarTap = null, avatarDown = null;
@@ -991,7 +990,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     <div class="bg" :style="bgUrl ? { backgroundImage: `url(${bgUrl})` } : {}" />
 
     <header class="top" :class="{ grp: isGroup }">
-      <button class="icon-btn" aria-label="回主页" @click="router.replace('/')"><Icon name="back" /></button>
+      <button class="icon-btn" aria-label="回主页" @click="goHome(router)"><Icon name="back" /></button>
       <GroupAvatar v-if="isGroup" :group="activeGroup" :size="34" class="g-ava" />
       <div class="who">
         <div v-if="thread?.studio" class="name">Studio</div>

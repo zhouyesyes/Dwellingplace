@@ -16,7 +16,7 @@ import ColorSwatches from "../components/ColorSwatches.vue";
 import { vAutoGrow } from "../lib/autogrow.js";
 import { describeError, meName } from "../lib/chat.js";
 import { toast } from "../lib/toast.js";
-import { goBack } from "../lib/nav.js";
+import { goHome } from "../lib/nav.js";
 import Icon from "../components/Icon.vue";
 import Sheet from "../components/Sheet.vue";
 import SumVersions from "../components/memory/SumVersions.vue";
@@ -33,7 +33,7 @@ const role = computed(() => roleById(MAIN));
 const him = computed(() => role.value?.name || "他");
 const isBox = computed(() => p.value?.kind === "ideas"); // 灵感抽屉：讨论一样，抽屉里是杂乱的灵感和以前的书，卡片有标签
 onMounted(async () => {
-  if (!p.value) return router.replace("/write");
+  if (!p.value) return goHome(router);
   msgs.value = await loadTalk(p.value.id);
   down();
   // 从书桌墙上的便利贴点进来：直接打开那张卡片
@@ -248,7 +248,7 @@ const menu = ref(false);
 async function drop() {
   if (!confirm(`把《${p.value.title}》从书桌上拿走？卡片和讨论都会没有（他记忆库里的总结还在）。`)) return;
   const x = p.value;
-  router.replace("/write");
+  goHome(router);
   await removeProject(x);
 }
 // 板块记忆：这本书现在到哪了、下一步（他一直记着，直到归档）
@@ -300,7 +300,7 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { month: "numeric", day:
     <!-- 顶上：返回、书名，右边搜索、资料、更多（浮在讨论上面，讨论从下面滑过去） -->
     <header class="top">
       <div class="bar">
-        <button class="glass" aria-label="回书桌" @click="goBack(router, '/write')"><Icon name="back" :size="20" /></button>
+        <button class="glass" aria-label="回主页" @click="goHome(router)"><Icon name="back" :size="20" /></button>
         <b class="ttl">{{ p.title }}</b>
         <button class="glass" aria-label="搜索和收藏" @click="finder = true"><Icon name="search" :size="19" /></button>
         <button class="glass" :aria-label="isBox ? '抽屉' : '资料'" @click="shelf = true"><Icon name="folder" :size="19" /><i v-if="freshCount" class="dot" /></button>

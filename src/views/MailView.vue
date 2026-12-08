@@ -5,7 +5,7 @@ import { useRoute, useRouter } from "vue-router";
 import { roleById, mailThreadOf, threadsOf, loadMessages, saveMessages, messageCache } from "../store/index.js";
 import { serversForMode, isMailServer, callTool } from "../lib/mcp.js";
 import { sendMessage, generating, pathOf, splitBubbles } from "../lib/chat.js";
-import { goBack } from "../lib/nav.js";
+import { goHome } from "../lib/nav.js";
 import { palsOf, setPal, PAL_MAX } from "../lib/board.js";
 import { toast } from "../lib/toast.js";
 import Icon from "../components/Icon.vue";
@@ -15,7 +15,7 @@ const router = useRouter();
 const role = computed(() => roleById(route.params.roleId));
 if (!role.value) router.replace("/");
 const server = computed(() => role.value && serversForMode(role.value.id, "mail").find(isMailServer));
-const back = () => goBack(router, '/');
+const back = () => goHome(router);
 
 // ---------- 笔友 ----------
 const pals = ref([]);

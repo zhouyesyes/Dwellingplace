@@ -31,7 +31,7 @@ const allImgs = computed(() => (share.value?.items || []).flatMap(it => (it.medi
 
 <template>
   <div class="page share-view">
-    <SubHeader :title="share?.title || '聊天记录'" home="/" />
+    <SubHeader :title="share?.title || '聊天记录'" />
     <p v-if="missing" class="empty">这张卡片不在了</p>
     <template v-else-if="share">
       <p class="from">转来自{{ share.label }} · 共 {{ share.items.length }} 条</p>

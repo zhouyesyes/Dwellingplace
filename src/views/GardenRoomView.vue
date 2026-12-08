@@ -6,7 +6,7 @@ import { roleById } from "../store/index.js";
 import { roomOf } from "../lib/rooms.js";
 import { loadGRoom, gSum } from "../lib/gardenTalk.js";
 import { blockMd } from "../lib/inlineMd.js";
-import { goBack } from "../lib/nav.js";
+import { goHome } from "../lib/nav.js";
 import Icon from "../components/Icon.vue";
 const route = useRoute(), router = useRouter();
 const role = computed(() => roleById(String(route.params.roleId)));
@@ -27,7 +27,7 @@ watch(() => [route.params.roleId, route.params.room], load);
 <template>
   <div v-if="role && room" class="rt" style="--dock: 0px">
     <header class="bar">
-      <button class="icon-btn" aria-label="返回" @click="goBack(router, `/chat/${role.id}`)"><Icon name="back" /></button>
+      <button class="icon-btn" aria-label="返回" @click="goHome(router)"><Icon name="back" /></button>
       <div class="ttl"><b>{{ room.label }} · 旧对话</b><small>房间已停用，记录仍保留</small></div>
       <button class="btn small" @click="router.push(`/chat/${role.id}`)">去聊天</button>
     </header>

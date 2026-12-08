@@ -8,7 +8,7 @@ import Sheet from "../components/Sheet.vue";
 import FolderPicker from "../components/bench/FolderPicker.vue";
 import { store } from "../store/index.js";
 import { useImage } from "../lib/images.js";
-import { goBack, useSwipeBack } from "../lib/nav.js";
+import { goHome } from "../lib/nav.js";
 import {
   bench, loadBench, childFolders, notesIn, newNote, newFolder, renameFolder, moveFolder, deleteFolder, folderStats,
   deleteNote, moveNote, renameNote, searchNotes, tipsOf, pathOf, tipCount, noteList, pickCover, clearCover, benchName, renameBench,
@@ -20,8 +20,8 @@ onMounted(loadBench);
 const folderId = computed(() => route.query.f || null);
 const folder = computed(() => (folderId.value ? bench.folders[folderId.value] : null));
 const inSub = computed(() => !!folderId.value);
-// 文件夹被别的设备删了：回到最外层
-watch(() => [bench.ready, folder.value, folderId.value], () => { if (bench.ready && folderId.value && !folder.value) router.replace("/bench"); });
+// 文件夹被别的设备删了：退出到主页
+watch(() => [bench.ready, folder.value, folderId.value], () => { if (bench.ready && folderId.value && !folder.value) goHome(router); });
 
 const q = ref("");
 const hits = computed(() => searchNotes(q.value));
@@ -31,8 +31,7 @@ const withTips = computed(() => (bench.ready ? noteList().filter(n => tipsOf(n.i
 const title = computed(() => folder.value?.name || benchName());
 const crumb = computed(() => (folderId.value ? pathOf(folderId.value).slice(0, -1).join(" / ") : ""));
 
-const up = () => goBack(router, folder.value ? (folder.value.parent ? `/bench?f=${folder.value.parent}` : "/bench") : "/bench");
-useSwipeBack(() => { if (inSub.value) up(); });
+const up = () => goHome(router);
 
 const count = f => { const s = folderStats(f.id); return s.notes + s.folders ? `${notesIn(f.id).length} 篇${s.folders ? ` · ${s.folders} 个文件夹` : ""}` : "空的"; };
 const snip = n => String(n.body || "").replace(/\s+/g, " ").trim().slice(0, 40) || "（还没写）";

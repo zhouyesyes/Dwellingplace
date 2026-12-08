@@ -6,7 +6,7 @@ import { deleteImage, pickAndCrop } from "../lib/images.js";
 import { toast } from "../lib/toast.js";
 import { POKE_DEFAULTS, cleanPoke, pokeText } from "../lib/poke.js";
 import { draftStyle } from "../lib/chat.js";
-import { goBack } from "../lib/nav.js";
+import { goHome } from "../lib/nav.js";
 import SubHeader from "../components/SubHeader.vue";
 import Avatar from "../components/Avatar.vue";
 import Icon from "../components/Icon.vue";
@@ -16,7 +16,7 @@ const router = useRouter();
 // 只有一个 AI：不再新建角色
 const isNew = false;
 const original = roleById(route.params.id);
-if (!original) router.replace("/settings");
+if (!original) goHome(router);
 
 const form = reactive(JSON.parse(JSON.stringify(original || newRole({ color: PALETTE[store.roles.length % PALETTE.length] }))));
 const valid = computed(() => form.name.trim().length > 0);
@@ -136,13 +136,13 @@ function save() {
     store.roles.push(form);
   }
   toast("已保存");
-  goBack(router, "/settings");
+  goHome(router);
 }
 
 async function remove() {
   if (!confirm(`确定删除「${original.name}」？和他的所有对话都会被删除，无法恢复。`)) return;
   await deleteRole(original.id);
-  router.replace("/settings");
+  goHome(router);
 }
 </script>
 

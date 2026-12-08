@@ -4,7 +4,7 @@ import { computed } from "vue";
 import { useRouter } from "vue-router";
 import { store, MAIN, roleById } from "../store/index.js";
 import { projects, newProject, cardsOf, freshNotes, SPINES, ideaBox, openIdeaBox } from "../lib/writing.js";
-import { goBack } from "../lib/nav.js";
+import { goHome } from "../lib/nav.js";
 import Icon from "../components/Icon.vue";
 
 const router = useRouter();
@@ -30,7 +30,7 @@ const when = ts => new Date(ts).toLocaleDateString("zh-CN", { month: "numeric", 
 <template>
   <div class="page write">
     <header class="head">
-      <button class="icon-btn" aria-label="返回" @click="goBack(router, '/')"><Icon name="back" /></button>
+      <button class="icon-btn" aria-label="返回" @click="goHome(router)"><Icon name="back" /></button>
       <span class="grow" />
       <button class="icon-btn" aria-label="放一本新书" @click="add"><Icon name="plus" /></button>
     </header>

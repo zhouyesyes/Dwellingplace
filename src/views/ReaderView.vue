@@ -24,7 +24,7 @@ import BookInfo from "../components/books/BookInfo.vue";
 import ChapterEditor from "../components/books/ChapterEditor.vue";
 import { editParagraph, mergeWithNext, restoreParagraph, restoreGroup } from "../lib/chapters.js";
 import { toast } from "../lib/toast.js";
-import { goBack } from "../lib/nav.js";
+import { goHome } from "../lib/nav.js";
 import Icon from "../components/Icon.vue";
 import Sheet from "../components/Sheet.vue";
 import { isDark } from "../lib/theme.js";
@@ -196,7 +196,7 @@ function anchorRect(el, anchor) {
 }
 
 onMounted(async () => {
-  if (!b.value) return router.replace("/books");
+  if (!b.value) return goHome(router);
   content.value = await loadBook(b.value.id);
   ch.value = Math.min(b.value.pos?.ch || 0, content.value.chapters.length - 1);
   await nextTick();
@@ -770,7 +770,7 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { month: "numeric", day:
 <template>
   <div v-if="b" class="reader" :class="prefs.bg" :style="pageStyle" @pointerdown="act" @keydown="act">
     <header class="bar">
-      <button class="icon-btn" aria-label="返回" @click="goBack(router, '/books')"><Icon name="back" /></button>
+      <button class="icon-btn" aria-label="返回" @click="goHome(router)"><Icon name="back" /></button>
       <div class="t">
         <b>{{ b.title }}</b>
         <span>{{ chapterTitle }}</span>
