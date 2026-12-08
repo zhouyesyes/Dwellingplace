@@ -1,7 +1,7 @@
 <script setup>
 import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { goHome, useSwipeBack } from "./lib/nav.js";
+import { exitPage, useSwipeBack } from "./lib/nav.js";
 import { useAppearance } from "./lib/appearance.js";
 import WorldDrawer from "./components/WorldDrawer.vue";
 import MusicDock from "./components/MusicDock.vue";
@@ -20,7 +20,7 @@ import { fileActivity } from "./lib/filePicker.js";
 useAppearance();
 const route = useRoute();
 const router = useRouter();
-useSwipeBack(() => { if (route.path !== '/') goHome(router); });
+useSwipeBack(() => { if (route.path !== '/') exitPage(router); });
 const tab = computed(() => route.meta.tab);
 const worldOpen = homeDrawerOpen;
 watch(tabletLayout, () => { worldOpen.value = false; });
@@ -91,7 +91,7 @@ watch(() => store.settings.fontSize, size => {
   <div class="app-workspace" :class="{ 'is-tablet': tabletLayout }" :style="{ '--sidebar-width': musicTabletWidth + 'px' }">
   <aside v-if="tabletLayout" class="tablet-sidebar" aria-label="音乐区"><MusicDock tablet @resize="adjustMusicWidth" /></aside>
   <div class="workspace-page" aria-label="当前页面">
-  <button v-if="tab && route.path !== '/' && !(tab === 'bench' && route.query.f)" class="icon-btn public-exit-button" aria-label="返回主页" @click="goHome(router)"><Icon name="back" /></button>
+  <button v-if="tab && route.path !== '/' && !(tab === 'bench' && route.query.f)" class="icon-btn public-exit-button" :aria-label="route.query.returnChat ? '返回聊天' : '返回主页'" @click="exitPage(router)"><Icon name="back" /></button>
   <RouterView v-slot="{ Component }">
     <component :is="Component" :key="inChat() ? route.path : undefined" />
   </RouterView>

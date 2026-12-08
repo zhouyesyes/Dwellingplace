@@ -6,7 +6,7 @@ import { deleteImage, pickAndCrop } from "../lib/images.js";
 import { toast } from "../lib/toast.js";
 import { POKE_DEFAULTS, cleanPoke, pokeText } from "../lib/poke.js";
 import { draftStyle } from "../lib/chat.js";
-import { goHome } from "../lib/nav.js";
+import { goHome, exitPage } from "../lib/nav.js";
 import SubHeader from "../components/SubHeader.vue";
 import Avatar from "../components/Avatar.vue";
 import Icon from "../components/Icon.vue";
@@ -136,7 +136,7 @@ function save() {
     store.roles.push(form);
   }
   toast("已保存");
-  goHome(router);
+  exitPage(router);
 }
 
 async function remove() {

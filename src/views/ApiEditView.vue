@@ -4,7 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import { store, uid, apiById, today, fmtTokens } from "../store/index.js";
 import { API_TYPES, newApi, fetchModels, isPlan } from "../lib/providers.js";
 import { toast } from "../lib/toast.js";
-import { goHome } from "../lib/nav.js";
+import { goHome, exitPage } from "../lib/nav.js";
 import SubHeader from "../components/SubHeader.vue";
 import Sheet from "../components/Sheet.vue";
 import Icon from "../components/Icon.vue";
@@ -159,14 +159,14 @@ function save() {
   if (makeDefault.value) store.defaultApiId = id;
   else if (store.defaultApiId === id) store.defaultApiId = null;
   toast("已保存");
-  goHome(router);
+  exitPage(router);
 }
 
 function remove() {
   if (!confirm(`删除「${original.name}」？`)) return;
   store.apis.splice(store.apis.indexOf(original), 1);
   if (store.defaultApiId === original.id) store.defaultApiId = store.apis[0]?.id ?? null;
-  goHome(router);
+  exitPage(router);
 }
 </script>
 

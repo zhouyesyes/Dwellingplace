@@ -1,4 +1,5 @@
 import { createRouter, createWebHashHistory } from "vue-router";
+import { inheritChatReturn } from "./lib/nav.js";
 // 所有页面都打包在一起：GitHub Pages 在国内经常很慢，按需下载会让「点了没反应」
 import HomeView from "./views/HomeView.vue";
 import ChatView from "./views/ChatView.vue";
@@ -60,3 +61,5 @@ export const router = createRouter({
     { path: "/:pathMatch(.*)*", redirect: "/" },
   ],
 });
+
+router.beforeEach((to,from)=>inheritChatReturn(to,from)||undefined);

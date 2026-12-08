@@ -3,7 +3,7 @@ import { reactive, ref, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { store, MAIN, CRAB } from "../store/index.js";
 import { newServer, parseMcpJson, refreshTools } from "../lib/mcp.js";
-import { goHome } from "../lib/nav.js";
+import { goHome, exitPage } from "../lib/nav.js";
 import { toast } from "../lib/toast.js";
 import { openEditor } from "../lib/editor.js";
 import SubHeader from "../components/SubHeader.vue";
@@ -74,14 +74,14 @@ function save() {
   if (original) Object.assign(original, JSON.parse(JSON.stringify(form)));
   else store.mcpServers.push(JSON.parse(JSON.stringify(form)));
   toast(form.tools.length ? "已保存" : "已保存（还没读取工具，记得点「测试并读取工具」）", 2500);
-  goHome(router);
+  exitPage(router);
 }
 
 function remove() {
   if (!confirm(`删除「${original.name}」？`)) return;
   store.mcpServers.splice(store.mcpServers.indexOf(original), 1);
   for (const k of Object.keys(store.toolRooms || {})) if (k.split("|")[1] === original.id) delete store.toolRooms[k]; // 它的勾选一起清掉
-  goHome(router);
+  exitPage(router);
 }
 </script>
 

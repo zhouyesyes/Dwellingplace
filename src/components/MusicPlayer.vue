@@ -161,7 +161,7 @@ function copySong(song, event) {
           <span class="song-info"><strong>{{ current?.title || "A little music" }}</strong><small>{{ current?.artist || "Your shared soundtrack" }}</small></span>
           <span class="album-time">{{ time(elapsed) }} / {{ time(duration) }}</span>
         </span>
-        <span class="album-sleeve">
+        <span class="album-sleeve" v-memo="[current?.cover]">
           <img class="album-art" :src="current?.cover || quietCover" alt="" referrerpolicy="no-referrer" @error="$event.target.src = quietCover">
           <span class="album-hub" aria-hidden="true" />
         </span>

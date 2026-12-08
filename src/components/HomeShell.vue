@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import { store, threadsOf, loadMessages, MAIN, GROUP_TID, newRole, createThread } from "../store/index.js";
 import { unreadMessages } from "../lib/inbox.js";
 import { homeDrawerOpen } from "../lib/homeShell.js";
+import { openChatSettings } from "../lib/nav.js";
 import { shortTime } from "../lib/time.js";
 import Avatar from "./Avatar.vue";
 import GroupAvatar from "./GroupAvatar.vue";
@@ -29,6 +30,7 @@ function preview(thread) {
 const groupName = t => t.id === GROUP_TID ? store.group.name : (t.name || t.title);
 function go(path) {
   homeDrawerOpen.value = false;
+  if(props.controlsOnly)return openChatSettings(router,path,props.thread?.id);
   if (router.currentRoute.value.fullPath === path) window.scrollTo(0, 0);
   else router.replace(path);
 }
