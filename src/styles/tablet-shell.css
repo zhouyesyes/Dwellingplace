@@ -1,0 +1,25 @@
+/* 独立页面容器为旧版 fixed 页面提供右栏定位上下文，避免遮住常驻导航。 */
+@media (min-width: 768px) and (min-height: 600px) {
+  .app-workspace.is-tablet { --sidebar-width: clamp(240px, 27vw, 300px); display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); height: 100dvh; overflow: hidden; background: var(--shell-paper); }
+  .tablet-sidebar { position: relative; z-index: 30; overflow-y: auto; overscroll-behavior: contain; min-width: 0; height: 100%; border-right: 1px solid var(--shell-line); background: var(--shell-paper); scrollbar-width: thin; }
+  .tablet-sidebar .home-shell { min-height: 100%; }
+  .tablet-sidebar .shell-actions { display: none; }
+  .tablet-sidebar .shell-heading { padding-top: calc(var(--safe-top) + 52px); }
+  .tablet-sidebar .shell-heading .large { top: calc(var(--safe-top) + 40px); }
+  .tablet-sidebar .shell-heading .little { top: calc(var(--safe-top) + 62px); }
+  .tablet-sidebar .compact .quick-roles { flex-wrap: wrap; }
+  .workspace-page { position: relative; min-width: 0; height: 100dvh; overflow: auto; transform: translateZ(0); contain: layout; overscroll-behavior: contain; }
+  .workspace-page > * { min-width: 0; }
+  .workspace-page .chat > .top .mode-toggle { margin-left: auto; }
+  .workspace-page .home { min-height: 100%; }
+  .workspace-page .home-dashboard { min-height: 100%; max-width: none; }
+  .workspace-page .home-dashboard .dashboard-place { pointer-events: none; }
+  .home-drawer-mask { display: none !important; }
+  .workspace-page .page { max-width: 900px; }
+  .dashboard-profile { padding-top: 135px; }
+  .dashboard-cover { height: 370px; }
+  .dashboard-deck { margin-top: 43px; height: 306px; }
+  .scene-card { width: 236px; margin-left: -118px; height: 278px; transform: translateX(calc(var(--offset) * 132px)) translateY(calc(var(--distance) * 10px)) scale(calc(1 - var(--distance) * .12)) rotate(calc(var(--offset) * 2deg)); }
+  .scene-art { height: 175px; }
+  .dashboard-detail { width: 100%; }
+}

@@ -36,6 +36,7 @@ import { startRecording, voiceAttachment, speak, ttsReady } from "../lib/media.j
 import VoiceBubble from "../components/VoiceBubble.vue";
 import { WHERE } from "../lib/crabBook.js";
 import WorldDrawer from "../components/WorldDrawer.vue";
+import { tabletLayout, sidebarAction } from "../lib/layout.js";
 import { homeDrawerOpen } from "../lib/homeShell.js";
 import { unreadMessages } from "../lib/inbox.js";
 
@@ -942,6 +943,11 @@ function clearGroupAvatar() {
   activeGroup.value.avatar = null;
 }
 const worldOpen = homeDrawerOpen; // 所有页面共用同一个抽屉开关
+watch(sidebarAction, action => {
+  if (!tabletLayout.value || !action) return;
+  if (action.type === 'summary') openSummary();
+  if (action.type === 'threads') threadsOpen.value = true;
+});
 const searchOpen = ref(false); // 搜聊天：也是右边半边
 const smallWorld = () => (worldOpen.value = true);
 const back = () => goBack(router, "/");
@@ -988,7 +994,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     <div class="bg" :style="bgUrl ? { backgroundImage: `url(${bgUrl})` } : {}" />
 
     <header class="top" :class="{ grp: isGroup }">
-      <button class="icon-btn" aria-label="打开首页抽屉" @click="worldOpen = true"><Icon name="menu" /></button>
+      <button v-if="!tabletLayout" class="icon-btn" aria-label="打开首页抽屉" @click="worldOpen = true"><Icon name="menu" /></button>
       <GroupAvatar v-if="isGroup" :group="activeGroup" :size="34" class="g-ava" />
       <div class="who">
         <div v-if="thread?.studio" class="name">Studio</div>

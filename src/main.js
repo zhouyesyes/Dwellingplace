@@ -8,6 +8,8 @@ import { startCrabBook } from "./lib/crabBook.js";
 import { startCodexJobs } from "./lib/codexJobs.js";
 import "./styles/base.css";
 import "./styles/mobile-shell.css";
+import "./styles/home-dashboard.css";
+import "./styles/tablet-shell.css";
 import "./lib/theme.js"; // 深色 / 浅色：要在组件之前就定好
 
 // 离线缓存（只在正式版里）

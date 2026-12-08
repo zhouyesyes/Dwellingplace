@@ -119,9 +119,11 @@ function onTapCapture(e) {
   if (!paged.value) return;
   if (swiped) { swiped = false; e.stopPropagation(); e.preventDefault(); return; }
   if (sel.value != null || e.target.closest("button, .mk, .notes") || !getSelection()?.isCollapsed) return; // 点在划线、便利贴上：看批注，不翻页
-  const w = innerWidth;
-  if (e.clientX < w * 0.18) { e.stopPropagation(); flip(-1); }
-  else if (e.clientX > w * 0.82) { e.stopPropagation(); flip(1); }
+  // 平板阅读区只占右栏，边缘翻页按阅读区坐标计算。
+  const rect = e.currentTarget.getBoundingClientRect();
+  const w = rect.width, x = e.clientX - rect.left;
+  if (x < w * 0.18) { e.stopPropagation(); flip(-1); }
+  else if (x > w * 0.82) { e.stopPropagation(); flip(1); }
 }
 
 // 现在屏幕上看得到哪几段（翻页、滚动都按看得见的算）

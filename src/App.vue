@@ -1,20 +1,32 @@
 <script setup>
-import { computed, watch } from "vue";
-import { useRoute } from "vue-router";
+import { computed, watch, ref, nextTick } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import WorldDrawer from "./components/WorldDrawer.vue";
+import HomeShell from "./components/HomeShell.vue";
+import { tabletLayout, requestSidebarAction } from "./lib/layout.js";
 import Icon from "./components/Icon.vue";
 import Foreground from "./components/Foreground.vue";
 import Cropper from "./components/Cropper.vue";
 import FullEditor from "./components/FullEditor.vue";
-import { store } from "./store/index.js";
+import { store, roleById, latestThreadOf, MAIN, GROUP_TID } from "./store/index.js";
 import { toastText } from "./lib/toast.js";
 
 import { homeDrawerOpen } from "./lib/homeShell.js";
 import { fileActivity } from "./lib/filePicker.js";
 
 const route = useRoute();
+const router = useRouter();
+const lastRoleId = ref(MAIN);
+watch(() => route.params.roleId, id => { if (roleById(id)) lastRoleId.value = id; }, { immediate: true });
 const tab = computed(() => route.meta.tab);
 const worldOpen = homeDrawerOpen;
+const sidebarRole = computed(() => roleById(route.params.roleId) || roleById(lastRoleId.value) || roleById(MAIN));
+const sidebarThread = computed(() => route.path.startsWith('/group') ? store.threads.find(t => t.id === (route.params.groupId || GROUP_TID)) : store.threads.find(t => t.id === route.params.threadId) || store.threads.find(t => t.id === sidebarRole.value?.lastThreadId) || latestThreadOf(sidebarRole.value?.id));
+watch(tabletLayout, () => { worldOpen.value = false; });
+async function sidebarNavigate(type) {
+  if (!inChat()) { await router.replace('/chat/' + (sidebarRole.value?.id || MAIN)); await nextTick(); }
+  requestSidebarAction(type);
+}
 watch(() => route.path, () => { worldOpen.value = false; }, { flush: "sync" });
 
 // iPhone：聊天页是整屏固定的，键盘弹出时 iOS 会把整页（window / visualViewport）顶上去，
@@ -79,11 +91,16 @@ watch(() => store.settings.fontSize, size => {
 </script>
 
 <template>
+  <div class="app-workspace" :class="{ 'is-tablet': tabletLayout }">
+  <aside v-if="tabletLayout" class="tablet-sidebar" aria-label="常驻导航"><HomeShell compact :role="sidebarRole" :thread="sidebarThread" @summary="sidebarNavigate('summary')" @threads="sidebarNavigate('threads')" /></aside>
+  <div class="workspace-page" aria-label="当前页面">
   <RouterView v-slot="{ Component }">
     <component :is="Component" :key="inChat() ? route.path : undefined" />
   </RouterView>
+  </div>
+  </div>
   <Foreground v-if="tab" />
-  <button v-if="tab" class="icon-btn public-drawer-button" :class="{ 'bench-menu': tab === 'bench' }" aria-label="打开抽屉" @click="worldOpen = true"><Icon name="menu" /></button>
+  <button v-if="tab && !tabletLayout && route.path !== '/'" class="icon-btn public-drawer-button" :class="{ 'bench-menu': tab === 'bench' }" aria-label="打开抽屉" @click="worldOpen = true"><Icon name="menu" /></button>
   <WorldDrawer v-if="!inChat()" :open="worldOpen" @close="worldOpen = false" />
   <Cropper />
   <FullEditor />
