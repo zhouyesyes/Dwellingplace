@@ -153,7 +153,10 @@ function copySong(song, event) {
     <p class="music-eyebrow">OUR LITTLE SOUNDTRACK</p>
     <div class="music-heading" @touchstart.passive="e => swipeStart = { x: e.touches[0].clientX, y: e.touches[0].clientY }" @touchend.passive="endCoverSwipe" @touchcancel="swipeStart = null">
       <div v-if="carousel" class="music-cover-deck">
-        <button v-for="card in coverCards.filter(c => c.offset !== 0)" :key="card.offset" class="music-neighbor" :style="{ '--song-offset': card.offset, '--song-distance': Math.abs(card.offset) }" :aria-label="'播放：' + card.song.title" @click="chooseCover(card)"><img :src="card.song.cover || quietCover" alt="" referrerpolicy="no-referrer" @error="$event.target.src = quietCover"></button>
+        <!-- 两侧各自裁切，中间留出真实空区；不只依赖旋转图层的 z-index 遮挡。 -->
+        <div v-for="side in [-1, 1]" :key="side" class="music-deck-side" :class="side < 0 ? 'deck-left' : 'deck-right'">
+          <button v-for="card in coverCards.filter(c => c.offset * side > 0)" :key="card.offset" class="music-neighbor" :style="{ '--song-offset': card.offset, '--song-distance': Math.abs(card.offset) }" :aria-label="'播放：' + card.song.title" @click="chooseCover(card)"><img :src="card.song.cover || quietCover" alt="" referrerpolicy="no-referrer" @error="$event.target.src = quietCover"></button>
+        </div>
       </div>
       <button class="music-album" :class="{ playing }" :aria-pressed="playing" :aria-label="(playing ? '暂停' : '播放') + '：' + (current?.title || '音乐')" :disabled="!playback.list.length" @click="player.toggle()">
         <span class="album-info">
