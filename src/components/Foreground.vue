@@ -20,8 +20,9 @@ const items = Array.from({ length: 14 }, (_, i) => ({
   spin: (rnd() < .5 ? -1 : 1) * (160 + rnd() * 260),
   op: .55 + rnd() * .35,
 }));
+// 参考 SnowTale 的暖光雪粒与六臂双枝晶体，许可见 docs/licenses/SnowTale-MIT.txt。
 const snow = Array.from({length:24},(_,i)=>({
-  left:rnd()*100,size:i%4===0?9+rnd()*5:2+rnd()*3,dur:22+rnd()*18,
+  left:rnd()*100,size:i%4===0?9+rnd()*5:3+rnd()*5,dur:22+rnd()*18,
   delay:-rnd()*40,sway:12+rnd()*24,spin:(rnd()<.5?-1:1)*(55+rnd()*70),op:.45+rnd()*.35,flake:i%4===0,
 }));
 </script>
@@ -35,7 +36,7 @@ const snow = Array.from({length:24},(_,i)=>({
   </div>
   <div v-else-if="kind === 'snow'" class="fg snow" aria-hidden="true">
     <span v-for="(p,i) in snow" :key="i" class="drop" :style="{left:p.left+'vw','--dur':p.dur+'s','--delay':p.delay+'s','--sway':p.sway+'px','--spin':p.spin+'deg',opacity:p.op}">
-      <svg v-if="p.flake" class="snow-flake" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" :style="{width:p.size+'px'}"><path d="M10 1v18M2.2 5.5l15.6 9M2.2 14.5l15.6-9M7 3l3 3 3-3M7 17l3-3 3 3M3 8l4 0-1-4M17 12h-4l1 4M3 12h4l-1 4M17 8h-4l1-4"/></svg>
+      <svg v-if="p.flake" class="snow-flake" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width=".7" stroke-linecap="round" :style="{width:p.size+'px'}"><g v-for="arm in 6" :key="arm" :transform="`rotate(${arm*60} 10 10)`"><path d="M10 10V1M10 6l-2-1.5M10 6l2-1.5M10 3.4 8.5 2M10 3.4 11.5 2"/></g><circle cx="10" cy="10" r="1" fill="#fffdf7" stroke="none"/></svg>
       <span v-else class="snow-dot" :style="{width:p.size+'px',height:p.size+'px'}"/>
     </span>
   </div>
@@ -46,8 +47,8 @@ const snow = Array.from({length:24},(_,i)=>({
 .drop { position: absolute; top: -30px; animation: fall var(--dur) linear var(--delay) infinite; }
 .drop img { display: block; height: auto; animation: sway calc(var(--dur) / 3) ease-in-out var(--delay) infinite alternate; filter: drop-shadow(0 1px 1.5px rgba(80, 70, 60, .18)); }
 .snow-flake,.snow-dot{display:block;animation:sway calc(var(--dur) / 3) ease-in-out var(--delay) infinite alternate;}
-.snow-flake{height:auto;color:#fffdf4;filter:drop-shadow(0 1px 1px #78909a66);}
-.snow-dot{border-radius:50%;background:#fffdf5;box-shadow:0 0 1px #7d949966;}
+.snow-flake{height:auto;color:#fffdf0;filter:drop-shadow(0 0 2px #ffcc7380);}
+.snow-dot{border-radius:50%;background:radial-gradient(circle,#fffdf2 0%,#fff5dbb8 32%,#ffd68538 62%,#ffcc7300 100%);}
 @keyframes fall { to { transform: translateY(calc(100lvh + 60px)); } }
 @keyframes sway { from { transform: translateX(calc(var(--sway) * -1)) rotate(0deg); } to { transform: translateX(var(--sway)) rotate(var(--spin)); } }
 :root[data-theme="dark"] .drop img { filter: brightness(.85) drop-shadow(0 1px 1.5px rgba(0, 0, 0, .3)); }
