@@ -10,9 +10,11 @@ import AppearancePanel from "./AppearancePanel.vue";
 import { coverAnalysis, appearanceRevision } from "../lib/appearance.js";
 import { coverTextColor } from "../lib/colorPalette.mjs";
 import Icon from "./Icon.vue";
+import SeasonMarker from "./SeasonMarker.vue";
 const router = useRouter();
 const appearanceOpen = ref(false), coverElement = ref(null), profileElement = ref(null);
 const cover = useImage(() => store.profile.cover);
+const holidayScene = computed(() => store.settings.appearance?.theme === 'christmas' && !cover.value);
 const addOpen = ref(false), adding = ref(''), newName = ref(''), members = ref([]);
 function add(kind) { addOpen.value = false; adding.value = kind; newName.value = ''; members.value = store.roles.map(r => r.id); }
 function saveNew() {
@@ -62,7 +64,7 @@ watch([coverAnalysis,appearanceRevision],()=>nextTick(updateCoverText));
 onBeforeUnmount(()=>profileObserver?.disconnect());
 </script>
 <template>
-  <section class="home-dashboard simple-home">
+  <section class="home-dashboard simple-home" :class="{'christmas-scene':holidayScene}">
     <button ref="coverElement" class="dashboard-cover" :class="{ photo: cover }" :style="cover ? { backgroundImage: `url(${cover})` } : null" aria-label="更换主页封面" @click="changeCover"><span class="cover-edit">Change cover</span></button>
     <div class="dashboard-toolbar"><div class="dashboard-toolbar-actions"><button class="icon-btn" aria-label="添加小机或群聊" :aria-expanded="addOpen" @click="addOpen = !addOpen"><Icon name="plus" :size="17" /></button><button class="icon-btn" aria-label="调整全局配色" @click="appearanceOpen = true"><Icon name="edit" :size="17" /></button></div><div v-if="addOpen" class="dashboard-add-menu"><button @click="add('role')">添加小机</button><button @click="add('group')">添加群聊</button></div></div>
     <header ref="profileElement" class="dashboard-profile"><p class="dashboard-eyebrow">A LITTLE PLACE, JUST FOR US.</p><div><span class="dashboard-date">{{ new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }) }}</span></div><button class="dashboard-bio" aria-label="编辑主页短句" @click="editBio">{{ store.profile.bioSelf || '日子慢一点，我们在这里见面。' }}</button></header>
@@ -70,8 +72,8 @@ onBeforeUnmount(()=>profileObserver?.disconnect());
       <button v-for="r in store.roles" :key="r.id" class="dashboard-conversation" @click="go('/chat/' + r.id)"><Avatar :img="r.avatar" :name="r.name" :color="r.color" :size="40" /><span><strong>{{ r.name }}</strong><small>{{ latest(r)?.preview || r.signature || '点开，接着上次的话。' }}</small></span><b v-if="unreadMessages(latest(r)).length">{{ unreadMessages(latest(r)).length }}</b></button>
       <button v-for="t in groups" :key="t.id" class="dashboard-conversation" @click="go(t.id === GROUP_TID ? '/group' : '/group/' + t.id)"><GroupAvatar :size="40" :group="t.id === GROUP_TID ? store.group : t" /><span><strong>{{ t.id === GROUP_TID ? store.group.name : t.name || t.title }}</strong><small>{{ t.preview || '在客厅里坐一会儿。' }}</small></span><b v-if="unreadMessages(t).length">{{ unreadMessages(t).length }}</b></button>
     </section>
-    <details class="shell-section homepage-spaces" open><summary><span>Shared spaces</span></summary><button v-for="[label,path] in spaces" :key="path" class="space-link" @click="go(path)"><i />{{ label }}<span class="space-arrow">›</span></button></details>
-    <footer class="homepage-footer"><span>a quiet place to stay.</span><button @click="go('/settings')">Settings　›</button></footer>
+    <details class="shell-section homepage-spaces" open><summary><SeasonMarker name="Shared spaces" section hide-default/><span>Shared spaces</span></summary><button v-for="[label,path] in spaces" :key="path" class="space-link" @click="go(path)"><SeasonMarker :name="label"/>{{ label }}<span class="space-arrow">›</span></button></details>
+    <footer class="homepage-footer"><span>a quiet place to stay.</span><button @click="go('/settings')"><SeasonMarker name="Settings"/>Settings　›</button></footer>
     <AppearancePanel :open="appearanceOpen" @close="appearanceOpen = false" />
     <div v-if="editingBio" class="shell-form-mask" @click.self="editingBio = false"><form class="shell-form" @submit.prevent="saveBio"><h2>主页短句</h2><textarea v-model="bioDraft" aria-label="主页短句" maxlength="300" rows="3" /><div><button type="button" @click="editingBio = false">取消</button><button type="submit" class="btn">保存</button></div></form></div>
     <div v-if="adding" class="shell-form-mask" @click.self="adding = ''"><form class="shell-form" @submit.prevent="saveNew"><h2>{{ adding === 'role' ? '添加小机' : '添加群聊' }}</h2><input v-model="newName" required maxlength="60" placeholder="名字"><label v-for="r in adding === 'group' ? store.roles : []" :key="r.id"><input v-model="members" type="checkbox" :value="r.id">{{ r.name }}</label><div><button type="button" @click="adding = ''">取消</button><button class="btn" type="submit" :disabled="adding === 'group' && !members.length">添加</button></div></form></div>

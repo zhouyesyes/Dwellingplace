@@ -6,12 +6,19 @@ export const appearanceThemes = [
 export const appearanceTheme = value => value === 'christmas' ? 'christmas' : 'default';
 export function seasonalTokens(theme, dark = false) {
   if (appearanceTheme(theme) !== 'christmas') return null;
-  const base = dark ? {paper:'#18241f',card:'#23342c',accent:'#e3a394'} : {paper:'#faf7ef',card:'#fffdf6',accent:'#a54f45'};
+  const base = dark ? {paper:'#18281f',card:'#243a2e',accent:'#efa394'} : {paper:'#fbf8f0',card:'#fffdf7',accent:'#b3483e'};
   return {...paletteTokens(base),
-    '--shell-ink':dark?'#eee9db':'#3c493f','--text':dark?'#eee9db':'#3c493f',
-    '--shell-pink':dark?'#263a30':'#e9eee2','--shell-peach':dark?'#3d342b':'#f2e5ce',
-    '--holiday-green':dark?'#b3c9ad':'#40644d','--holiday-gold':dark?'#ddc18a':'#96733d',
+    '--shell-ink':dark?'#eee9dc':'#344b3d','--text':dark?'#eee9dc':'#344b3d',
+    '--shell-pink':dark?'#2b4434':'#e8eee1','--shell-peach':dark?'#4a332c':'#f3e3d8',
+    '--holiday-green':dark?'#b7d1b8':'#38634b','--holiday-gold':dark?'#ddc18a':'#96733d',
     '--green':dark?'#2e4538':'#dfebdb','--pink':dark?'#49332f':'#f3e1d9',
     '--yellow':dark?'#493f2b':'#f3e8ca',
   };
 }
+
+// 同屏不同入口使用不同图案，不循环复用；同一功能在别处仍沿用同一枚。
+export const seasonalMarkers = Object.freeze({
+ 'Shared spaces':1,'Chat settings':3,
+ Library:9,'Co-writing':8,Workbench:5,Tidepool:6,Memory:7,Letters:0,Mailbox:12,Settings:14,
+ Persona:10,Summary:11,Stickers:2,'Voice & drawing':4,'Wake-up':16,'Switch conversation':15,'Desktop pet':13,
+});

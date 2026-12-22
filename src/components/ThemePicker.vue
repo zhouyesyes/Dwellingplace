@@ -20,7 +20,7 @@ const selected = computed(() => appearanceTheme(store.settings.appearance?.theme
 .theme-option[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);}
 .theme-option:focus-visible{outline:2px solid var(--accent);outline-offset:4px;}
 .theme-preview{position:relative;display:block;height:84px;border-radius:12px;overflow:hidden;background:linear-gradient(140deg,#faeee7,#fffaf4);}
-.christmas .theme-preview{background:#e9eee2 url('../assets/themes/christmas-cover.svg') center 32% / cover;}
+.christmas .theme-preview{background:#e9eee2 url('../assets/themes/christmas-scene.webp') center / cover;}
 .preview-star{position:absolute;top:14px;right:15px;color:#ed8552;width:19px;height:19px;}
 .christmas .preview-star{color:#a54f45;}
 .preview-line{position:absolute;left:13px;bottom:24px;width:48%;height:4px;border-radius:3px;background:#b99583;opacity:.65;}
