@@ -98,7 +98,7 @@ watch(() => store.settings.fontSize, size => {
   </RouterView>
   </div>
   </div>
-  <Foreground v-if="tab" />
+  <Foreground v-if="tab || store.settings.appearance?.theme === 'christmas' || store.settings.foreground === 'snow'" />
   <button v-if="!tabletLayout" class="music-edge-tab" :class="{ 'is-open': worldOpen, 'christmas-bookmark':store.settings.appearance?.theme==='christmas' }" :aria-hidden="worldOpen" :tabindex="worldOpen ? -1 : 0" aria-label="展开音乐抽屉，可左右拖动" @pointerdown="startMusicResize" @click="event => { if (event.detail === 0) worldOpen = true; }"><span /></button>
   <WorldDrawer :open="worldOpen" @close="worldOpen = false" />
   <FloatingLyrics />

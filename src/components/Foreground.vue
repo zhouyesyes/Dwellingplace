@@ -28,6 +28,7 @@ const snow = Array.from({length:24},(_,i)=>({
 </script>
 
 <template>
+ <Teleport to="body">
   <div v-if="kind === 'petals' && PETALS.length" class="fg" aria-hidden="true">
     <span v-for="(p, i) in items" :key="i" class="drop"
       :style="{ left: p.left + 'vw', '--dur': p.dur + 's', '--delay': p.delay + 's', '--sway': p.sway + 'px', '--spin': p.spin + 'deg', opacity: p.op }">
@@ -40,10 +41,12 @@ const snow = Array.from({length:24},(_,i)=>({
       <span v-else class="snow-dot" :style="{width:p.size+'px',height:p.size+'px'}"/>
     </span>
   </div>
+ </Teleport>
 </template>
 
 <style scoped>
 .fg { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 30; }
+.fg.snow{z-index:60;}
 .drop { position: absolute; top: -30px; animation: fall var(--dur) linear var(--delay) infinite; }
 .drop img { display: block; height: auto; animation: sway calc(var(--dur) / 3) ease-in-out var(--delay) infinite alternate; filter: drop-shadow(0 1px 1.5px rgba(80, 70, 60, .18)); }
 .snow-flake,.snow-dot{display:block;animation:sway calc(var(--dur) / 3) ease-in-out var(--delay) infinite alternate;}

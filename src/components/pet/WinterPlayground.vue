@@ -12,7 +12,6 @@ import playerSnow from '../../assets/winter/player-snow.svg';
 const props=defineProps({work:String,threadId:String,ready:Boolean,busy:Boolean,messages:{type:Array,default:()=>[]},kind:{type:String,default:'octopus'}});
 const snowSurface=ref(null),ground=ref({user:14,middle:14,peer:14});
 const groundStyle=computed(()=>({'--user-ground':SNOW_SURFACE_BOTTOM+ground.value.user+'px','--middle-ground':SNOW_SURFACE_BOTTOM+ground.value.middle+'px','--peer-ground':SNOW_SURFACE_BOTTOM+ground.value.peer+'px'}));
-const flakes=Array.from({length:10},(_,i)=>({left:(i*37)%100,size:3+i%3*2,delay:-i*1.7,duration:8+i%4*2}));
 const emit=defineEmits(['active']);
 const gate=createSnowReplyGate(),mode=ref(null),peer=ref('octopus'),pose=ref('idle'),placed=ref(0),shots=ref([]),rolling=ref(null),hop=ref(false),hit=ref(null);
 const stage=ref(null),motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -63,7 +62,6 @@ onBeforeUnmount(()=>{clean();document.removeEventListener('visibilitychange',sus
 <template>
  <section v-if="mode" ref="stage" class="winter-playground" :style="groundStyle" :class="[mode,{finished:placed===3}]" :data-winter-mode="mode" :data-snowman-balls="placed" :aria-label="mode==='fight'?'雪地打雪仗':'一起堆雪人'">
   <button class="winter-close" aria-label="收起雪地互动" @click="close">×</button>
-  <div class="winter-fall" aria-hidden="true"><i v-for="(f,i) in flakes" :key="i" :style="{left:f.left+'%',width:f.size+'px',height:f.size+'px',animationDelay:f.delay+'s',animationDuration:f.duration+'s'}"/></div>
   <SnowSurface ref="snowSurface" @surface="ground=$event"/>
   <i class="ground-contact user-contact" aria-hidden="true"/><i class="ground-contact peer-contact" aria-hidden="true"/>
 
@@ -81,8 +79,6 @@ onBeforeUnmount(()=>{clean();document.removeEventListener('visibilitychange',sus
 .winter-playground{position:relative;container-type:inline-size;height:132px;flex:none;margin:0 0 6px;border-radius:18px 18px 12px 12px;overflow:visible;background:none;}
 /* 角色透明画布的留白单独扣除，脚底统一在距底部20px的雪面内。 */
 .ground-contact{position:absolute;bottom:calc(var(--user-ground) - 1px);width:34px;height:4px;border-radius:50%;background:radial-gradient(ellipse,#6d87ac40,transparent 70%);pointer-events:none}.user-contact{left:calc(25% - 17px)}.peer-contact{bottom:calc(var(--peer-ground) - 1px);left:calc(75% - 17px);width:42px}
-.winter-fall{position:absolute;inset:0;overflow:hidden;border-radius:18px;pointer-events:none}.winter-fall i{position:absolute;top:-10px;border-radius:50%;background:radial-gradient(circle,#fffdf2 0%,#fff5dbb8 32%,#ffd68538 62%,#ffcc7300 100%);animation:winter-fall linear infinite}
-@keyframes winter-fall{to{transform:translate(15px,150px)}}
 .winter-close{position:absolute;right:3px;top:0;z-index:5;width:28px;height:26px;border:0;background:none;color:var(--shell-muted);font:20px var(--font);cursor:pointer;}
 .winter-user{z-index:3;position:absolute;bottom:calc(var(--user-ground) - 4px);left:calc(25% - 24px);width:48px;height:56px;padding:0;background:none;border:0;cursor:pointer;touch-action:manipulation;}.winter-user img{display:block;width:100%;height:100%;image-rendering:pixelated;}
 .winter-peer{z-index:3;position:absolute;bottom:calc(var(--peer-ground) - 12px);left:calc(75% - 63px);width:96px;height:60px;pointer-events:none;}.winter-costume{position:absolute;inset:0 auto auto 0;width:64px;height:40px;transform:scale(1.5);transform-origin:top left}.winter-peer :deep(.pet-dock){right:0!important;bottom:0!important;transform:none!important}.winter-peer-art{display:block;width:64px;height:40px;image-rendering:pixelated;background-repeat:no-repeat;animation:winter-pet-frames 3s steps(var(--frames)) infinite;}
