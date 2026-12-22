@@ -11,7 +11,9 @@ import { coverAnalysis, appearanceRevision } from "../lib/appearance.js";
 import { coverTextColor } from "../lib/colorPalette.mjs";
 import Icon from "./Icon.vue";
 import SeasonMarker from "./SeasonMarker.vue";
+import Sheet from "./Sheet.vue";
 const router = useRouter();
+const coverMenuOpen = ref(false);
 const appearanceOpen = ref(false), coverElement = ref(null), profileElement = ref(null);
 const cover = useImage(() => store.profile.cover);
 const holidayScene = computed(() => store.settings.appearance?.theme === 'christmas' && !cover.value);
@@ -33,7 +35,8 @@ onMounted(() => { for (const r of store.roles) { const t = latest(r); if (t) loa
 const editingBio = ref(false), bioDraft = ref('');
 function editBio() { bioDraft.value = store.profile.bioSelf || '日子慢一点，我们在这里见面。'; editingBio.value = true; }
 function saveBio() { store.profile.bioSelf = bioDraft.value.trim(); editingBio.value = false; }
-async function changeCover() { const id = await pickAndCrop({ aspect: 2.2, title: '主页封面' }); if (id) store.profile.cover = id; }
+function resetCover() { store.profile.cover = null; coverMenuOpen.value = false; }
+async function changeCover() { coverMenuOpen.value = false; const id = await pickAndCrop({ aspect: 2.2, title: '主页封面' }); if (id) store.profile.cover = id; }
 const spaces = [['Library','/books'],['Co-writing','/write'],['Workbench','/bench'],['Tidepool','/record'],['Memory','/memory'],['Letters','/letters'],['Mailbox','/mail/' + MAIN]];
 
 
@@ -65,7 +68,7 @@ onBeforeUnmount(()=>profileObserver?.disconnect());
 </script>
 <template>
   <section class="home-dashboard simple-home" :class="{'christmas-scene':holidayScene}">
-    <button ref="coverElement" class="dashboard-cover" :class="{ photo: cover }" :style="cover ? { backgroundImage: `url(${cover})` } : null" aria-label="更换主页封面" @click="changeCover"><span class="cover-edit">Change cover</span></button>
+    <button ref="coverElement" class="dashboard-cover" :class="{ photo: cover }" :style="cover ? { backgroundImage: `url(${cover})` } : null" aria-label="更换主页封面" @click="coverMenuOpen = true"><span class="cover-edit">Change cover</span></button>
     <div class="dashboard-toolbar"><div class="dashboard-toolbar-actions"><button class="icon-btn" aria-label="添加小机或群聊" :aria-expanded="addOpen" @click="addOpen = !addOpen"><Icon name="plus" :size="17" /></button><button class="icon-btn" aria-label="调整全局配色" @click="appearanceOpen = true"><Icon name="edit" :size="17" /></button></div><div v-if="addOpen" class="dashboard-add-menu"><button @click="add('role')">添加小机</button><button @click="add('group')">添加群聊</button></div></div>
     <header ref="profileElement" class="dashboard-profile"><p class="dashboard-eyebrow">A LITTLE PLACE, JUST FOR US.</p><div><span class="dashboard-date">{{ new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }) }}</span></div><button class="dashboard-bio" aria-label="编辑主页短句" @click="editBio">{{ store.profile.bioSelf || '日子慢一点，我们在这里见面。' }}</button></header>
     <section class="dashboard-detail" aria-label="聊天列表">
@@ -74,6 +77,10 @@ onBeforeUnmount(()=>profileObserver?.disconnect());
     </section>
     <details class="shell-section homepage-spaces" open><summary><SeasonMarker name="Shared spaces" section hide-default/><span>Shared spaces</span></summary><button v-for="[label,path] in spaces" :key="path" class="space-link" @click="go(path)"><SeasonMarker :name="label"/>{{ label }}<span class="space-arrow">›</span></button></details>
     <footer class="homepage-footer"><span>a quiet place to stay.</span><button @click="go('/settings')"><SeasonMarker name="Settings"/>Settings　›</button></footer>
+    <Sheet :open="coverMenuOpen" title="主页封面" @close="coverMenuOpen = false">
+      <button class="list-row" @click="changeCover">选择图片</button>
+      <button class="list-row" :disabled="!store.profile.cover" @click="resetCover">恢复默认</button>
+    </Sheet>
     <AppearancePanel :open="appearanceOpen" @close="appearanceOpen = false" />
     <div v-if="editingBio" class="shell-form-mask" @click.self="editingBio = false"><form class="shell-form" @submit.prevent="saveBio"><h2>主页短句</h2><textarea v-model="bioDraft" aria-label="主页短句" maxlength="300" rows="3" /><div><button type="button" @click="editingBio = false">取消</button><button type="submit" class="btn">保存</button></div></form></div>
     <div v-if="adding" class="shell-form-mask" @click.self="adding = ''"><form class="shell-form" @submit.prevent="saveNew"><h2>{{ adding === 'role' ? '添加小机' : '添加群聊' }}</h2><input v-model="newName" required maxlength="60" placeholder="名字"><label v-for="r in adding === 'group' ? store.roles : []" :key="r.id"><input v-model="members" type="checkbox" :value="r.id">{{ r.name }}</label><div><button type="button" @click="adding = ''">取消</button><button class="btn" type="submit" :disabled="adding === 'group' && !members.length">添加</button></div></form></div>
