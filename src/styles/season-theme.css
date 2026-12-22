@@ -1,0 +1,13 @@
+/* 节日装饰都静态绘制，不占用指针，也不添加持续动画。 */
+:root[data-appearance='christmas'] .dashboard-cover:not(.photo){background:var(--shell-pink) url('../assets/themes/christmas-cover.svg') center top / cover no-repeat;}
+:root[data-appearance='christmas'][data-theme='dark'] .dashboard-cover:not(.photo){background-blend-mode:soft-light;}
+:root[data-appearance='christmas'] .homepage-spaces summary{color:var(--holiday-green);}
+:root[data-appearance='christmas'] .homepage-spaces .space-link:nth-of-type(3n + 1) i{background:var(--holiday-green);}
+:root[data-appearance='christmas'] .homepage-spaces .space-link:nth-of-type(3n + 2) i{background:var(--shell-orange);}
+:root[data-appearance='christmas'] .homepage-spaces .space-link:nth-of-type(3n) i{background:var(--holiday-gold);}
+:root[data-appearance='christmas'] .music-eyebrow{color:var(--holiday-green);}
+:root[data-appearance='christmas'] .music-eyebrow::after{content:'✧';display:block;margin-top:12px;color:var(--holiday-gold);font-size:18px;line-height:1;}
+:root[data-appearance='christmas'] .music-dock{background:linear-gradient(160deg,var(--shell-paper),color-mix(in srgb,var(--shell-pink) 65%,var(--shell-paper)));}
+:root[data-appearance='christmas'] .music-album{background:linear-gradient(150deg,var(--shell-pink),var(--shell-paper) 60%,var(--shell-peach));}
+:root[data-appearance='christmas'] .dashboard-toolbar .icon-btn{border:1px solid color-mix(in srgb,var(--holiday-green) 15%,transparent);}
+:root[data-appearance='christmas'] .chat .model-chip{color:var(--holiday-green);}

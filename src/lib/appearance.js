@@ -2,6 +2,7 @@ import { ref, shallowRef, watch, watchEffect, onBeforeUnmount } from 'vue';
 import { store } from '../store/index.js';
 import { useImage } from './images.js';
 import { dominantColor, paletteFromSeed, paletteTokens } from './colorPalette.mjs';
+import { appearanceTheme, seasonalTokens } from './seasonTheme.mjs';
 export const coverAnalysis = shallowRef(null);
 export const appearanceRevision = ref(0);
 export const colorPresets = [
@@ -32,11 +33,13 @@ export function useAppearance() {
   watchEffect(()=>{
     const config=store.settings.appearance,isDark=dark.value;
     const fixed=config?.mode==='cover'?paletteFromSeed(coverAnalysis.value?.seed||config.seed):config?.fixed;
-    const values=config?paletteTokens(fixed,isDark):{};
+    const theme=appearanceTheme(config?.theme);
+    const values=seasonalTokens(theme,isDark)||(config?paletteTokens(fixed,isDark):{});
     const root=document.documentElement;
+    root.dataset.appearance=theme;
     applied.forEach(key=>{if(!(key in values))root.style.removeProperty(key);});
     Object.entries(values).forEach(([key,value])=>root.style.setProperty(key,value));applied=Object.keys(values);
     appearanceRevision.value=++revision;
   });
-  onBeforeUnmount(()=>{observer.disconnect();applied.forEach(key=>document.documentElement.style.removeProperty(key));});
+  onBeforeUnmount(()=>{observer.disconnect();delete document.documentElement.dataset.appearance;applied.forEach(key=>document.documentElement.style.removeProperty(key));});
 }

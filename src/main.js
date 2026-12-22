@@ -36,3 +36,5 @@ loadStore().then(() => {
 });
 
 import "./styles/music-dock.css";
+
+import "./styles/season-theme.css";
