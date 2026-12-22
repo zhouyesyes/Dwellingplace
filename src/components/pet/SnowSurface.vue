@@ -24,7 +24,7 @@ onBeforeUnmount(()=>{resizeObserver?.disconnect();clearInterval(timer);cancelAni
 </script>
 <template>
  <div ref="root" class="snow-surface" :style="{bottom:SNOW_SURFACE_BOTTOM+'px'}" role="button" tabindex="0" aria-label="拨开积雪，左右键移动位置，空格拨雪" :data-snow-revision="version" @pointerdown="down" @pointermove="move" @pointerup="end" @pointercancel="end" @lostpointercapture="end" @keydown="keyboard">
-  <svg class="snow-sheet" :viewBox="`0 0 ${width} 38`" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient :id="id" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="62"><stop stop-color="#fffdf6"/><stop offset=".35" stop-color="#f4f7ff"/><stop offset=".64" stop-color="#dbe7f5" stop-opacity=".9"/><stop offset="1" stop-color="#dbe7f5" stop-opacity="0"/></linearGradient></defs><path :d="path" :fill="`url(#${id})`"/></svg>
+  <svg class="snow-sheet" :viewBox="`0 0 ${width} 38`" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient :id="id" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="86"><stop stop-color="#fffdf6"/><stop offset=".24" stop-color="#f4f7ff"/><stop offset=".65" stop-color="#dbe7f5" stop-opacity=".9"/><stop offset="1" stop-color="#dbe7f5" stop-opacity="0"/></linearGradient></defs><path :d="path" :fill="`url(#${id})`"/></svg>
   <i v-for="c in chips" :key="c.id" class="snow-crumble" :style="{left:c.x*100+'%'}" aria-hidden="true"/>
   <span v-for="side in ['left','right']" :key="side" class="snow-spill" :class="side" aria-hidden="true"><i/><i/><i/></span>
   <i class="brush-cursor" :style="{left:cursor*100+'%'}" aria-hidden="true"/>

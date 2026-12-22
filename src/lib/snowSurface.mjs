@@ -36,7 +36,15 @@ export function snowSilhouette(heights,width){
  if(!inner.length)return '';
  const [firstX,firstY]=inner[0],[lastX,lastY]=inner.at(-1);
  const fmt=v=>Number(v.toFixed(2));
- return `M0 ${base+6*left} C-1 ${base-4*left} 0 ${base-13*left} 8 ${base-17*left} C16 ${base-20*left} ${fmt(firstX-5)} ${fmt(firstY)} ${fmt(firstX)} ${fmt(firstY)} `+
+ // 内沿精确沿24px框角走四分之一圆，消除直线雪底与圆角之间的三角空隙。
+ const radius=24,k=radius*.447715;
+ return `M${-3*left} ${base+radius} C${-3*left} ${base+k-3*left} ${k} ${base-16*left} ${fmt(firstX)} ${fmt(firstY)} `+
  inner.slice(1).map(([x,y])=>`L${fmt(x)} ${fmt(y)}`).join(' ')+
- ` C${fmt(lastX+5)} ${fmt(lastY)} ${width-6} ${base-19*right} ${width-1} ${base-9*right} C${width+1} ${base-2*right} ${width} ${base+7*right} ${width-1} ${base+14*right} C${width-2} ${base+20*right} ${width-5} ${base+17*right} ${width-4} ${base+11*right} C${width-3} ${base+3*right} ${width-5} ${base} ${width-11} ${base} L11 ${base} C5 ${base} 3 ${base+4*left} 4 ${base+11*left} C5 ${base+18*left} 2 ${base+20*left} 1 ${base+14*left}Z`;
+ ` C${width-k} ${base-16*right} ${width+3*right} ${base+k-3*right} ${width+3*right} ${base+radius}`+
+ ` C${width+3*right} ${base+radius+12*right} ${width+2*right} ${base+radius+21*right} ${width+.5*right} ${base+radius+14*right}`+
+ ` C${width-right} ${base+radius+9*right} ${width} ${base+radius+5*right} ${width} ${base+radius}`+
+ ` C${width} ${base+k} ${width-k} ${base} ${width-radius} ${base} L${radius} ${base}`+
+ ` C${k} ${base} 0 ${base+k} 0 ${base+radius}`+
+ ` C0 ${base+radius+5*left} ${left} ${base+radius+9*left} ${-.5*left} ${base+radius+14*left}`+
+ ` C${-2*left} ${base+radius+21*left} ${-3*left} ${base+radius+12*left} ${-3*left} ${base+radius}Z`;
 }
