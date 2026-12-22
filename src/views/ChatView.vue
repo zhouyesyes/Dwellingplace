@@ -1193,8 +1193,9 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     </main>
     <button v-if="win" class="latest-btn" @click="backToLatest">回到最新 ↓</button>
 
-    <footer ref="dock" v-show="!selecting" class="composer">
+    <div ref="dock" v-show="!selecting" class="chat-dock">
       <WinterPlayground v-if="winterEnabled" :work="petWork" :thread-id="threadId" :ready="!!thread && !openingThread" :busy="busy" :messages="messages" :kind="selectedPet || (role.id === CRAB ? 'crab' : 'octopus')" @active="winterActive=$event" />
+      <footer class="composer">
       <PetDock v-if="selectedPet && !winterActive" :key="selectedPet" :kind="selectedPet" :work="petWork" />
       <div v-if="attachments.length" class="pending-atts">
         <div v-for="(a, i) in attachments" :key="i" class="patt">
@@ -1224,6 +1225,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
         </div>
       </div>
     </footer>
+    </div>
 
     <!-- 多选：底下换成「取消 / 分享」 -->
     <div v-if="selecting" class="sel-bar">
@@ -1588,6 +1590,9 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
 
 /* 输入面板 */
 /* 悬空的一张卡片（和共写一样）：聊天从它后面滑过去，不被切开 */
+.chat-dock{position:absolute;left:0;right:0;bottom:var(--dock-bottom);z-index:5;width:calc(100% - 28px);max-width:800px;margin:0 auto;}
+.chat-dock :deep(.winter-playground){margin:0 10px;z-index:2;background:none;}
+.chat-dock .composer{position:relative;left:auto;right:auto;bottom:auto;width:100%;max-width:none;margin:0;}
 .composer {
   position: absolute; left: 0; right: 0; bottom: var(--dock-bottom); z-index: 5;
   width: calc(100% - 28px); max-width: 800px; margin: 0 auto; box-sizing: border-box;

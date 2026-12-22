@@ -86,3 +86,9 @@
 .simple-home .dashboard-toolbar{justify-content:flex-end;}
 .music-dock-scroll>header{justify-content:flex-end;}
 .music-dock .music-open-search{display:block;width:100%;margin:18px 0 0;}
+
+/* 圣诞袜露出半边，保留原按钮点击/键盘/拖动行为。 */
+.music-edge-tab.christmas-bookmark{width:30px;cursor:pointer;}
+.music-edge-tab.christmas-bookmark > span{position:absolute;left:-24px;width:54px;height:54px;opacity:1;background:url('../assets/themes/christmas-icons.webp') 0 0 / 400% 300% no-repeat;filter:drop-shadow(1px 2px 2px #51282122);transition:translate .2s;}
+.music-edge-tab.christmas-bookmark:hover > span,.music-edge-tab.christmas-bookmark:focus-visible > span{translate:5px 0;}
+@media(prefers-reduced-motion:reduce){.music-edge-tab.christmas-bookmark > span{transition:none}}
