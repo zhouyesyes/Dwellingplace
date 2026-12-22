@@ -3,10 +3,10 @@
 //   他的信：他在回复里写 [写信:标题|正文] 或 [写信:标题|正文|信纸名]，没写信纸就用星夜（醒来时写的也算）
 // 他读信：没上锁、他还没读过的信，下一次聊天时附在【此刻】里给他看，看过就记下来（见 moment.js）
 import { store, uid, MAIN } from "../store/index.js";
-import { todayYmd } from "./dates.js";
+import { todayYmd, ymd } from "./dates.js";
 import { PAPERS, paperByName, DEFAULT_HIS } from "./stationery.js";
 
-export const LETTER_RE = /\[写信[:：]([^\]]{1,4000})\]/g;
+export const LETTER_RE = /\[写信[:：]([^\]]+)\]/g;
 
 export const lettersOf = (roleId = MAIN) => (store.letters || []).filter(l => l.roleId === roleId).sort((a, b) => a.ts - b.ts);
 
@@ -18,7 +18,7 @@ export function writeLetter({ title, body, sign, date, locked, paper }, roleId =
 }
 
 // 他回复里的 [写信:标题|正文]：存成他的信，返回提示
-export function applyLetterTags(role, text) {
+export function applyLetterTags(role, text, originalTs = null) {
   const notes = [];
   const clean = text.replace(LETTER_RE, (_, inner) => {
     const i = inner.search(/[|｜]/);
@@ -29,8 +29,12 @@ export function applyLetterTags(role, text) {
     const picked = j >= 0 && paperByName(body.slice(j + 1));
     if (picked) body = body.slice(0, j).trim();
     if (!body) return "";
+    if (originalTs && lettersOf(role.id).some(l => l.from === "ai" && l.title === title && l.body === body)) {
+      notes.push("这封信已经在信箱里了");
+      return "";
+    }
     store.letters ??= [];
-    store.letters.push({ id: uid(), roleId: role.id, from: "ai", title, body, sign: role.name, date: todayYmd(), ts: Date.now(), locked: false, readAt: null, paper: picked ? picked.id : DEFAULT_HIS });
+    store.letters.push({ id: uid(), roleId: role.id, from: "ai", title, body, sign: role.name, date: originalTs ? ymd(new Date(originalTs)) : todayYmd(), ts: originalTs || Date.now(), locked: false, readAt: null, paper: picked ? picked.id : DEFAULT_HIS });
     notes.push(`${role.name} 给你写了一封信：「${title}」（在小世界的信箱里）`);
     return "";
   });
