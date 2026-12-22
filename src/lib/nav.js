@@ -59,7 +59,7 @@ export function inheritChatReturn(to,from) {
 import { onMounted, onBeforeUnmount } from "vue";
 export function useSwipeBack(onBack) {
   let sx = 0, sy = 0, on = false;
-  const start = e => { if (e.touches.length !== 1 || e.target.closest?.(".music-dock, .music-edge-tab, .home-drawer-mask, .music-resize, .right-drawer-mask, .backdrop, .sp-mask, .ctx-mask, dialog, [role=dialog], input, textarea, [contenteditable=true]")) { on = false; return; } const t = e.touches[0]; sx = t.clientX; sy = t.clientY; on = sx < 28; };
+  const start = e => { if (e.touches.length !== 1 || e.target.closest?.(".floating-lyrics, .music-dock, .music-edge-tab, .home-drawer-mask, .music-resize, .right-drawer-mask, .backdrop, .sp-mask, .ctx-mask, dialog, [role=dialog], input, textarea, [contenteditable=true]")) { on = false; return; } const t = e.touches[0]; sx = t.clientX; sy = t.clientY; on = sx < 28; };
   const end = e => {
     if (!on) return;
     on = false;

@@ -5,6 +5,7 @@ import { exitPage, useSwipeBack } from "./lib/nav.js";
 import { useAppearance } from "./lib/appearance.js";
 import WorldDrawer from "./components/WorldDrawer.vue";
 import MusicDock from "./components/MusicDock.vue";
+import FloatingLyrics from "./components/FloatingLyrics.vue";
 import { musicTabletWidth, startMusicResize, adjustMusicWidth } from "./lib/musicDock.js";
 import { tabletLayout } from "./lib/layout.js";
 import Icon from "./components/Icon.vue";
@@ -100,6 +101,7 @@ watch(() => store.settings.fontSize, size => {
   <Foreground v-if="tab" />
   <button v-if="!tabletLayout" class="music-edge-tab" :class="{ 'is-open': worldOpen }" :aria-hidden="worldOpen" :tabindex="worldOpen ? -1 : 0" aria-label="展开音乐抽屉，可左右拖动" @pointerdown="startMusicResize" @click="event => { if (event.detail === 0) worldOpen = true; }"><span /></button>
   <WorldDrawer :open="worldOpen" @close="worldOpen = false" />
+  <FloatingLyrics />
   <Cropper />
   <FullEditor />
   <!-- 选图时不再盖一层「请在相册中选择」，只在处理图片的那一会儿提示一下 -->

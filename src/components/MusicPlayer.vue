@@ -7,6 +7,7 @@ import { store } from "../store/index.js";
 import { getMusicPlayer, activePlaylist, playingPlaylist, playFromPlaylist, musicLibrary, musicRevision, musicStatus, addPlaylist, savedPosition } from "../lib/musicPlayer.js";
 import { searchSongs, resolveCover, lyricOf, lineAt } from "../lib/music/music.mjs";
 import { toast } from "../lib/toast.js";
+import { webLyricsOpen, toggleWebLyrics } from "../lib/webLyrics.js";
 defineProps({ compact: Boolean, carousel: Boolean });
 const player = getMusicPlayer();
 const holiday = computed(() => store.settings.appearance?.theme === 'christmas');
@@ -148,7 +149,7 @@ function copySong(song, event) {
 </script>
 <template>
   <section class="music-surface" :class="{ compact, 'song-carousel': carousel, 'is-playing': playing, 'holiday-player': holiday }" aria-label="公共音乐播放器">
-    <p class="music-eyebrow">OUR LITTLE SOUNDTRACK</p>
+    <p class="music-eyebrow">{{holiday ? 'Christmas Special Playlist' : 'OUR LITTLE SOUNDTRACK'}}</p>
     <div class="music-heading" @touchstart.passive="e => swipeStart = { x: e.touches[0].clientX, y: e.touches[0].clientY }" @touchend.passive="endCoverSwipe" @touchcancel="swipeStart = null">
       <div v-if="carousel" class="music-cover-deck">
         <!-- 两侧各自裁切，中间留出真实空区；不只依赖旋转图层的 z-index 遮挡。 -->
@@ -192,6 +193,7 @@ function copySong(song, event) {
       <button aria-label="下一首" :disabled="!playback.list.length" @click="player.next()">›</button>
       <button aria-label="展开或收起歌单" :aria-expanded="queueOpen" @click="queueOpen = !queueOpen"><Icon name="menu" :size="18" /></button>
     </div>
+    <div class="music-web-lyrics"><button type="button" :aria-pressed="webLyricsOpen" @click="toggleWebLyrics">{{webLyricsOpen?'关闭悬浮歌词':'网页悬浮歌词'}}</button></div>
     <div v-if="current" class="music-source">
       <p v-if="musicStatus" class="music-status" role="status">{{ musicStatus }}</p>
       <button type="button" @click="player.skipSource()">切换音源</button>

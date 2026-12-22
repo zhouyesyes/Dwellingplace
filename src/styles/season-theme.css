@@ -55,3 +55,18 @@
 .holiday-player .queue-track.active{background:var(--shell-pink);}
 @keyframes holiday-meter{to{transform:scaleY(.4);}}
 @media(prefers-reduced-motion:reduce){.holiday-meter i{animation:none;}}
+
+@font-face{font-family:'Qisuo Christmas Script';src:url('../assets/fonts/christmas/pinyon-playlist.woff') format('woff');font-style:normal;font-weight:400;font-display:swap;}
+:root[data-appearance='christmas'] .music-dock{background-color:#faf6eb;background-image:url('../assets/themes/christmas-stripes.svg');background-size:128px 144px;}
+:root[data-appearance='christmas'][data-theme='dark'] .music-dock{background-color:#542b31;background-image:repeating-linear-gradient(0deg,transparent 0 25px,#355d4566 25px 27px,transparent 27px 31px,#355d4544 31px 32px,transparent 32px 62px),repeating-linear-gradient(90deg,transparent 0 23px,#355d4566 23px 25px,transparent 25px 29px,#355d4544 29px 30px,transparent 30px 62px),repeating-linear-gradient(0deg,transparent 0 56px,#d4b37a22 56px 57px,transparent 57px 62px),repeating-linear-gradient(90deg,transparent 0 54px,#d4b37a22 54px 55px,transparent 55px 62px);background-size:auto;}
+.music-dock .holiday-player .music-eyebrow{font-family:'Qisuo Christmas Script',cursive;font-size:27px;font-weight:400;letter-spacing:0;line-height:1.4;white-space:nowrap;color:var(--holiday-green);margin-bottom:20px;}
+:root[data-appearance='christmas'][data-theme='dark'] .music-dock .holiday-player .music-eyebrow{color:#f0dbbc;}
+.holiday-player .music-lyrics{background:color-mix(in srgb,var(--shell-paper) 85%,transparent);border-radius:15px;}
+:root[data-appearance='christmas'][data-theme='dark'] .holiday-player .music-caption,:root[data-appearance='christmas'][data-theme='dark'] .holiday-player .music-caption small,:root[data-appearance='christmas'][data-theme='dark'] .holiday-player .music-time,:root[data-appearance='christmas'][data-theme='dark'] .holiday-player .music-source{color:#f0e0d4;}
+:root[data-appearance='christmas'][data-theme='dark'] .holiday-player .music-lyrics{background:#49282de0;}
+:root[data-appearance='christmas'][data-theme='dark'] .holiday-player .music-lyrics p{color:#d7bdb4;}
+:root[data-appearance='christmas'][data-theme='dark'] .holiday-player .music-lyrics .current{color:#f2c9a8;}
+:root[data-appearance='christmas'][data-theme='dark'] .holiday-player .music-seek::before{background:linear-gradient(to right,#edb09c var(--music-progress,0%),#a37c7266 var(--music-progress,0%));}
+.music-web-lyrics{margin-top:17px;text-align:center;}.music-web-lyrics button{padding:7px 14px;border-radius:18px;border:1px solid var(--shell-line);background:var(--card);color:var(--shell-muted);font:11px var(--font);}.music-web-lyrics button[aria-pressed=true]{color:var(--shell-orange);border-color:var(--shell-orange);}
+.holiday-player{container-type:inline-size;}
+.music-dock .holiday-player .music-eyebrow{font-size:clamp(20px,10.7cqw,27px);}
