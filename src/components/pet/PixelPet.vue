@@ -5,6 +5,14 @@ import { PET_FRAMES, PET_W, PET_H } from "../../lib/petFrames.js";
 import { CRAB_FRAMES, CRAB_VER } from "../../lib/crabFrames.js";
 import { PET_MOOD_FRAMES } from "../../lib/petMoodFrames.js";
 
+import { store } from '../../store/index.js';
+import { PET_COSTUME_ANCHORS } from '../../lib/petCostumeAnchors.js';
+const holiday = computed(()=>store.settings.appearance?.theme==='christmas');
+const costume = computed(()=>{
+ const list=PET_COSTUME_ANCHORS[props.kind]?.[props.state]||PET_COSTUME_ANCHORS[props.kind]?.idle;
+ const [x,y,neck]=list?.[i.value%list.length]||[21,5,13],s=props.scale;
+ return {'--hat-x':(x-6)*s+'px','--hat-y':(y-6.5)*s+'px','--hat-w':12*s+'px','--hat-h':8*s+'px','--scarf-x':(x-(props.kind==='crab'?5.5:6.5))*s+'px','--scarf-y':neck*s+'px','--scarf-w':(props.kind==='crab'?11:13)*s+'px','--scarf-h':2*s+'px','--tail-w':2.5*s+'px','--tail-h':4*s+'px'};
+});
 const props = defineProps({ state: { type: String, default: "idle" }, scale: { type: Number, default: 3 }, kind: { type: String, default: "octopus" } }); // kind：octopus 小章鱼 / crab 小螃蟹
 const emit = defineEmits(["done"]);
 const BASE = import.meta.env.BASE_URL;
@@ -45,9 +53,12 @@ const style = computed(() => {
 </script>
 
 <template>
-  <div class="pixel-pet" :style="style" />
+  <div class="pixel-pet" :class="{'christmas-pet':holiday}" :data-pet-state="state" :style="[style,holiday?costume:null]">
+ <template v-if="holiday"><svg class="pet-hat" viewBox="0 0 24 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#bc4842" d="M6 1h8v2h4v3h3v6H3V7h3z"/><path fill="#fff7e7" d="M2 11h20v4H2zM3 4h4v4H3z"/></svg><i class="pet-scarf" aria-hidden="true"/></template>
+ </div>
 </template>
 
 <style scoped>
-.pixel-pet { image-rendering: pixelated; image-rendering: crisp-edges; background-repeat: no-repeat; }
+.pixel-pet { position:relative; image-rendering: pixelated; image-rendering: crisp-edges; background-repeat: no-repeat; }
+.pet-hat{position:absolute;left:var(--hat-x);top:var(--hat-y);width:var(--hat-w);height:var(--hat-h);pointer-events:none}.pet-scarf{position:absolute;left:var(--scarf-x);top:var(--scarf-y);width:var(--scarf-w);height:var(--scarf-h);background:#bc4842;pointer-events:none;box-shadow:inset 0 1px #df8a74}.pet-scarf::after{content:'';position:absolute;right:var(--tail-w);top:var(--scarf-h);width:var(--tail-w);height:var(--tail-h);background:#bc4842}
 </style>

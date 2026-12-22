@@ -82,7 +82,11 @@ const groupRole = computed(() => ({ id: GROUP, name: activeGroup.value?.name || 
 const role = computed(() => (isGroup ? groupRole.value : roleById(route.params.roleId)));
 const speakerOf = who => (isGroup ? roleById(who) || role.value : role.value);
 const nameOfQuote = q => (q.from === "ai" ? (isGroup && q.who ? roleById(q.who)?.name : null) || role.value.name : "我");
-const aiBubble = who => (isGroup ? bubbleVars(speakerOf(who).bubbleColor || "#fffaf6", "their") : null);
+const aiBubble = who => {
+ if(!isGroup)return null;
+ const r=speakerOf(who);
+ return winterEnabled.value ? (r.christmasBubbleColor ? bubbleVars(r.christmasBubbleColor,'their') : {'--their':'var(--holiday-bubble-ai)','--their-text':'var(--holiday-bubble-ai-ink)'}) : bubbleVars(r.bubbleColor||'#fffaf6','their');
+};
 // 假角色在好几处只当「查询用的角色」：能不能回复、表情包、整理摘要，都落到真正的小章鱼身上
 const realRole = computed(() => (isGroup ? roleById(MAIN) || roleById(CRAB) : role.value));
 // 他正被叫醒、在中转那边行动（比如花园说游戏轮到他了）
@@ -640,12 +644,13 @@ const normalizeBubbleColor = color => typeof color === "string" && /^#[0-9a-f]{6
 const customColors = computed(() => [...new Set([
   ...(store.settings.chatBubbleColorsMigrated ? [] : [defaultTheirColor, defaultMineColor]),
   ...(store.settings.chatBubbleColors || []),
-  ...store.roles.map(r => r.bubbleColor),
+  ...store.roles.flatMap(r => [r.bubbleColor,r.christmasBubbleColor]),
+  store.profile.christmasBubbleColor,
   store.profile.bubbleColor,
 ].map(normalizeBubbleColor).filter(color => color && !BUBBLE_COLORS.includes(color)))]);
 const bubblePalette = computed(() => [...BUBBLE_COLORS, ...customColors.value]);
-const theirColor = computed(() => normalizeBubbleColor(role.value?.bubbleColor) || (customColors.value.includes(defaultTheirColor) ? defaultTheirColor : BUBBLE_COLORS[3]));
-const mineColor = computed(() => normalizeBubbleColor(store.profile.bubbleColor) || (customColors.value.includes(defaultMineColor) ? defaultMineColor : BUBBLE_COLORS[6]));
+const theirColor = computed(() => (winterEnabled.value ? normalizeBubbleColor(role.value?.christmasBubbleColor)||'#fff8eb' : normalizeBubbleColor(role.value?.bubbleColor)) || (customColors.value.includes(defaultTheirColor) ? defaultTheirColor : BUBBLE_COLORS[3]));
+const mineColor = computed(() => (winterEnabled.value ? normalizeBubbleColor(store.profile.christmasBubbleColor)||'#b64d45' : normalizeBubbleColor(store.profile.bubbleColor)) || (customColors.value.includes(defaultMineColor) ? defaultMineColor : BUBBLE_COLORS[6]));
 function saveBubbleColor(color) {
   color = normalizeBubbleColor(color);
   if (color && !BUBBLE_COLORS.includes(color)) store.settings.chatBubbleColors = [...new Set([...customColors.value, color])];
@@ -656,8 +661,10 @@ function removeBubbleColor(color) {
   store.settings.chatBubbleColors = customColors.value.filter(saved => saved !== color);
   store.settings.chatBubbleColorsMigrated = true;
   for (const r of store.roles) {
+    if (normalizeBubbleColor(r.christmasBubbleColor) === color) r.christmasBubbleColor = null;
     if (normalizeBubbleColor(r.bubbleColor) === color) r.bubbleColor = r.id === MAIN ? BUBBLE_COLORS[3] : BUBBLE_COLORS[6];
   }
+  if (normalizeBubbleColor(store.profile.christmasBubbleColor) === color) store.profile.christmasBubbleColor = null;
   if (normalizeBubbleColor(store.profile.bubbleColor) === color) store.profile.bubbleColor = BUBBLE_COLORS[6];
 }
 watch(modeOpen, open => {
@@ -667,7 +674,9 @@ watch(modeOpen, open => {
 });
 const bubbleColors = computed(() => ({
   ...bubbleVars(theirColor.value, "their"),
+  ...(winterEnabled.value && !normalizeBubbleColor(role.value?.christmasBubbleColor) ? {"--their":"var(--holiday-bubble-ai)","--their-text":"var(--holiday-bubble-ai-ink)"}:{}),
   ...bubbleVars(mineColor.value, "mine"),
+  ...(winterEnabled.value && !normalizeBubbleColor(store.profile.christmasBubbleColor) ? {"--mine":"var(--holiday-bubble-me)","--mine-text":"var(--holiday-bubble-me-ink)"}:{}),
 }));
 
 const openSources = reactive({});
@@ -1068,11 +1077,11 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
           <div class="mode-fold-body">
             <div v-if="!isGroup" class="mode-colors" @selectstart.prevent @contextmenu.prevent>
               <span>{{ role.name }} 的气泡颜色</span>
-              <ColorSwatches :model-value="theirColor" :colors="bubblePalette" :removable="customColors" compact manage @update:model-value="role.bubbleColor = $event" @custom="saveBubbleColor" @remove="removeBubbleColor" />
+              <ColorSwatches :model-value="theirColor" :colors="bubblePalette" :removable="customColors" compact manage @update:model-value="winterEnabled ? role.christmasBubbleColor = $event : role.bubbleColor = $event" @custom="saveBubbleColor" @remove="removeBubbleColor" />
             </div>
             <div class="mode-colors" @selectstart.prevent @contextmenu.prevent>
               <span>我的气泡颜色</span>
-              <ColorSwatches :model-value="mineColor" :colors="bubblePalette" :removable="customColors" compact manage @update:model-value="store.profile.bubbleColor = $event" @custom="saveBubbleColor" @remove="removeBubbleColor" />
+              <ColorSwatches :model-value="mineColor" :colors="bubblePalette" :removable="customColors" compact manage @update:model-value="winterEnabled ? store.profile.christmasBubbleColor = $event : store.profile.bubbleColor = $event" @custom="saveBubbleColor" @remove="removeBubbleColor" />
             </div>
           </div>
         </details>
@@ -1185,7 +1194,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     <button v-if="win" class="latest-btn" @click="backToLatest">回到最新 ↓</button>
 
     <footer ref="dock" v-show="!selecting" class="composer">
-      <WinterPlayground v-if="winterEnabled" :thread-id="threadId" :ready="!!thread && !openingThread" :busy="busy" :messages="messages" :kind="selectedPet || (role.id === CRAB ? 'crab' : 'octopus')" @active="winterActive=$event" />
+      <WinterPlayground v-if="winterEnabled" :work="petWork" :thread-id="threadId" :ready="!!thread && !openingThread" :busy="busy" :messages="messages" :kind="selectedPet || (role.id === CRAB ? 'crab' : 'octopus')" @active="winterActive=$event" />
       <PetDock v-if="selectedPet && !winterActive" :key="selectedPet" :kind="selectedPet" :work="petWork" />
       <div v-if="attachments.length" class="pending-atts">
         <div v-for="(a, i) in attachments" :key="i" class="patt">
