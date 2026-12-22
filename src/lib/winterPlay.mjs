@@ -1,4 +1,4 @@
-// 雪地互动只认对方本次说的话；代码块、引用和否定句不作邀请。
+// 雪地互动识别双方本次说的话；代码块、引用和否定句不作邀请。
 export function snowCue(text) {
  const source=String(text||'').replace(/```[\s\S]*?(?:```|$)/g,'').replace(/`[^`]*`/g,'').replace(/^\s*>.*$/gm,'');
  const actions=/(堆(?:一[个只]|个|只|小)?雪人|打雪仗|(?:扔|丢|抛)(?:一[个团]|个|团)?雪球|build(?:ing)?\s+(?:a\s+)?snowman|snowball\s+fight|throw(?:ing)?\s+(?:a\s+)?snowball)/gi;
@@ -16,12 +16,15 @@ export function createSnowReplyGate(now=()=>Date.now()) {
   if(!ready){initialized=false;return null;}
   const last=messages.at(-1);
   if(!initialized){initialized=true;since=now();seen=new Set(messages.filter(m=>!m.pending&&!m.streaming).map(m=>m.id));if(last?.from==='ai'&&(last.pending||last.streaming))inFlight.add(last.id);return null;}
+  // 回复正在生成时，也及时接住她刚发送的指令。
+  const user=messages.findLast(m=>m.from==='user'&&!seen.has(m.id));
+  if(user?.id){seen.add(user.id);if(!user.error&&!user.pending&&Number.isFinite(user.ts)&&user.ts>=since){const mode=snowCue(user.text);if(mode)return{mode,messageId:user.id,from:'user'};}}
   if(!last?.id)return null;
   if(busy||last.pending||last.streaming){if(last.from==='ai'&&(last.pending||last.streaming))inFlight.add(last.id);return null;}
   if(seen.has(last.id))return null;
   seen.add(last.id);if(seen.size>2000)seen.delete(seen.values().next().value);
   const live=inFlight.delete(last.id);
   if(last.from!=='ai'||last.error||last.incomplete||(!live&&(!Number.isFinite(last.ts)||last.ts<since)))return null;
-  const mode=snowCue(last.text);return mode?{mode,messageId:last.id,who:last.who}:null;
+  const mode=snowCue(last.text);return mode?{mode,messageId:last.id,who:last.who,from:'ai'}:null;
  }};
 }

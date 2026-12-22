@@ -4,6 +4,7 @@ import { CRAB } from '../../store/index.js';
 import { PET_FRAMES } from '../../lib/petFrames.js';
 import { CRAB_FRAMES, CRAB_VER } from '../../lib/crabFrames.js';
 import { createSnowReplyGate } from '../../lib/winterPlay.mjs';
+import SnowFigure from './SnowFigure.vue';
 import playerSnow from '../../assets/winter/player-snow.svg';
 const props=defineProps({threadId:String,ready:Boolean,busy:Boolean,messages:{type:Array,default:()=>[]},kind:{type:String,default:'octopus'}});
 const emit=defineEmits(['active']);
@@ -17,8 +18,8 @@ watch(mode,value=>emit('active',!!value));
 const art=computed(()=>{const crab=peer.value==='crab',f=(crab?CRAB_FRAMES:PET_FRAMES)[pose.value]||PET_FRAMES.idle,n=f.durs.length;return{backgroundImage:`url(${import.meta.env.BASE_URL}pet/${crab?'crab/':''}${pose.value}.png${crab?'?v='+CRAB_VER:''})`,backgroundSize:`${64*n}px 40px`,'--frames':n,'--sheet':-64*n+'px'};});
 function throwBall(from='user'){
  if(mode.value!=='fight'||shots.value.length>=3)return false;
- const id=++serial;shots.value.push({id,from});if(from==='peer')pose.value='happy';else hop.value=true;
- later(()=>{hit.value=from==='peer'?'user':'peer';},motion.matches?0:620);
+ const id=++serial;shots.value.push({id,from});if(from==='peer')pose.value='walk';else hop.value=true;
+ later(()=>{hit.value=from==='peer'?'user':'peer';},motion.matches?0:820);
  later(()=>{shots.value=shots.value.filter(s=>s.id!==id);pose.value='idle';hop.value=false;hit.value=null},1050);return true;
 }
 function rollBall(from='user'){
@@ -32,6 +33,7 @@ function interact(){
  else if(placed.value<3)rollBall();else{hop.value=true;pose.value='happy';later(()=>{hop.value=false;pose.value='idle'},800);}
 }
 function begin(cue){
+ if(mode.value===cue.mode){if(cue.from==='user')interact();return;}
  clean();placed.value=0;peer.value=cue.who===CRAB?'crab':props.kind;mode.value=cue.mode;
  if(motion.matches||document.hidden)return;
  if(cue.mode==='fight'){later(()=>throwBall('peer'),800);later(()=>throwBall('user'),2200);later(()=>throwBall('peer'),3600);}
@@ -52,11 +54,11 @@ onBeforeUnmount(()=>{clean();document.removeEventListener('visibilitychange',sus
  <section v-if="mode" ref="stage" class="winter-playground" :class="[mode,{finished:placed===3}]" :data-winter-mode="mode" :data-snowman-balls="placed" :aria-label="mode==='fight'?'雪地打雪仗':'一起堆雪人'">
   <button class="winter-close" aria-label="收起雪地互动" @click="close">×</button>
   <svg class="snow-bank" viewBox="0 0 400 22" preserveAspectRatio="none" aria-hidden="true"><path d="M0 13Q20 7 40 11T92 10T140 13T195 9T250 12T310 8T365 10T400 11V22H0Z"/></svg>
-  <button class="winter-user" :class="{hop,hit:hit==='user'}" :aria-label="mode==='fight'?'扔一个雪球':'一起滚雪球'" title="轻点你的小雪团" @click="interact"><img :src="playerSnow" alt="红围巾小雪团" draggable="false"></button>
+  <button class="winter-user" :class="{hop,running:rolling==='user',hit:hit==='user'}" :aria-label="mode==='fight'?'扔一个雪球':'一起滚雪球'" title="轻点你的小雪团" @click="interact"><img :src="playerSnow" alt="红围巾小雪团" draggable="false"></button>
   <span class="winter-peer" :class="[peer,pose,{hit:hit==='peer',helping:pose==='walk'}]" :aria-label="peer==='crab'?'小螃蟹':'小章鱼'"><span class="winter-peer-art" :style="art"/><svg class="winter-hat" viewBox="0 0 24 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#b94f46" d="M6 1h8v2h4v3h3v6H3V7h3z"/><path fill="#eee7d4" d="M2 11h20v4H2zM3 4h4v4H3z"/></svg><i class="winter-scarf"/></span>
   <template v-if="mode==='fight'"><i v-for="shot in shots" :key="shot.id" class="snow-shot" :class="shot.from" aria-hidden="true"/></template>
   <template v-else>
-   <span class="snowman" aria-hidden="true"><svg viewBox="0 0 48 70"><g fill="#fff8e9" stroke="#91aaa3" stroke-width="1.1"><ellipse v-if="placed>=1" cx="24" cy="53" rx="16" ry="14"/><ellipse v-if="placed>=2" cx="24" cy="35" rx="12" ry="11"/><circle v-if="placed>=3" cx="24" cy="18" r="9"/></g><g v-if="placed>=3"><path d="M13 26h22v5H13zM29 30h5v11h-5" fill="#b95049"/><circle cx="21" cy="16" r="1.2" fill="#354a41"/><circle cx="27" cy="16" r="1.2" fill="#354a41"/><path d="m24 19 9 2-9 2z" fill="#d68e4f"/><path d="M18 8h12V3H18zM14 8h20v3H14z" fill="#436551"/><circle cx="24" cy="37" r="1.3" fill="#436551"/><circle cx="24" cy="45" r="1.3" fill="#436551"/></g></svg></span>
+   <span class="snowman" aria-hidden="true"><SnowFigure :balls="placed"/></span>
    <button v-if="placed<3" class="snow-pile" aria-label="把雪球拖到中间，也可点一下滚雪球" @pointerdown="startDrag" @pointermove="moveDrag" @pointerup="endDrag" @pointercancel="endDrag" @lostpointercapture="endDrag" @click="interact"><i/><i/><i/></button>
    <i v-if="rolling" class="rolling-ball" :class="rolling" aria-hidden="true"/>
   </template>
@@ -75,15 +77,15 @@ onBeforeUnmount(()=>{clean();document.removeEventListener('visibilitychange',sus
 @keyframes winter-accessory{0%,40%,100%{transform:translateY(0)}20%{transform:translateY(-2px)}}
 @keyframes winter-accessory-walk{0%,50%,100%{transform:translateY(0)}25%,75%{transform:translateY(-2px)}}
 @keyframes winter-accessory-happy{0%,40%,80%,100%{transform:translateY(0)}20%,60%{transform:translateY(-2px)}}
-.helping{animation:snow-help .65s ease-in-out;}.hop{animation:winter-hop .7s ease-in-out;}.hit{animation:winter-hit .35s ease-in-out;}
+.helping{animation:snow-help 1.05s ease-in-out;}.winter-user.running{animation:snow-user-run .65s ease-in-out;}.hop{animation:winter-hop .7s ease-in-out;}.winter-user.hop{animation:snow-user-run 1.05s ease-in-out;}.hit{animation:winter-hit .35s ease-in-out;}
 .snow-shot,.rolling-ball{position:absolute;width:9px;height:9px;top:44px;border-radius:50%;background:#fffbed;border:1px solid #8da9a3;pointer-events:none;box-shadow:0 1px 2px #29483c22;}
-.snow-shot.peer{left:75%;--dx:-50cqw;}.snow-shot.user{left:25%;--dx:50cqw;}.snow-shot{animation:snow-toss .9s ease-out both;}
+.snow-shot.peer{left:75%;--dx:-50cqw;}.snow-shot.user{left:25%;--dx:50cqw;}.snow-shot{animation:snow-toss 1.05s ease-out both;}
 .snowman{position:absolute;left:calc(50% - 25px);bottom:6px;width:50px;height:73px;pointer-events:none;}.snowman svg{width:100%;height:100%;}.finished .snowman{animation:winter-hop .7s ease-in-out;}
 .snow-pile{position:absolute;left:calc(37% - 10px);bottom:5px;width:36px;height:29px;padding:0;border:0;background:none;cursor:grab;touch-action:none;z-index:4;}.snow-pile i{position:absolute;bottom:0;left:0;width:15px;height:15px;border-radius:50%;border:1px solid #9eb4ab;background:#fff8e9;}.snow-pile i:nth-child(2){left:13px;width:12px;height:12px;}.snow-pile i:nth-child(3){left:7px;bottom:12px;width:10px;height:10px;}
 .rolling-ball{width:17px;height:17px;top:auto;bottom:13px;animation:snow-roll .65s ease-out both;}.rolling-ball.user{left:25%;--dx:25cqw;}.rolling-ball.peer{left:75%;--dx:-25cqw;}
 .winter-user:focus-visible,.snow-pile:focus-visible,.winter-close:focus-visible{outline:2px solid var(--shell-orange);outline-offset:2px;border-radius:10px;}
 @keyframes winter-pet-frames{to{background-position:var(--sheet) 0}}@keyframes snow-toss{0%{transform:translate(0,0) scale(.6);opacity:0}10%{opacity:1}50%{transform:translate(calc(var(--dx)*.5),-30px)}85%{transform:translate(var(--dx),7px);opacity:1}100%{transform:translate(var(--dx),7px) scale(1.5);opacity:0}}
-@keyframes snow-roll{from{transform:translateX(0) rotate(0)}to{transform:translateX(var(--dx)) rotate(240deg)}}@keyframes snow-help{50%{transform:translateX(-12px) rotate(-5deg)}}@keyframes winter-hop{50%{transform:translateY(-5px)}}@keyframes winter-hit{40%{transform:rotate(-9deg)}80%{transform:rotate(6deg)}}
+@keyframes snow-roll{from{transform:translateX(0) rotate(0)}to{transform:translateX(var(--dx)) rotate(240deg)}}@keyframes snow-help{20%{transform:translate(-4cqw,-2px)}40%,60%{transform:translate(-9cqw,0)}80%{transform:translate(-4cqw,-2px)}}@keyframes snow-user-run{20%{transform:translate(4cqw,-2px)}50%{transform:translate(10cqw,0)}80%{transform:translate(4cqw,-2px)}}@keyframes winter-hop{50%{transform:translateY(-5px)}}@keyframes winter-hit{40%{transform:rotate(-9deg)}80%{transform:rotate(6deg)}}
 :root[data-theme='dark'] .winter-playground{background:linear-gradient(180deg,transparent 38%,#71958b24);}:root[data-theme='dark'] .snow-bank{fill:#bdcfc8;}
 @media(prefers-reduced-motion:reduce){.winter-playground *{animation:none!important;}}
 </style>
