@@ -24,21 +24,23 @@ function throwBall(from='user'){
 }
 function rollBall(from='user'){
  if(mode.value!=='build'||placed.value>=3||rolling.value||drag)return;
- rolling.value=from;pose.value='walk';
+ rolling.value=from;if(from==='peer')pose.value='walk';
  later(()=>{if(mode.value!=='build')return;placed.value=Math.min(3,placed.value+1);rolling.value=null;pose.value=placed.value===3?'happy':'idle';if(placed.value===3){hop.value=true;later(()=>{hop.value=false;pose.value='idle'},1000)}},motion.matches?0:650);
 }
 function interact(){
  if(Date.now()<skipClickUntil||Date.now()-lastAction<650)return;lastAction=Date.now();
- if(mode.value==='fight'){if(throwBall())later(()=>throwBall('peer'),1300);}
+ if(mode.value==='fight')throwBall();
  else if(placed.value<3)rollBall();else{hop.value=true;pose.value='happy';later(()=>{hop.value=false;pose.value='idle'},800);}
 }
 function begin(cue){
- if(mode.value===cue.mode){if(cue.from==='user')interact();return;}
- clean();placed.value=0;peer.value=cue.who===CRAB?'crab':props.kind;mode.value=cue.mode;
- if(motion.matches||document.hidden)return;
- if(cue.mode==='fight'){later(()=>throwBall('peer'),800);later(()=>throwBall('user'),2200);later(()=>throwBall('peer'),3600);}
- else{later(()=>rollBall('peer'),900);later(()=>rollBall('user'),2600);later(()=>rollBall('peer'),4300);}
+ const same=mode.value===cue.mode;
+ const count=same?placed.value:0;
+ clean();placed.value=count;peer.value=cue.who===CRAB?'crab':props.kind;mode.value=cue.mode;
+ if(document.hidden)return;
+ const actors=cue.mode==='build'?Array.from({length:3-count},(_,i)=>cue.actor==='both'?(i%2?'peer':'user'):(cue.actor||'peer')):cue.actor==='both'?['user','peer']:[cue.actor||'peer'];
+ actors.forEach((actor,i)=>later(()=>cue.mode==='fight'?throwBall(actor):rollBall(actor),motion.matches?i*30:300+i*1300));
 }
+
 watch(()=>[props.threadId,props.ready,props.busy,props.messages.at(-1)?.id,props.messages.at(-1)?.pending,props.messages.at(-1)?.streaming,props.messages.at(-1)?.error],()=>{
  const cue=gate.observe({threadId:props.threadId,ready:props.ready,busy:props.busy,messages:props.messages});if(cue)begin(cue);
 },{immediate:true});
