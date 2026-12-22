@@ -1,3 +1,5 @@
+// SVG高38、雪底基线36：下移2px，使真实雪底贴到输入框上沿。
+export const SNOW_SURFACE_BOTTOM = -2;
 // 参考 SnowTale Pile 的高度列/边缘上限：只维护小数组，取雪会真实减少局部高度。
 export function createSnowSurface(count=96){
  const caps=Array.from({length:count},(_,i)=>{

@@ -1,6 +1,6 @@
 <script setup>
 import {ref,computed,onMounted,onBeforeUnmount,useId} from 'vue';
-import {createSnowSurface} from '../../lib/snowSurface.mjs';
+import {createSnowSurface,SNOW_SURFACE_BOTTOM} from '../../lib/snowSurface.mjs';
 const emit=defineEmits(['surface']);
 const snow=createSnowSurface(),root=ref(null),version=ref(0),chips=ref([]),cursor=ref(.5),id=useId().replace(/:/g,'')+'snowpack';
 const path=computed(()=>{void version.value;return snow.path()});
@@ -23,7 +23,7 @@ onMounted(()=>{update();timer=setInterval(()=>{if(!document.hidden&&!reduced.mat
 onBeforeUnmount(()=>{clearInterval(timer);cancelAnimationFrame(frame);for(const t of chipTimers)clearTimeout(t);document.removeEventListener('visibilitychange',suspend)});
 </script>
 <template>
- <div ref="root" class="snow-surface" role="button" tabindex="0" aria-label="拨开积雪，左右键移动位置，空格拨雪" :data-snow-revision="version" @pointerdown="down" @pointermove="move" @pointerup="end" @pointercancel="end" @lostpointercapture="end" @keydown="keyboard">
+ <div ref="root" class="snow-surface" :style="{bottom:SNOW_SURFACE_BOTTOM+'px'}" role="button" tabindex="0" aria-label="拨开积雪，左右键移动位置，空格拨雪" :data-snow-revision="version" @pointerdown="down" @pointermove="move" @pointerup="end" @pointercancel="end" @lostpointercapture="end" @keydown="keyboard">
   <svg viewBox="0 0 100 38" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient :id="id" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fffdf6"/><stop offset=".7" stop-color="#f4f7ff"/><stop offset="1" stop-color="#d4e0f1"/></linearGradient></defs><path :d="path" :fill="`url(#${id})`"/></svg>
   <!-- 雪从横向雪面连续绕过框角，末端不规则收尖；雪被拨走时垂雪也同步减少。 -->
   <svg v-for="side in ['left','right']" :key="'drape-'+side" class="snow-drape" :class="side" viewBox="0 0 34 64" aria-hidden="true" :style="{opacity:edgeLoads[side]}"><defs><linearGradient :id="id+side" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fffdf6"/><stop offset=".45" stop-color="#eef4ff"/><stop offset=".72" stop-color="#dbe7f5" stop-opacity=".85"/><stop offset="1" stop-color="#dbe7f5" stop-opacity="0"/></linearGradient></defs><path :d="drapes[side]" :fill="`url(#${id+side})`"/></svg>
@@ -33,7 +33,7 @@ onBeforeUnmount(()=>{clearInterval(timer);cancelAnimationFrame(frame);for(const 
  </div>
 </template>
 <style scoped>
-.snow-surface{position:absolute;z-index:2;bottom:4px;left:-10px;width:calc(100% + 20px);height:38px;touch-action:none;cursor:grab;outline:none;}
+.snow-surface{position:absolute;z-index:2;left:-10px;width:calc(100% + 20px);height:38px;touch-action:none;cursor:grab;outline:none;}
 .snow-surface:active{cursor:grabbing}.snow-surface svg{display:block;width:100%;height:100%;pointer-events:none;}
 .snow-surface .snow-drape{position:absolute;top:20px;width:34px;height:64px;overflow:visible;pointer-events:none;filter:drop-shadow(.4px .5px .5px #a7bcd22e)}.snow-drape.left{left:0}.snow-drape.right{right:0;transform:scaleX(-1)}
 .brush-cursor{display:none;position:absolute;bottom:0;width:24px;height:7px;border:1px dashed #9bb0bd;border-radius:50%;transform:translateX(-50%);pointer-events:none}.snow-surface:focus-visible .brush-cursor{display:block;}
