@@ -78,7 +78,7 @@ onBeforeUnmount(()=>{clean();document.removeEventListener('visibilitychange',sus
  </section>
 </template>
 <style scoped>
-.winter-playground{position:relative;container-type:inline-size;height:132px;flex:none;margin:0 0 6px;border-radius:18px 18px 12px 12px;overflow:visible;background:linear-gradient(180deg,transparent 24%,#e4edfc40);}
+.winter-playground{position:relative;container-type:inline-size;height:132px;flex:none;margin:0 0 6px;border-radius:18px 18px 12px 12px;overflow:visible;background:none;}
 /* 角色透明画布的留白单独扣除，脚底统一在距底部20px的雪面内。 */
 .ground-contact{position:absolute;bottom:calc(var(--user-ground) - 1px);width:34px;height:4px;border-radius:50%;background:radial-gradient(ellipse,#6d87ac40,transparent 70%);pointer-events:none}.user-contact{left:calc(25% - 17px)}.peer-contact{bottom:calc(var(--peer-ground) - 1px);left:calc(75% - 17px);width:42px}
 .winter-fall{position:absolute;inset:0;overflow:hidden;border-radius:18px;pointer-events:none}.winter-fall i{position:absolute;top:-10px;border-radius:50%;background:radial-gradient(circle,#fffdf2 0%,#fff5dbb8 32%,#ffd68538 62%,#ffcc7300 100%);animation:winter-fall linear infinite}
@@ -102,6 +102,6 @@ onBeforeUnmount(()=>{clean();document.removeEventListener('visibilitychange',sus
 .winter-user:focus-visible,.snow-pile:focus-visible,.winter-close:focus-visible{outline:2px solid var(--shell-orange);outline-offset:2px;border-radius:10px;}
 @keyframes winter-pet-frames{to{background-position:var(--sheet) 0}}@keyframes snow-toss{0%{transform:translate(0,0) scale(.6);opacity:0}10%{opacity:1}50%{transform:translate(calc(var(--dx)*.5),-30px)}85%{transform:translate(var(--dx),7px);opacity:1}100%{transform:translate(var(--dx),7px) scale(1.5);opacity:0}}
 @keyframes snow-roll{from{transform:translateX(0) rotate(0)}to{transform:translateX(var(--dx)) rotate(240deg)}}@keyframes snow-help{20%{transform:translate(-4cqw,-2px)}40%,60%{transform:translate(-9cqw,0)}80%{transform:translate(-4cqw,-2px)}}@keyframes snow-user-run{20%{transform:translate(4cqw,-2px)}50%{transform:translate(10cqw,0)}80%{transform:translate(4cqw,-2px)}}@keyframes winter-hop{50%{transform:translateY(-5px)}}@keyframes winter-hit{40%{transform:rotate(-9deg)}80%{transform:rotate(6deg)}}
-:root[data-theme='dark'] .winter-playground{background:linear-gradient(180deg,transparent 38%,#71958b24);}
+
 @media(prefers-reduced-motion:reduce){.winter-playground *{animation:none!important;}}
 </style>
