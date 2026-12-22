@@ -2,16 +2,14 @@
 import { computed, nextTick, ref, watch, onMounted, onBeforeUnmount } from "vue";
 import Icon from "./Icon.vue";
 import quietCover from "../assets/music/quiet-hours.svg";
+import recordWreath from "../assets/themes/christmas-record-wreath.webp";
+import { store } from "../store/index.js";
 import { getMusicPlayer, activePlaylist, playingPlaylist, playFromPlaylist, musicLibrary, musicRevision, musicStatus, addPlaylist, savedPosition } from "../lib/musicPlayer.js";
 import { searchSongs, resolveCover, lyricOf, lineAt } from "../lib/music/music.mjs";
 import { toast } from "../lib/toast.js";
-import { lyricsWindowState, openLyricsWindow, closeLyricsWindow, attachLyricsPreview, releaseLyricsPreview } from "../lib/musicLyricsWindow.js";
 defineProps({ compact: Boolean, carousel: Boolean });
 const player = getMusicPlayer();
-const pipPreview=ref(null);
-watch(()=>lyricsWindowState.ready,()=>nextTick(()=>{if(lyricsWindowState.ready)attachLyricsPreview(pipPreview.value);else releaseLyricsPreview(pipPreview.value);}));
-onMounted(()=>{if(lyricsWindowState.ready)attachLyricsPreview(pipPreview.value);});
-onBeforeUnmount(()=>{if(!lyricsWindowState.open&&(lyricsWindowState.ready||lyricsWindowState.busy))closeLyricsWindow();else releaseLyricsPreview(pipPreview.value);});
+const holiday = computed(() => store.settings.appearance?.theme === 'christmas');
 const queueOpen = ref(false), query = ref(""), results = ref([]), searching = ref(false), error = ref("");
 let searchVersion = 0;
 const searchPanel = ref(null), searchScroll = ref(null), source = ref("auto"), page = ref(0), hasNext = ref(false);
@@ -149,7 +147,7 @@ function copySong(song, event) {
 }
 </script>
 <template>
-  <section class="music-surface" :class="{ compact, 'song-carousel': carousel, 'is-playing': playing }" aria-label="公共音乐播放器">
+  <section class="music-surface" :class="{ compact, 'song-carousel': carousel, 'is-playing': playing, 'holiday-player': holiday }" aria-label="公共音乐播放器">
     <p class="music-eyebrow">OUR LITTLE SOUNDTRACK</p>
     <div class="music-heading" @touchstart.passive="e => swipeStart = { x: e.touches[0].clientX, y: e.touches[0].clientY }" @touchend.passive="endCoverSwipe" @touchcancel="swipeStart = null">
       <div v-if="carousel" class="music-cover-deck">
@@ -168,8 +166,9 @@ function copySong(song, event) {
           <img class="album-art" :src="current?.cover || quietCover" alt="" referrerpolicy="no-referrer" @error="$event.target.src = quietCover">
           <span class="album-hub" aria-hidden="true" />
         </span>
+        <img v-if="holiday" class="record-wreath" :src="recordWreath" alt="" aria-hidden="true">
       </button>
-      <p class="music-caption">{{ current?.title || '选首歌，在这里慢慢听。' }}<small v-if="carousel && !playing">{{ current?.artist }}</small></p>
+      <p class="music-caption"><span>{{ current?.title || '选首歌，在这里慢慢听。' }}</span><small v-if="carousel && (!playing || holiday)">{{ current?.artist }}</small><span v-if="holiday && current" class="holiday-meter" :class="{paused:!playing}" aria-hidden="true"><i/><i/><i/><i/><i/></span></p>
     </div>
     <div ref="lyricBox" class="music-lyrics" tabindex="0" aria-label="歌词" @wheel.passive="browseLyrics" @touchmove.passive="browseLyrics" @pointerdown="browseLyrics" @keydown="browseLyrics">
       <p v-for="(line, i) in lyrics" :key="i" :class="{ current: i === currentLine }" :aria-current="i === currentLine ? 'true' : undefined">{{ line.text }}</p>
@@ -193,7 +192,6 @@ function copySong(song, event) {
       <button aria-label="下一首" :disabled="!playback.list.length" @click="player.next()">›</button>
       <button aria-label="展开或收起歌单" :aria-expanded="queueOpen" @click="queueOpen = !queueOpen"><Icon name="menu" :size="18" /></button>
     </div>
-    <div class="music-float-entry"><button type="button" :aria-pressed="lyricsWindowState.open" :disabled="lyricsWindowState.busy" @click="openLyricsWindow">{{ lyricsWindowState.busy ? '正在准备…' : lyricsWindowState.open ? '关闭悬浮歌词' : lyricsWindowState.ready ? '打开系统悬浮窗' : '悬浮歌词 · 试验' }}</button><div ref="pipPreview" v-show="lyricsWindowState.ready" class="pip-preview"></div><p v-if="lyricsWindowState.ready">画面已准备好。再点一次上方按钮打开系统小窗，也可以尝试预览视频自带的画中画入口。</p><button v-if="lyricsWindowState.ready" type="button" @click="closeLyricsWindow">取消准备</button><p v-if="lyricsWindowState.error" role="status">{{ lyricsWindowState.error }}</p><p v-else-if="lyricsWindowState.open">已打开系统小窗，可切换到其他 App 试试。后台歌词更新以设备实际表现为准。</p></div>
     <div v-if="current" class="music-source">
       <p v-if="musicStatus" class="music-status" role="status">{{ musicStatus }}</p>
       <button type="button" @click="player.skipSource()">切换音源</button>

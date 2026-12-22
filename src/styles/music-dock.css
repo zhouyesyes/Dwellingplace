@@ -64,10 +64,6 @@
 .music-edge-tab.is-open {opacity:0;pointer-events:none;}
 @media(min-width:768px) and (min-height:600px){.workspace-page .simple-home{min-height:100dvh;}}
 
-.music-float-entry {margin-top:18px;text-align:center;}
-.music-float-entry button {padding:7px 13px;border:1px solid var(--shell-line);border-radius:16px;background:var(--card);color:var(--shell-muted);font:inherit;font-size:11px;}
-.music-float-entry button[aria-pressed='true'] {color:var(--shell-orange);}
-.music-float-entry p {margin:9px 0;font-size:11px;line-height:1.7;color:var(--shell-muted);text-align:left;}
 .workspace-page{position:relative;}
 .public-exit-button{position:absolute;top:calc(var(--safe-top) + 18px);left:20px;z-index:25;width:36px;height:36px;}
 .bench .tab-title.lefty{padding-left:52px;}
