@@ -13,13 +13,14 @@ const props=defineProps({work:String,threadId:String,ready:Boolean,busy:Boolean,
 const snowSurface=ref(null),ground=ref({user:14,middle:14,peer:14});
 const groundStyle=computed(()=>({'--user-ground':SNOW_SURFACE_BOTTOM+ground.value.user+'px','--middle-ground':SNOW_SURFACE_BOTTOM+ground.value.middle+'px','--peer-ground':SNOW_SURFACE_BOTTOM+ground.value.peer+'px'}));
 const emit=defineEmits(['active']);
-const gate=createSnowReplyGate(),mode=ref(null),peer=ref('octopus'),pose=ref('idle'),placed=ref(0),shots=ref([]),rolling=ref(null),hop=ref(false),hit=ref(null);
+const gate=createSnowReplyGate(),mode=ref('idle'),peer=ref(props.kind),pose=ref('idle'),placed=ref(0),shots=ref([]),rolling=ref(null),hop=ref(false),hit=ref(null);
 const stage=ref(null),motion=matchMedia('(prefers-reduced-motion: reduce)');
 let timers=new Set(),serial=0,drag=null,skipClickUntil=0,lastAction=0;
 function later(fn,ms){const timer=setTimeout(()=>{timers.delete(timer);fn()},ms);timers.add(timer);return timer;}
 function clean(){lastAction=0;for(const t of timers)clearTimeout(t);timers.clear();shots.value=[];rolling.value=null;pose.value='idle';hop.value=false;hit.value=null;drag=null;}
-function close(){clean();mode.value=null;}
-watch(mode,value=>emit('active',!!value));
+function close(){clean();placed.value=0;mode.value='idle';peer.value=props.kind;}
+watch(mode,value=>emit('active',!!value),{immediate:true});
+watch(()=>props.kind,value=>{if(mode.value==='idle')peer.value=value});
 const art=computed(()=>{const crab=peer.value==='crab',f=(crab?CRAB_FRAMES:PET_FRAMES)[pose.value]||PET_FRAMES.idle,n=f.durs.length;return{backgroundImage:`url(${import.meta.env.BASE_URL}pet/${crab?'crab/':''}${pose.value}.png${crab?'?v='+CRAB_VER:''})`,backgroundSize:`${64*n}px 40px`,'--frames':n,'--sheet':-64*n+'px'};});
 function throwBall(from='user'){
  if(mode.value!=='fight'||shots.value.length>=3)return false;
@@ -36,7 +37,8 @@ function rollBall(from='user'){
 }
 function interact(){
  if(Date.now()<skipClickUntil||Date.now()-lastAction<650)return;lastAction=Date.now();
- if(mode.value==='fight')throwBall();
+ if(mode.value==='idle'){hop.value=true;pose.value='happy';later(()=>{hop.value=false;pose.value='idle'},800);}
+ else if(mode.value==='fight')throwBall();
  else if(placed.value<3)rollBall();else{hop.value=true;pose.value='happy';later(()=>{hop.value=false;pose.value='idle'},800);}
 }
 function begin(cue){
@@ -60,15 +62,15 @@ document.addEventListener('visibilitychange',suspend);
 onBeforeUnmount(()=>{clean();document.removeEventListener('visibilitychange',suspend);emit('active',false)});
 </script>
 <template>
- <section v-if="mode" ref="stage" class="winter-playground" :style="groundStyle" :class="[mode,{finished:placed===3}]" :data-winter-mode="mode" :data-snowman-balls="placed" :aria-label="mode==='fight'?'雪地打雪仗':'一起堆雪人'">
-  <button class="winter-close" aria-label="收起雪地互动" @click="close">×</button>
+ <section v-if="mode" ref="stage" class="winter-playground" :style="groundStyle" :class="[mode,{finished:placed===3}]" :data-winter-mode="mode" :data-snowman-balls="placed" :aria-label="mode==='idle'?'圣诞雪地':mode==='fight'?'雪地打雪仗':'一起堆雪人'">
+  <button v-if="mode!=='idle'" class="winter-close" aria-label="结束当前雪地互动" @click="close">×</button>
   <SnowSurface ref="snowSurface" @surface="ground=$event"/>
   <i class="ground-contact user-contact" aria-hidden="true"/><i class="ground-contact peer-contact" aria-hidden="true"/>
 
-  <button class="winter-user" :class="{hop,running:rolling==='user',hit:hit==='user'}" :aria-label="mode==='fight'?'扔一个雪球':'一起滚雪球'" title="轻点你的小雪团" @click="interact"><img :src="playerSnow" alt="红围巾小雪团" draggable="false"></button>
+  <button class="winter-user" :class="{hop,running:rolling==='user',hit:hit==='user'}" :aria-label="mode==='idle'?'和小雪团打招呼':mode==='fight'?'扔一个雪球':'一起滚雪球'" title="轻点你的小雪团" @click="interact"><img :src="playerSnow" alt="红围巾小雪团" draggable="false"></button>
   <span class="winter-peer" :class="[peer,pose,{hit:hit==='peer',helping:pose==='walk'}]" :aria-label="peer==='crab'?'小螃蟹':'小章鱼'"><PetDock v-if="pose==='idle'" :key="peer" :kind="peer" :work="work" :roam="false" :scale="3"/><span v-else class="winter-costume"><span class="winter-peer-art" :style="art"/><svg class="winter-hat" viewBox="0 0 24 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#b94f46" d="M6 1h8v2h4v3h3v6H3V7h3z"/><path fill="#eee7d4" d="M2 11h20v4H2zM3 4h4v4H3z"/></svg><i class="winter-scarf"/></span></span>
   <template v-if="mode==='fight'"><i v-for="shot in shots" :key="shot.id" class="snow-shot" :class="shot.from" aria-hidden="true"/></template>
-  <template v-else>
+  <template v-else-if="mode==='build'">
    <span class="snowman" aria-hidden="true"><SnowFigure :balls="placed"/></span>
    <button v-if="placed<3" class="snow-pile" aria-label="把雪球拖到中间，也可点一下滚雪球" @pointerdown="startDrag" @pointermove="moveDrag" @pointerup="endDrag" @pointercancel="endDrag" @lostpointercapture="endDrag" @click="interact"><i/><i/><i/></button>
    <i v-if="rolling" class="rolling-ball" :class="rolling" aria-hidden="true"/>

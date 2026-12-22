@@ -21,6 +21,6 @@ export function seasonalTokens(theme, dark = false) {
 // 同屏不同入口使用不同图案，不循环复用；同一功能在别处仍沿用同一枚。
 export const seasonalMarkers = Object.freeze({
  'Shared spaces':1,'Chat settings':3,
- Library:9,'Co-writing':8,Workbench:5,Tidepool:6,Memory:7,Letters:0,Mailbox:12,Settings:14,
+ Library:9,'Co-writing':0,Workbench:5,Tidepool:6,Memory:7,Letters:8,Mailbox:12,Settings:14,
  Persona:10,Summary:11,Stickers:2,'Voice & drawing':4,'Wake-up':16,'Switch conversation':15,'Desktop pet':13,
 });

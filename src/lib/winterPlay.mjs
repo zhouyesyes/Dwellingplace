@@ -1,7 +1,7 @@
 // 雪地互动识别双方本次说的话；代码块、引用和否定句不作邀请。
 export function snowIntent(text,from='ai') {
  const source=String(text||'').replace(/```[\s\S]*?(?:```|$)/g,'').replace(/`[^`]*`/g,'').replace(/^\s*>.*$/gm,'');
- const actions=/(堆(?:一[个只]|个|只|小)?雪人|打雪仗|(?:扔|丢|抛)(?:给你|向你|你|给我|向我|我)?(?:一[个团]|个|团)?雪球|build(?:ing)?\s+(?:a\s+)?snowman|snowball\s+fight|throw(?:ing)?\s+(?:a\s+)?snowball)/gi;
+ const actions=/(堆(?:一[个只]|个|只)?(?:小|大)?雪人|打雪仗|(?:扔|丢|抛)(?:给你|向你|你|给我|向我|我)?(?:一[个团]|个|团)?雪球|build(?:ing)?\s+(?:a\s+)?snowman|snowball\s+fight|throw(?:ing)?\s+(?:a\s+)?snowball)/gi;
  for(const match of source.matchAll(actions)) {
   const prefix=source.slice(Math.max(0,match.index-24),match.index).split(/[。！？!?\n]/).at(-1).replace(/要不|不如/g,'');
   if(/(?:不想|不要|不能|不许|别|暂不|先不|不再|不会|不用|停止|暂停|不).{0,5}$/.test(prefix)||/\b(?:don't|do not|not|stop|no)\b.{0,18}$/i.test(prefix))continue;
@@ -11,7 +11,7 @@ export function snowIntent(text,from='ai') {
   if(/一起|咱们|我们|let.?s|together/i.test(clause+match[0]))actor='both';
   else if(/(?:给我|帮我|替我).{0,6}$/.test(clause))actor=listener;
   else {
-   const subjects=[...clause.replace(/(?:向|朝|对着|冲着|往|给)(?:我|你|他|章鱼|螃蟹)/g,'').matchAll(/我|你|他|章鱼|螃蟹|\bI\b|\byou\b/gi)];
+   const subjects=[...clause.replace(/(?:向|朝|对着|冲着|往|给|帮|替)(?:我|你|他|章鱼|螃蟹)/g,'').matchAll(/我|你|他|章鱼|螃蟹|\bI\b|\byou\b/gi)];
    const subject=subjects.at(-1)?.[0]?.toLowerCase();
    if(subject)actor=/^(我|i)$/.test(subject)?speaker:/^(你|you)$/.test(subject)?listener:'peer';
    else if(from==='user')actor='peer';
