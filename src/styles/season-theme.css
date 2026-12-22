@@ -15,3 +15,9 @@
 :root[data-appearance='christmas'] .dashboard-toolbar .icon-btn{border:1px solid color-mix(in srgb,var(--holiday-green) 15%,transparent);color:var(--holiday-green);}
 :root[data-appearance='christmas'] .simple-home.christmas-scene .dashboard-toolbar .icon-btn{background:#fff9eeeb;color:#385540;}
 :root[data-appearance='christmas'] .chat .model-chip{color:var(--holiday-green);}
+
+/* 主页每段对话有独立底色；深色试用莓果红，保留暖白正文。 */
+:root[data-appearance='christmas'] .simple-home .dashboard-detail{padding:8px 16px 3px;background:none;}
+:root[data-appearance='christmas'] .simple-home .dashboard-conversation{min-height:76px;margin-bottom:9px;padding:13px 12px;border:1px solid var(--holiday-chat-line);border-radius:16px;background:var(--holiday-chat);box-shadow:0 2px 6px #382b2005;}
+:root[data-appearance='christmas'] .simple-home .dashboard-conversation:nth-child(even){background:var(--holiday-chat-alt);}
+:root[data-appearance='christmas'][data-theme='dark'] .simple-home .dashboard-conversation small{color:#e1cec7;}

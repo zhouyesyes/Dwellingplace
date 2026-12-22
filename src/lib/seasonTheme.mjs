@@ -13,6 +13,8 @@ export function seasonalTokens(theme, dark = false) {
     '--holiday-green':dark?'#b7d1b8':'#38634b','--holiday-gold':dark?'#ddc18a':'#96733d',
     '--green':dark?'#2e4538':'#dfebdb','--pink':dark?'#49332f':'#f3e1d9',
     '--yellow':dark?'#493f2b':'#f3e8ca',
+    '--holiday-chat':dark?'#683d40':'#e2eadc','--holiday-chat-alt':dark?'#5e3539':'#f2e1da',
+    '--holiday-chat-line':dark?'#86575a':'#ccd9c5',
   };
 }
 

@@ -103,7 +103,7 @@ function setHelper(v) {
         </div>
         <div class="look-line"><span>飘落的东西</span>
           <div class="seg">
-            <button v-for="(l, k) in { petals: '花瓣', none: '关' }" :key="k" :class="{ on: (store.settings.foreground ?? 'petals') === k }" @click="store.settings.foreground = k">{{ l }}</button>
+            <button v-for="(l, k) in { auto: '随主题', petals: '花瓣', snow: '雪花', none: '关' }" :key="k" :class="{ on: (store.settings.foreground ?? 'auto') === k }" @click="store.settings.foreground = k">{{ l }}</button>
           </div>
         </div>
       </div>
@@ -127,6 +127,7 @@ function setHelper(v) {
 .seg button { border: 0; background: none; border-radius: 9px; padding: 4px 12px; font-size: 0.87rem; color: var(--text-2); }
 .look { display: flex; flex-direction: column; gap: 16px; padding: 4px 2px 8px; }
 .look-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.look-line:last-child { flex-wrap: wrap; }
 .look-line span { color: var(--text); font-size: .92rem; }
 .seg button.on { background: var(--card); color: var(--text); box-shadow: var(--shadow-soft); font-weight: 600; }
 .helper select { max-width: 42%; border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 6px 8px; font-size: .82rem; color: var(--text); }
