@@ -12,6 +12,7 @@ import { stopGroup, GROUP_TAIL } from "../lib/groupChat.js";
 import GroupAvatar from "../components/GroupAvatar.vue";
 import { tailFrom, chatTokens, fmtTok, snapshotSum } from "../lib/budget.js";
 import PetDock from "../components/pet/PetDock.vue";
+import WinterPlayground from "../components/pet/WinterPlayground.vue";
 import { petForThread } from "../lib/pet.js";
 import SumVersions from "../components/memory/SumVersions.vue";
 import { hasXinchao, dashToken, refreshMind, snapOf } from "../lib/xinchao.js";
@@ -135,6 +136,8 @@ const petWork = computed(() => {
   }
   return last?.from === "ai" && last.error ? "error" : null;
 });
+const winterActive = ref(false);
+const winterEnabled = computed(() => store.settings.appearance?.theme === 'christmas');
 const selectedPet = computed(() => petForThread(thread.value, role.value?.id));
 const bgUrl = useImage(() => thread.value?.bg);
 
@@ -1182,7 +1185,8 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     <button v-if="win" class="latest-btn" @click="backToLatest">回到最新 ↓</button>
 
     <footer ref="dock" v-show="!selecting" class="composer">
-      <PetDock v-if="selectedPet" :key="selectedPet" :kind="selectedPet" :work="petWork" />
+      <WinterPlayground v-if="winterEnabled" :thread-id="threadId" :ready="!!thread && !openingThread" :busy="busy" :messages="messages" :kind="selectedPet || (role.id === CRAB ? 'crab' : 'octopus')" @active="winterActive=$event" />
+      <PetDock v-if="selectedPet && !winterActive" :key="selectedPet" :kind="selectedPet" :work="petWork" />
       <div v-if="attachments.length" class="pending-atts">
         <div v-for="(a, i) in attachments" :key="i" class="patt">
           <ImgThumb v-if="a.kind === 'image'" :id="a.img" class="mini" />

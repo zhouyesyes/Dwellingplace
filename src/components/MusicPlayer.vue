@@ -193,15 +193,14 @@ function copySong(song, event) {
       <button aria-label="下一首" :disabled="!playback.list.length" @click="player.next()">›</button>
       <button aria-label="展开或收起歌单" :aria-expanded="queueOpen" @click="queueOpen = !queueOpen"><Icon name="menu" :size="18" /></button>
     </div>
-    <div class="music-web-lyrics"><button type="button" :aria-pressed="webLyricsOpen" @click="toggleWebLyrics">{{webLyricsOpen?'关闭悬浮歌词':'网页悬浮歌词'}}</button></div>
-    <div v-if="current" class="music-source">
+    <div class="music-source"><template v-if="current">
       <p v-if="musicStatus" class="music-status" role="status">{{ musicStatus }}</p>
       <button type="button" @click="player.skipSource()">切换音源</button>
       <select class="music-sleep" aria-label="定时暂停" @change="setSleepTimer">
         <option value="" disabled selected>{{ sleepLabel }}</option>
         <option v-for="minutes in [15, 30, 45, 60, 90]" :key="minutes" :value="minutes">{{ minutes }} 分钟后暂停</option>
         <option v-if="sleepUntil" value="0">取消定时</option>
-      </select>
+      </select></template><button class="music-web-lyrics" type="button" :aria-pressed="webLyricsOpen" @click="toggleWebLyrics">{{webLyricsOpen?'关闭悬浮歌词':'悬浮歌词'}}</button>
     </div>
     <div v-if="queueOpen || (carousel && !current)" class="music-queue">
       <div class="queue-tracks">

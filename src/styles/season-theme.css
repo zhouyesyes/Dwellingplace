@@ -45,8 +45,8 @@
 .holiday-meter i{display:block;width:2px;height:5px;border-radius:2px;background:var(--holiday-green);animation:holiday-meter .8s ease-in-out infinite alternate;}
 .holiday-meter i:nth-child(2){height:9px;animation-delay:-.3s;}.holiday-meter i:nth-child(3){height:12px;animation-delay:-.5s;}.holiday-meter i:nth-child(4){height:8px;animation-delay:-.1s;}.holiday-meter i:nth-child(5){height:4px;animation-delay:-.4s;}
 .holiday-meter.paused i{animation-play-state:paused;}
-.holiday-player .music-lyrics{height:102px;margin-top:16px;}
-.holiday-player .music-lyrics:has(.current){padding-block:6px;}
+.holiday-player .music-lyrics{height:150px;margin-top:16px;}
+.holiday-player .music-lyrics:has(.current){padding-block:0;}
 .holiday-player .music-lyrics .current{color:var(--shell-orange);}
 .holiday-player .music-controls button{background:color-mix(in srgb,var(--holiday-green) 9%,var(--shell-paper));color:var(--holiday-green);box-shadow:none;border:1px solid color-mix(in srgb,var(--holiday-green) 16%,transparent);}
 .holiday-player .music-controls .music-play{background:var(--shell-orange);color:var(--card);border:0;}
@@ -67,6 +67,6 @@
 :root[data-appearance='christmas'][data-theme='dark'] .holiday-player .music-lyrics p{color:#d7bdb4;}
 :root[data-appearance='christmas'][data-theme='dark'] .holiday-player .music-lyrics .current{color:#f2c9a8;}
 :root[data-appearance='christmas'][data-theme='dark'] .holiday-player .music-seek::before{background:linear-gradient(to right,#edb09c var(--music-progress,0%),#a37c7266 var(--music-progress,0%));}
-.music-web-lyrics{margin-top:17px;text-align:center;}.music-web-lyrics button{padding:7px 14px;border-radius:18px;border:1px solid var(--shell-line);background:var(--card);color:var(--shell-muted);font:11px var(--font);}.music-web-lyrics button[aria-pressed=true]{color:var(--shell-orange);border-color:var(--shell-orange);}
+.music-source .music-web-lyrics{margin:0;padding:4px 7px;border-radius:9px;border:1px solid var(--shell-line);background:var(--card);color:var(--shell-muted);font:11px var(--font);}.music-source .music-web-lyrics[aria-pressed=true]{color:var(--shell-orange);border-color:var(--shell-orange);}
 .holiday-player{container-type:inline-size;}
 .music-dock .holiday-player .music-eyebrow{font-size:clamp(20px,10.7cqw,27px);}

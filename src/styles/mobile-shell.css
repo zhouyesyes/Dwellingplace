@@ -102,8 +102,8 @@
 @keyframes record-turn { to { transform: rotate(360deg); } }
 @keyframes album-pulse { to { transform: scaleY(.35); } }
 @media (prefers-reduced-motion: reduce) { .album-sleeve, .album-info, .album-hub { transition: none; } .album-art, .album-equalizer i { animation: none; } }
-.music-lyrics { position: relative; height: 90px; overflow-y: auto; overscroll-behavior-y: contain; margin: 17px 0 19px; text-align: center; }
-.music-lyrics:has(.current) { padding-block: 30px; }
+.music-lyrics { position: relative; height: 150px; overflow-y: auto; overscroll-behavior-y: contain; margin: 17px 0 19px; text-align: center; border-radius:15px; background:var(--card); box-shadow:0 5px 16px rgb(74 48 35 / 12%); }
+.music-lyrics:has(.current) { padding-block: 0; }
 .music-lyrics p { display: grid; align-content: center; min-height: 30px; font-size: 0.79rem; color: var(--shell-muted); margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
 .music-lyrics .current { color: var(--shell-orange); font-size: 0.93rem; font-weight: 600; }
 .music-lyrics .lyric-empty { height: 100%; }
