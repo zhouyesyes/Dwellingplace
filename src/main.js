@@ -29,6 +29,7 @@ loadStore().then(() => {
     store.settings.mobileShellTheme = "peach";
   }
   createApp(App).use(router).mount("#app");
+  router.isReady().then(() => window.qisuoIntro?.ready());
   startWake(router);
   startSync();
   startCrabBook();

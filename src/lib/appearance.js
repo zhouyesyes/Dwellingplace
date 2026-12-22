@@ -29,7 +29,7 @@ export function useAppearance() {
       if(settings?.mode==='cover'){settings.seed=seed;settings.coverId=store.profile.cover;}
     }catch{ /* 图片未同步完成时沿用现有配色，等图片可读后再计算。 */ }
   },{immediate:true});
-  let applied=[],revision=0;
+  let applied=[],revision=0,lastIntro='';
   watchEffect(()=>{
     const config=store.settings.appearance,isDark=dark.value;
     const fixed=config?.mode==='cover'?paletteFromSeed(coverAnalysis.value?.seed||config.seed):config?.fixed;
@@ -39,6 +39,14 @@ export function useAppearance() {
     root.dataset.appearance=theme;
     applied.forEach(key=>{if(!(key in values))root.style.removeProperty(key);});
     Object.entries(values).forEach(([key,value])=>root.style.setProperty(key,value));applied=Object.keys(values);
+    // 给下一次启动留一份轻量配色，加载 Vue/IndexedDB 前就能与主题一致。
+    const intro={theme};
+    for(const [name,isDark] of [['light',false],['dark',true]]){
+      const tokens=seasonalTokens(theme,isDark)||paletteTokens(fixed,isDark);
+      intro[name]={paper:tokens['--shell-paper'],accent:tokens['--shell-orange'],line:tokens['--shell-line']};
+    }
+    const serialized=JSON.stringify(intro);
+    if(serialized!==lastIntro){lastIntro=serialized;try{localStorage.setItem('qisuo-intro-appearance',serialized);}catch{}window.qisuoIntro?.setAppearance(intro);}
     appearanceRevision.value=++revision;
   });
   onBeforeUnmount(()=>{observer.disconnect();delete document.documentElement.dataset.appearance;applied.forEach(key=>document.documentElement.style.removeProperty(key));});
