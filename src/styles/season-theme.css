@@ -71,23 +71,13 @@
 .holiday-player{container-type:inline-size;}
 .music-dock .holiday-player .music-eyebrow{font-size:clamp(20px,10.7cqw,27px);}
 
-/* 圣诞气泡候选：data-chat-study 仅供设计预览，等她选定再固定。 */
+/* 她选定的圣诞帽气泡，默认主题不变。 */
 :root[data-appearance='christmas']{--holiday-bubble-ai:#fffaf0;--holiday-bubble-ai-ink:#364c40;--holiday-bubble-me:#b64d45;--holiday-bubble-me-ink:#fff9ed;}
 :root[data-appearance='christmas'][data-theme='dark']{--holiday-bubble-ai:#304b3b;--holiday-bubble-ai-ink:#f5ecda;--holiday-bubble-me:#783c3e;--holiday-bubble-me-ink:#fff0df;}
-:root[data-appearance='christmas'] .chat .bubble:not(.error):not(.typing):not(.hug){padding:12px 16px;border:1px solid color-mix(in srgb,currentColor 8%,transparent);background-image:linear-gradient(145deg,#ffffff0c,transparent 65%);box-shadow:inset 0 1px #fff7e52b,0 3px 10px #3c211012;filter:none;border-radius:20px;}
+:root[data-appearance='christmas'] .chat .bubble:not(.error):not(.typing):not(.hug){padding:8px 14px;border:1px solid color-mix(in srgb,currentColor 8%,transparent);background-image:linear-gradient(145deg,#ffffff0c,transparent 65%);box-shadow:inset 0 1px #fff7e52b,0 3px 10px #3c211012;filter:none;border-radius:20px;}
 :root[data-appearance='christmas'] .chat .bubble:not(.error):not(.typing):not(.hug)::before{content:none;}
 :root[data-appearance='christmas'] .chat .bubble::after{background-image:none;background-color:inherit;}
 :root[data-appearance='christmas'] .chat .composer{border-color:color-mix(in srgb,var(--holiday-green) 22%,var(--shell-line));box-shadow:inset 0 1px #ffffff20,0 5px 20px #4232220a;}
 /* A 圣诞帽：柔软圆角与角落的一顶帽子。 */
-:root[data-appearance='christmas'][data-chat-study='hat'] .chat .bubble:not(.typing):not(.error):not(.hug)::before{content:'';position:absolute;left:1px;top:-13px;width:30px;height:24px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 28'%3E%3Cpath d='M6 20Q9 10 20 4Q29 0 30 12L26 15Q23 12 21 11L23 21Z' fill='%23b94d46' stroke='%239c443c' stroke-width='.7'/%3E%3Cpath d='M5 19Q15 17 25 19L25 25Q13 23 4 25Z' fill='%23fff6e6' stroke='%23d8cdbb' stroke-width='.7'/%3E%3Ccircle cx='30' cy='13' r='4' fill='%23fff6e6' stroke='%23d8cdbb' stroke-width='.7'/%3E%3C/svg%3E") center/contain no-repeat;transform:rotate(-12deg);pointer-events:none;}
-:root[data-appearance='christmas'][data-chat-study='hat'] .chat .mine .bubble::before{left:auto;right:1px;transform:rotate(12deg) scaleX(-1);}
-/* B 礼物丝带：柔和浅粉与奶油绿，角上保留一小段格纹包装纸。 */
-:root[data-appearance='christmas'][data-chat-study='gift']{--holiday-bubble-ai:#edf0e4;--holiday-bubble-me:#f3dcd5;--holiday-bubble-me-ink:#684039;}
-:root[data-appearance='christmas'][data-chat-study='gift'][data-theme='dark']{--holiday-bubble-ai:#334e43;--holiday-bubble-me:#684347;--holiday-bubble-me-ink:#ffeddb;}
-:root[data-appearance='christmas'][data-chat-study='gift'] .chat .bubble:not(.typing):not(.error):not(.hug){border-radius:12px;box-shadow:inset 3px 0 #b74c4438,0 4px 9px #3b28200a;}
-:root[data-appearance='christmas'][data-chat-study='gift'] .chat .bubble:not(.typing):not(.error):not(.hug)::before{content:'';position:absolute;right:10px;top:-5px;width:32px;height:12px;border-radius:2px;background:repeating-linear-gradient(90deg,transparent 0 8px,#70896365 8px 10px),repeating-linear-gradient(0deg,#b9534cbb 0 5px,#eed1accc 5px 6px);transform:rotate(7deg);box-shadow:0 1px 2px #50322215;pointer-events:none;}
-/* C 雪顶：深松绿与莓果色，顶部一层轻薄积雪。 */
-:root[data-appearance='christmas'][data-chat-study='snow']{--holiday-bubble-ai:#476452;--holiday-bubble-ai-ink:#fff7e8;--holiday-bubble-me:#ac5750;}
-:root[data-appearance='christmas'][data-chat-study='snow'][data-theme='dark']{--holiday-bubble-ai:#304c3b;--holiday-bubble-me:#763d40;}
-:root[data-appearance='christmas'][data-chat-study='snow'] .chat .bubble:not(.typing):not(.error):not(.hug){border-radius:17px;box-shadow:inset 0 1px #ffffff29,0 4px 12px #2c423019;}
-:root[data-appearance='christmas'][data-chat-study='snow'] .chat .bubble:not(.typing):not(.error):not(.hug)::before{content:'';position:absolute;left:5px;right:5px;top:-4px;height:9px;border-radius:80% 70% 40% 55%;background:linear-gradient(#fffdf6,#e3eaf1);box-shadow:0 1px 1px #9caeb936;pointer-events:none;}
+:root[data-appearance='christmas'] .chat .bubble:not(.typing):not(.error):not(.hug)::before{content:'';position:absolute;left:1px;top:-13px;width:30px;height:24px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 28'%3E%3Cpath d='M6 20Q9 10 20 4Q29 0 30 12L26 15Q23 12 21 11L23 21Z' fill='%23b94d46' stroke='%239c443c' stroke-width='.7'/%3E%3Cpath d='M5 19Q15 17 25 19L25 25Q13 23 4 25Z' fill='%23fff6e6' stroke='%23d8cdbb' stroke-width='.7'/%3E%3Ccircle cx='30' cy='13' r='4' fill='%23fff6e6' stroke='%23d8cdbb' stroke-width='.7'/%3E%3C/svg%3E") center/contain no-repeat;transform:rotate(-12deg);pointer-events:none;}
+:root[data-appearance='christmas'] .chat .mine .bubble:not(.typing):not(.error):not(.hug)::before{left:auto;right:1px;transform:rotate(12deg) scaleX(-1);}
