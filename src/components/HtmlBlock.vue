@@ -3,7 +3,8 @@
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 import { toast } from "../lib/toast.js";
 
-const props = defineProps({ block: { type: String, required: true } });
+const props = defineProps({ favorite: Boolean, canSave: Boolean, block: { type: String, required: true } });
+defineEmits(["save"]);
 const m = computed(() => props.block.match(/^```([\w-]*)[^\n]*\n?([\s\S]*?)(\n?```\s*)?$/));
 const lang = computed(() => (m.value?.[1] || "").toLowerCase());
 const code = computed(() => (m.value ? m.value[2] : props.block));
@@ -42,13 +43,14 @@ async function copy() {
     <p v-if="!done" class="sub">✦ {{ title }} 在做……</p>
     <iframe v-else ref="frame" class="inline" :style="{ height: height + 'px' }" :srcdoc="inlineDoc" sandbox="allow-scripts allow-modals allow-forms allow-pointer-lock" referrerpolicy="no-referrer" />
     <div v-if="done" class="btns">
+      <button v-if="canSave" :disabled="favorite" @click.stop="$emit('save')">{{ favorite ? "已收藏" : "☆ 收藏" }}</button>
       <button @click.stop="copy">复制代码</button>
       <button @click.stop="open = true">全屏</button>
       <button @click.stop="showCode = !showCode">{{ showCode ? "收起代码" : "看代码" }}</button>
     </div>
     <pre v-if="showCode" class="code" @click.stop>{{ code }}</pre>
     <Teleport to="body">
-      <div v-if="open" class="html-full">
+      <div v-if="open" class="html-full" @click.stop>
         <div class="bar"><b>{{ title }}</b><button @click="open = false">关闭</button></div>
         <iframe :srcdoc="page" sandbox="allow-scripts allow-modals allow-forms allow-pointer-lock" referrerpolicy="no-referrer" />
       </div>
@@ -62,7 +64,7 @@ async function copy() {
 .hb { max-width: 100%; min-width: 0; }
 .html-card { width: 100%; min-width: 0; max-width: 100%; border-radius: 16px; overflow: hidden; background: rgba(var(--glass-rgb), .9); border: 1px solid var(--line, #00000014); box-shadow: 0 1px 3px rgba(40, 40, 60, .08); }
 .sub { margin: 0; padding: 12px 14px; font-size: 0.8rem; color: var(--text-2); }
-.btns { display: flex; justify-content: flex-end; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--line, #00000012); }
+.btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--line, #00000012); }
 .btns button { border: 0; border-radius: 999px; padding: 3px 10px; font-size: 0.72rem; background: transparent; color: var(--text-2); }
 .btns button:active { background: var(--bg); }
 .code { margin: 0; border-radius: 0; max-height: 40vh; overflow: auto; font-size: 0.72rem; line-height: 1.5; white-space: pre; background: #1e1f24; color: #e8e8ea; border-radius: 10px; padding: 10px; font-family: ui-monospace, Menlo, monospace; }

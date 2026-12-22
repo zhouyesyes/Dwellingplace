@@ -836,10 +836,14 @@ async function copyMsg() {
   try { await navigator.clipboard.writeText(text); toast("已复制"); }
   catch { toast("复制失败，浏览器不允许"); }
 }
+function saveCard(m) {
+  if (!isFav(m)) toggleFav(thread.value, m);
+  toast("已收藏，在聊天设置 → Search → 收藏里");
+}
 function favMsg() {
   const m = actionMsg.value;
   actionMsg.value = null;
-  toast(toggleFav(thread.value, m) ? "收藏好了，在「记忆 → 收藏」里" : "取消收藏了");
+  toast(toggleFav(thread.value, m) ? "收藏好了，在聊天设置 → Search → 收藏里" : "取消收藏了");
 }
 function startEdit() {
   const m = actionMsg.value;
@@ -1165,7 +1169,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
                   <div v-if="m.thinking && openThink[m.id] && (!m._src || m._first)" class="think-body">{{ m.thinking.trim() }}</div>
                   <div v-if="m.error" class="bubble error" @click="openActions(m)">{{ m.text }}</div>
                   <div v-else-if="m.pending && !splitBubbles(m.text).length" class="bubble typing"><i /><i /><i /></div>
-                  <template v-for="(b, i) in splitBubbles(m.text)" v-else :key="i"><HtmlBlock v-if="isCodeBubble(b)" :block="b" @click="openActions(src(m))" /><img v-else-if="onlySticker(b)" :src="stickerUrl(onlySticker(b))" :alt="onlySticker(b).name" class="sticker" @click="openActions(src(m))" /><VoiceBubble v-else-if="voiceText(b)" :text="voiceText(b)" /><LinkCard v-else-if="cardOf(b)" v-bind="cardOf(b)" /><template v-else><div v-if="!onlyUrl(b)" class="bubble" :data-mid="src(m).id" @click="openActions(src(m), b)" v-html="withStickers(blockMd(b))" /><LinkCard v-for="u in urlsIn(b)" :key="u" :url="u" /></template></template>
+                  <template v-for="(b, i) in splitBubbles(m.text)" v-else :key="i"><HtmlBlock v-if="isCodeBubble(b)" :block="b" :can-save="!src(m).pending" :favorite="isFav(src(m))" @save="saveCard(src(m))" @click="openActions(src(m))" /><img v-else-if="onlySticker(b)" :src="stickerUrl(onlySticker(b))" :alt="onlySticker(b).name" class="sticker" @click="openActions(src(m))" /><VoiceBubble v-else-if="voiceText(b)" :text="voiceText(b)" /><LinkCard v-else-if="cardOf(b)" v-bind="cardOf(b)" /><template v-else><div v-if="!onlyUrl(b)" class="bubble" :data-mid="src(m).id" @click="openActions(src(m), b)" v-html="withStickers(blockMd(b))" /><LinkCard v-for="u in urlsIn(b)" :key="u" :url="u" /></template></template>
                   <template v-if="!m._src || m._last">
                     <div v-if="src(m).pending && (src(m).paused || src(m).typing) && splitBubbles(m.text).length" class="bubble typing"><i /><i /><i /></div>
                     <div v-if="src(m).incomplete" class="reply-incomplete">

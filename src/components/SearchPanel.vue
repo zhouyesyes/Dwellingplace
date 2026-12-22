@@ -4,6 +4,7 @@ import { ref, computed, watch } from "vue";
 import { store, roleById } from "../store/index.js";
 import { searchChats, snippet, isFav, toggleFav, whoName } from "../lib/recall.js";
 import { meName } from "../lib/chat.js";
+import HtmlBlock from "./HtmlBlock.vue";
 import Icon from "./Icon.vue";
 
 const props = defineProps({ open: Boolean, roleId: String, embedded: Boolean });
@@ -66,6 +67,10 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { year: "numeric", month
               <article v-for="f in favs" :key="f.id" class="hit" :class="{ mine: f.from === 'user' }" @click="openHit[f.id] = !openHit[f.id]">
                 <div class="meta"><span>{{ when(f.ts) }} · {{ whoName(f, me) }}</span>
                   <button class="star on" aria-label="取消收藏" @click.stop="unfav(f)"><Icon name="star" :size="17" /></button></div>
+                <button v-if="f.pages?.length" class="btn soft small" @click.stop="openHit[f.id] = !openHit[f.id]">{{ openHit[f.id] ? "收起卡片" : "打开互动卡片" }}</button>
+                <div v-if="openHit[f.id] && f.pages?.length" @click.stop>
+                  <HtmlBlock v-for="(block, i) in f.pages" :key="i" :block="block" />
+                </div>
                 <p :class="{ clamp: !openHit[f.id] }">{{ f.text }}</p>
                 <button v-if="openHit[f.id] && store.threads.some(t => t.id === f.threadId)" class="btn soft small" @click.stop="emit('go', f.threadId, f.msgId)">去这段对话</button>
               </article>
