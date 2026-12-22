@@ -1,4 +1,5 @@
 <script setup>
+import { LETTER_RE, applyLetterTags } from "../lib/letters.js";
 import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { store, MAIN, CRAB, GROUP, GROUP_TID, solo, roleById, threadsOf, createThread, deleteThread, loadMessages, messageCache, saveMessages, flushStore, apiFor, modelFor, BUBBLE_COLORS, fmtTokens } from "../store/index.js";
@@ -807,6 +808,15 @@ function openActions(m, bubble = "") {
     : { left: x + "px", top: lastPt.y + 10 + "px" };
   actionMsg.value = m;
 }
+function canSaveLetter(m) {
+  return m.from === "ai" && !m.error && !m.streaming && m.text?.match(LETTER_RE)?.length;
+}
+function saveLetter() {
+  const m = actionMsg.value;
+  actionMsg.value = null;
+  const { notes } = applyLetterTags(speakerOf(m.who), m.text, m.ts || Date.now());
+  toast(notes.join("、") || "没有找到完整的信");
+}
 async function copyMsg() {
   const m = actionMsg.value;
   actionMsg.value = null;
@@ -1320,6 +1330,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
         <div class="ctx-menu" :style="menuPos" @click.stop>
           <button v-if="!actionMsg.error && !actionMsg.share" @click="copyMsg"><Icon name="copy" :size="17" />复制</button>
           <button v-if="!actionMsg.error && !actionMsg.share" @click="quoteMsg"><Icon name="chat" :size="17" />引用</button>
+          <button v-if="canSaveLetter(actionMsg)" @click="saveLetter"><Icon name="mail" :size="17" />存入信箱</button>
           <button @click="enterSelect(actionMsg)"><Icon name="check" :size="17" />多选</button>
           <button v-if="actionMsg.from === 'ai' && !actionMsg.error" @click="readAloud"><Icon name="volume" :size="17" />朗读</button>
           <button v-if="!actionMsg.error && !actionMsg.share" @click="favMsg"><Icon name="star" :size="17" />{{ isFav(actionMsg) ? "取消收藏" : "收藏" }}</button>
