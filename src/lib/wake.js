@@ -14,6 +14,8 @@ import { ROOT } from "./tree.js";
 import { buildSystem, pathOf, touchThread, applyReplyTags, meName, noteRecord, recentToolResults, afterSummary, summaryForAI } from "./chat.js";
 import { applyXinchaoMemoryTags, hasXinchao, xinchaoBase } from "./xinchao.js";
 import { shareLines } from "./share.js";
+import { specialSettings, specialContext, ingestSpecials, specialStatus, startSpecialScheduler } from './dailySpecial.js';
+import { specialLocalParts } from './dailySpecialCore.mjs';
 
 export const ALARM_RE = /\[(定闹钟|取消闹钟)[:：]([^\]\n]{1,200})\]/g;
 export const MAX_ALARMS = 5;
@@ -246,34 +248,44 @@ async function roomsOf(role, thread, path, extra = []) {
 }
 
 async function snapshotRole(role) {
+  const ordinaryWake = !!role.wake?.enabled;
   const thread = threadFor(role);
   const path = thread ? pathOf(thread, await loadMessages(thread.id)) : [];
   const history = historyOf(thread, path);
   writingMod ??= await import("./writing.js");
-  const events = eventsOf(role, path);
+  const events = ordinaryWake ? eventsOf(role, path) : [];
   const api = apiFor(thread, role);
-  return {
+  const special = specialSettings();
+  let specialContexts = [], specialApi = null;
+  if (special.since && special.roleId === role.id) {
+    const date = specialLocalParts(Date.now(), special.timeZone).date;
+    const prev = new Date(date + 'T12:00:00Z'); prev.setUTCDate(prev.getUTCDate() - 1);
+    specialContexts = await Promise.all([date, prev.toISOString().slice(0, 10)].map(async date => ({ date, text: await specialContext(role, date) })));
+    const a = apiFor(null, role);
+    if (a) specialApi = { id: a.id, type: a.type, baseUrl: a.baseUrl, key: a.key, model: modelFor(null, role), maxTokens: a.maxTokens, effort: a.effort, temperature: a.temperature };
+  }
+  return { specialContexts, specialApi,
     id: role.id,
     roomPeek: [], // 清掉中转里旧的分房间配置
     freeLog: (role.freeLog || []).filter(x => !String(x.key).startsWith("garden:")).map(({ key, ts }) => ({ key, ts })),
     name: role.name,
     meName: meName(role),
-    wake: { ...role.wake, rooms: Object.fromEntries(Object.entries(role.wake?.rooms || {}).filter(([k]) => !["stroll", "play", "nostos"].includes(k))) },
-    bridge: role.wake?.bridgeOn && hasXinchao(role) && role.xinchao?.bridgeToken?.trim()
+    wake: ordinaryWake ? { ...role.wake, rooms: Object.fromEntries(Object.entries(role.wake?.rooms || {}).filter(([k]) => !["stroll", "play", "nostos"].includes(k))) } : { enabled: false },
+    bridge: ordinaryWake && role.wake?.bridgeOn && hasXinchao(role) && role.xinchao?.bridgeToken?.trim()
       ? { url: xinchaoBase(role), token: role.xinchao.bridgeToken.trim() } : null,
     threadId: thread?.id || null,
     mainThreadId: thread?.id || null,
-    system: buildSystem(role, path, { wake: true }),
-    history,
+    system: ordinaryWake ? buildSystem(role, path, { wake: true }) : `你是「${role.name}」。\n${role.persona || ""}\n${role.style || ""}`,
+    history: ordinaryWake ? history : [],
     style: (role.style || "").trim().slice(0, 1500), // 门厅里只带这个（他是谁）
     events,
-    rooms: role.wake?.freeTimes?.length || events.length ? await roomsOf(role, thread, path, events.map(e => e.room)) : [], // 开了自由时间、或者有事件才带
-    api: api && { id: api.id, type: api.type, baseUrl: api.baseUrl, key: api.key, model: modelFor(thread, role), maxTokens: api.maxTokens, effort: api.effort, temperature: api.temperature },
-    servers: serverPack(serversForMode(role.id, "all")), // 与主聊天共用已开启的工具
+    rooms: ordinaryWake && (role.wake?.freeTimes?.length || events.length) ? await roomsOf(role, thread, path, events.map(e => e.room)) : [], // 开了自由时间、或者有事件才带
+    api: !ordinaryWake ? specialApi : api && { id: api.id, type: api.type, baseUrl: api.baseUrl, key: api.key, model: modelFor(thread, role), maxTokens: api.maxTokens, effort: api.effort, temperature: api.temperature },
+    servers: ordinaryWake ? serverPack(serversForMode(role.id, "all")) : [], // 与主聊天共用已开启的工具
   };
 }
 
-const wakeControl = () => JSON.stringify(store.roles.map(r => [r.id, r.wake, threadFor(r)?.id || null]));
+const wakeControl = () => JSON.stringify([store.roles.map(r => [r.id, r.wake, threadFor(r)?.id || null]), store.settings.dailySpecial]);
 let lastSent = "";
 let syncTimer = null;
 
@@ -290,12 +302,15 @@ export async function syncNow() {
   wakeStatus.skipped = [];
   try {
     const control = wakeControl();
-    const roles = await Promise.all(store.roles.map(r => r.wake?.enabled ? snapshotRole(r)
+    const special = { ...specialSettings() };
+    if (!roleById(special.roleId)) { special.enabled = false; special.since = 0; special.revision = (special.revision || '') + ':missing-role'; }
+    const roles = await Promise.all(store.roles.map(r => r.wake?.enabled || (special.since && special.roleId === r.id) ? snapshotRole(r)
       : { id: r.id, wake: { enabled: false }, mainThreadId: threadFor(r)?.id || null }));
     // 打包期间可能又建了聊天、关了开关，旧包不再发送。
     if (control !== wakeControl()) { scheduleSync(0); return; }
     const snap = {
       v: 2,
+      dailySpecial: { ...special, completedDates: (store.meanwhile?.specials || []).map(x => x.date).sort().slice(-30) },
       appUrl: location.href.split("#")[0],
       search: { enabled: searchEnabled(), provider: store.tools.search?.provider, key: store.tools.search?.key || "" },
       webSearch: !!store.tools.webSearch,
@@ -517,8 +532,9 @@ export async function checkInbox(force = false) {
   try {
     // 栖所在前台：顺便告诉中转「她在」（她 2 小时内在，就不额外叫醒他；主动找了两次没回应的，也从这里知道她回来了）
     const active = document.visibilityState === "visible" ? "&active=1" : "";
-    const r = await relayCall(`/wake/inbox?since=${force ? 0 : wakeStatus.latest}${active}`);
+    const r = await relayCall(`/wake/inbox?since=${force ? 0 : wakeStatus.latest}&specialSince=${specialStatus.latest}${active}`);
     wakeStatus.busy = r.busy || {};
+    ingestSpecials(r.dailySpecial);
     for (const item of r.items) await ingest(item);
     if (r.items.length) {
       await syncNow(); // 先让中转知道这些消息已经在聊天里了，再把收件箱清掉
@@ -595,7 +611,7 @@ export function startWake(router) {
   watch(wakeControl, () => scheduleSync(0), { flush: "post" });
   // 设定、记忆、聊天变了 → 过一会儿同步一次（中间再变就重新计时）
   watch(
-    () => [store.roles, store.memories, store.events, store.settings, store.tools, store.mcpServers, store.apis, store.threads.map(t => t.updatedAt + ":" + t.id)],
+    () => [store.roles, store.memories, store.events, store.settings, store.meanwhile, store.tools, store.mcpServers, store.apis, store.threads.map(t => t.updatedAt + ":" + t.id)],
     () => scheduleSync(),
     { deep: true },
   );
@@ -620,5 +636,6 @@ export function startWake(router) {
     }
   });
   checkInbox(true);
+  startSpecialScheduler();
   scheduleSync(3000);
 }

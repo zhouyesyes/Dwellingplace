@@ -4,7 +4,7 @@
 import { computed, ref } from "vue";
 import DaySticker from "./DaySticker.vue";
 import { todayYmd, MONTHS_EN } from "../../lib/dates.js";
-import { moodByKey, moodsOn, postsOf, monthPlansOf, planItemsOn, whoList, whoInfo, isDayMarked, toggleDayMark } from "../../lib/meanwhile.js";
+import { moodByKey, moodsOn, postsOf, monthPlansOf, planItemsOn, whoList, whoInfo, ensureMeanwhile, isDayMarked, toggleDayMark } from "../../lib/meanwhile.js";
 import { useDayMemories } from "../../lib/dayMemories.js";
 
 const props = defineProps({ month: String, selected: String });
@@ -22,6 +22,7 @@ const pad = n => String(n).padStart(2, "0");
 const recorded = computed(() => {
   const s = new Set();
   for (const p of postsOf()) if (p.date.startsWith(props.month)) s.add(p.date);
+  for (const card of ensureMeanwhile().specials || []) if (card.date?.startsWith(props.month)) s.add(card.date);
   return s;
 });
 // 当天挂了待续的人，每人一个小圆点（按页面里的顺序，颜色是各自的标识色；这个人挂的全做完了就淡一点）

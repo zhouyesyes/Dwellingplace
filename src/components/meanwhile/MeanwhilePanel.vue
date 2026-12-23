@@ -20,7 +20,7 @@ import DaySticker from "./DaySticker.vue";
 import TideCalendar from "./TideCalendar.vue";
 import RepeatPicker from "./RepeatPicker.vue";
 import TideImg from "./TideImg.vue";
-import ShellPrinter from "./ShellPrinter.vue";
+import DailySpecialCard from "./DailySpecialCard.vue";
 
 ensureMeanwhile();
 const today = ref(todayYmd());
@@ -251,8 +251,8 @@ function dropEdit() {
     <TideCalendar :month="month" :selected="selected" @select="pick" @shift="shift" @today="toToday" @plans="openPlans" @mood="x => showCard(x.who, x.date, x.key, x.text)" />
 
     <aside class="day-sidebar">
-    <!-- 日常小票：当天内容的最上面，没点日期是今天，点了哪天是哪天 -->
-    <ShellPrinter :key="day" :date="day" />
+    <!-- 每日小单：默认展示最新一张，选日期时只看对应那天 -->
+    <DailySpecialCard :date="day" :follow-latest="!selected" />
 
     <!-- 心情：默认看今天，点了日历上的哪天就看哪天 -->
     <section class="temp">
@@ -592,7 +592,6 @@ function dropEdit() {
 .mw { --note: color-mix(in srgb, #fffcf5 85%, var(--card)); --note-line: #aa89632b; background: transparent; }
 .day-layout { padding: 0 18px; }
 .day-sidebar { min-width: 0; margin-top: 25px; }
-.day-sidebar :deep(.shell) { margin-top: 0; margin-bottom: 24px; --mw: min(260px, 100%); }
 .day-sidebar .temp { margin-top: 0; }
 .day-sidebar .slots { padding: 0; grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); }
 .day-sidebar .sec-head { padding: 0 0 12px; }

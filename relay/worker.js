@@ -14,7 +14,7 @@
 //
 // 唤醒还需要（见 docs/wake.md）：
 //   绑定一个 KV 命名空间，变量名 KV
-//   添加一个 Cron 触发器：*/5 * * * *
+//   添加一个 Cron 触发器：* * * * *
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -510,10 +510,11 @@ async function callAnthropic(api, system, messages, webSearch) {
   let text = "";
   const usage = { input: 0, output: 0, cached: 0 };
   for (let round = 0; round < 4; round++) {
-    const r = await fetch(`${base}/v1/messages`, { method: "POST", headers, body: JSON.stringify(body) });
+    const r = await fetch(`${base}/v1/messages`, { method: "POST", headers, body: JSON.stringify(body), ...(api.requestTimeout ? { signal: AbortSignal.timeout(api.requestTimeout) } : {}) });
     const raw = await r.text();
     if (!r.ok) throw new Error(`接口返回 ${r.status}：${raw.slice(0, 200)}`);
     const j = JSON.parse(raw);
+    if (api.requestTimeout && j.stop_reason === "max_tokens") throw new Error("小单达到输出上限，请调大模型输出长度再试");
     if (j.stop_reason === "refusal") throw new Error("模型拒绝了这次请求");
     text += (j.content || []).filter(b => b.type === "text").map(b => b.text).join("");
     usage.input += (j.usage?.input_tokens ?? 0) + (j.usage?.cache_read_input_tokens ?? 0) + (j.usage?.cache_creation_input_tokens ?? 0);
@@ -549,6 +550,7 @@ function fromStream(raw) {
 async function callOpenAI(api, system, messages) {
   const r = await fetch(`${trimUrl(api.baseUrl)}/chat/completions`, {
     method: "POST",
+    ...(api.requestTimeout ? { signal: AbortSignal.timeout(api.requestTimeout) } : {}),
     headers: { "Content-Type": "application/json", ...(api.key ? { Authorization: `Bearer ${api.key}` } : {}) },
     body: JSON.stringify({
       model: api.model,
@@ -563,6 +565,7 @@ async function callOpenAI(api, system, messages) {
   const raw = await r.text();
   if (!r.ok) throw new Error(`接口返回 ${r.status}：${raw.slice(0, 600)}`);
   const j = /^\s*data:/.test(raw) ? fromStream(raw) : JSON.parse(raw);
+  if (api.requestTimeout && j.choices?.[0]?.finish_reason === "length") throw new Error("小单达到输出上限，请调大模型输出长度再试");
   const content = j.choices?.[0]?.message?.content || "";
   const text = (typeof content === "string" ? content : content.map(c => c.text || "").join(""))
     .replace(/<(think|thought|thinking)>[\s\S]*?(<\/\1>|$)/g, "")
@@ -1328,6 +1331,114 @@ async function deliverSay(env, cfg, role, says, now = Date.now()) {
   return item;
 }
 
+// 每日小单协议的独立副本，保持Worker可单文件部署；修改时与src/lib/dailySpecialCore.mjs一起验证。
+// 小单协议：只接收插画参数与文字，模型不能提供可执行代码、HTML或外部图片。
+const SPECIAL_GLASSES = ['tumbler', 'tall', 'coupe', 'goblet', 'mug', 'teacup'];
+const SPECIAL_DESSERTS = ['cake', 'pudding', 'tart', 'cookie', 'roll', 'cupcake', 'macaron'];
+const specialChoice = (value, list, fallback) => list.includes(value) ? value : fallback;
+const specialText = (value, max) => (typeof value === 'string' ? value : '').replace(/[\u0000-\u0008]/g, '').trim().slice(0, max);
+const specialColor = (value, fallback) => /^#[0-9a-f]{6}$/i.test(value || '') ? value : fallback;
+function normalizeSpecial(input) {
+  if (!input || typeof input !== 'object' || !input.drink || !input.dessert
+    || !SPECIAL_GLASSES.includes(input.drink.glass) || !SPECIAL_DESSERTS.includes(input.dessert.kind)
+    || !specialText(input.drink.name, 40) || !specialText(input.dessert.name, 40) || !specialText(input.story, 900)) throw new Error('小单没有完整生成，请重试');
+  const d = input.drink, s = input.dessert;
+  return {
+    title: specialText(input.title, 40) || '今日小单', mood: specialText(input.mood, 80), story: specialText(input.story, 900),
+    drink: { name: specialText(d.name, 40), description: specialText(d.description, 180), glass: d.glass,
+      color: specialColor(d.color, '#e5b868'), topColor: specialColor(d.topColor, '#fae8bb'),
+      fill: Math.max(.35, Math.min(.85, Number(d.fill) || .7)), ice: d.ice === true, foam: d.foam === true, bubbles: d.bubbles === true,
+      garnish: specialChoice(d.garnish, ['none', 'lemon', 'orange', 'cherry', 'strawberry', 'mint'], 'none'), straw: d.straw === true },
+    dessert: { name: specialText(s.name, 40), description: specialText(s.description, 180), kind: s.kind,
+      color: specialColor(s.color, '#e4c69b'), creamColor: specialColor(s.creamColor, '#fff4df'),
+      topping: specialChoice(s.topping, ['none', 'strawberry', 'cherry', 'lemon', 'chocolate', 'mint'], 'none') },
+  };
+}
+function parseSpecial(text) {
+  const raw = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  let data; try { data = JSON.parse(raw); } catch { throw new Error('小单格式不完整，请重试'); }
+  return normalizeSpecial(data);
+}
+function specialLocalParts(now, timeZone) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(now)).map(x => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+}
+function specialDueDate(config, now = Date.now()) {
+  if (!config?.enabled || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(config.time || '') || !config.since) return null;
+  let current, enabled;
+  try { current = specialLocalParts(now, config.timeZone); enabled = specialLocalParts(config.since, config.timeZone); } catch { return null; }
+  let date = current.date;
+  if (current.time < config.time) { const d = new Date(date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); date = d.toISOString().slice(0, 10); }
+  if (date < enabled.date || (date === enabled.date && enabled.time > config.time)) return null;
+  return date;
+}
+const SPECIAL_BRIEF = `为这一天做一张专属小单：一杯饮品配一份甜点，借搭配解释你自己的心情和当天的情况。饮品用茶、果汁、牛奶、咖啡、气泡水或可可来创作。你自主选择杯型、颜色、分层、冰块、泡沫和点缀，甜点也由你搭配。只依据给出的当天记录；没有的事不要编成真实经历，没有心情记录可以坦诚写此刻感受。语气自然，是你给对方留的一张小单，不是营养建议或教程。只返回一个JSON对象，不要代码块、标签或其它文字。必须包含：
+{"title":"小单标题","mood":"当天心情","story":"用第一人称写120到250字：今天的情况、为什么选这杯饮品和甜点","drink":{"name":"饮品名","description":"口味与搭配说明","glass":"tumbler|tall|coupe|goblet|mug|teacup 中选一个","color":"#六位十六进制","topColor":"#六位十六进制","fill":0.7,"ice":true,"foam":false,"bubbles":false,"garnish":"none|lemon|orange|cherry|strawberry|mint 中选一个","straw":false},"dessert":{"name":"甜点名","description":"甜点口味与搭配说明","kind":"cake|pudding|tart|cookie|roll|cupcake|macaron 中选一个","color":"#六位十六进制","creamColor":"#六位十六进制","topping":"none|strawberry|cherry|lemon|chocolate|mint 中选一个"}}。`;
+
+// ---------- 每日饮品小单（独立于普通唤醒开关） ----------
+const specialRuns = new Map();
+async function specialPacket(env, cfg, since = 0) {
+  const state = cfg?.dailySpecial?.since ? await env.KV.get('daily-special-state', 'json') || {} : {};
+  const tickAt = cfg?.dailySpecial?.since ? Number(await env.KV.get('tick')) || 0 : 0;
+  const latest = state.updatedAt || Math.max(0, ...(state.cards || []).map(x => x.ts || 0));
+  return { available: true, config: cfg?.dailySpecial || null,
+    state: { date: state.date, revision: state.revision, tickAt, busyUntil: state.busyUntil || 0, error: state.error || '', attempts: state.attempts || 0 }, latest, cards: latest > since ? state.cards || [] : [] };
+}
+async function runSpecial(env, cfg, date, { manual = false, now = Date.now() } = {}) {
+  const config = cfg.dailySpecial, role = cfg.roles.find(r => r.id === config?.roleId);
+  if (!config?.since || (!config.enabled && !manual) || !role) throw new Error('请先选择做小单的小机');
+  const old = await env.KV.get('daily-special:' + date, 'json');
+  if (old) return { card: old };
+  if (specialRuns.has(date)) return specialRuns.get(date);
+  const execute = async () => {
+    const previous = await env.KV.get('daily-special-state', 'json') || {};
+    if (previous.date === date && previous.busyUntil > now) return { pending: true };
+    if (!manual && previous.date === date && previous.revision === config.revision && ((previous.attempts || 0) >= 2 || previous.retryAt > now)) return null;
+    const state = { date, revision: config.revision, attempts: previous.date === date && previous.revision === config.revision ? (previous.attempts || 0) + 1 : 1,
+      busyUntil: now + 180000, cards: previous.cards || [], updatedAt: previous.updatedAt || 0, error: '', retryAt: 0 };
+    await env.KV.put('daily-special-state', JSON.stringify(state));
+    try {
+      const current = async () => { const fresh = await env.KV.get('cfg', 'json'); return (manual || fresh?.dailySpecial?.enabled) && fresh?.dailySpecial?.revision === config.revision && fresh.dailySpecial.roleId === role.id; };
+      if (!await current()) return { cancelled: true };
+      const pending = (await pendingBox(env)).filter(x => x.roleId === role.id && x.text);
+      const history = [...(role.history || []), ...pending.map(x => ({ from: 'ai', text: x.text, ts: x.ts }))]
+        .filter(x => x.ts && specialLocalParts(x.ts, config.timeZone).date === date).slice(-24)
+        .map(x => `${x.from === 'ai' ? '你' : '对方'}：${String(x.text || '').slice(0, 400)}`).join('\n');
+      const context = role.specialContexts?.find(x => x.date === date)?.text || '这一天还没有同步过心情和便笺；不要假装知道缺失的事。';
+      const api = role.specialApi || role.api;
+      const system = String(role.system || `你是「${role.name}」。`).replaceAll('{{NOW}}', date).replaceAll('{{TODAY}}', date).replaceAll('{{ALARMS}}', '本次只做小单');
+      const r = await callModel({ ...api, maxTokens: Math.min(Number(api?.maxTokens) || 4096, 6000), requestTimeout: 120000 }, system,
+        [{ role: 'user', content: `${SPECIAL_BRIEF}\n\n这张单属于${date}，即使回复时已跨午夜，也仍然属于这一天。\n${context}\n\n当天聊天：\n${history || '没有可用摘录。'}` }], false);
+      const spec = parseSpecial(r.text);
+      if (!await current()) return { cancelled: true };
+      // 稳定的日期ID和落盘前复查使手动/定时结果汇成一张，不覆盖已有小单。
+      const exists = await env.KV.get('daily-special:' + date, 'json');
+      const card = exists || { id: date, date, roleId: role.id, roleName: role.name, ts: Date.now(), spec, source: 'relay', usage: r.usage, apiId: api?.id, model: api?.model };
+      if (!exists) await env.KV.put('daily-special:' + date, JSON.stringify(card));
+      const latest = await env.KV.get('daily-special-state', 'json') || state;
+      state.cards = [...(latest.cards || []).filter(x => x.date !== date), card].sort((a,b) => a.date.localeCompare(b.date)).slice(-14);
+      state.error = ''; state.retryAt = 0; state.updatedAt = Math.max(Date.now(), (latest.updatedAt || 0) + 1);
+      return { card };
+    } catch (error) {
+      state.error = String(error.message || error).slice(0, 180); state.retryAt = now + 600000;
+      if (manual) throw error;
+      return { error: state.error };
+    } finally {
+      state.busyUntil = 0;
+      const latest = await env.KV.get('daily-special-state', 'json') || {};
+      if (latest.date === date && latest.revision === state.revision && latest.attempts === state.attempts) await env.KV.put('daily-special-state', JSON.stringify(state));
+    }
+  };
+  const running = execute(); specialRuns.set(date, running);
+  try { return await running; } finally { specialRuns.delete(date); }
+}
+async function tickSpecial(env, cfg, now) {
+  const date = specialDueDate(cfg.dailySpecial, now);
+  if (!date || cfg.dailySpecial.completedDates?.includes(date)) return null;
+  if (await env.KV.get('daily-special:' + date)) return null;
+  return runSpecial(env, cfg, date, { now });
+}
+
 // ---------- 定时任务 ----------
 const BUSY_GAP = 2 * 3600_000; // 她 2 小时内在栖所里：不额外叫醒（每隔一段时间的那种）
 const MAX_UNANSWERED = 2; // 主动发了两次她都没出现：先停下，等她回来
@@ -1345,6 +1456,8 @@ async function tick(env, now = Date.now()) {
 
   const cfg = await env.KV.get("cfg", "json");
   if (cfg?.v !== 2 || !cfg.roles?.length) return null;
+  const special = await tickSpecial(env, cfg, now);
+  if (special && !special.pending) return { dailySpecial: special.card?.date || special.error || "已取消" };
   const alarms = await listAlarms(env);
   const seen = Number(await env.KV.get("seen")) || 0; // 她最近一次在栖所里（栖所开着时报的）
   const due = [];
@@ -1519,6 +1632,11 @@ async function wakeRoute(path, req, env) {
 
   if (path === "/wake/sync") {
     if (!Array.isArray(body.roles)) return json({ error: "请求格式不对" }, 400);
+    if (body.dailySpecial?.enabled) {
+      const c = body.dailySpecial;
+      if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(c.time || '') || !body.roles.some(r => r.id === c.roleId) || !c.since || !c.revision) return json({ error: '小单的时间或小机还没选好' }, 400);
+      try { specialLocalParts(Date.now(), c.timeZone); } catch { return json({ error: '小单时区不正确' }, 400); }
+    }
     const prev = await env.KV.get("cfg", "json");
     await env.KV.put("cfg", JSON.stringify({ ...body, syncedAt: Date.now() }));
     // 换窗或关闭时丢掉旧重试，保留当天已响记录，避免重复唤醒。
@@ -1621,6 +1739,24 @@ async function wakeRoute(path, req, env) {
     }
   }
 
+  if (path === '/wake/special') {
+    const cfg = await env.KV.get('cfg', 'json');
+    if (req.method === 'GET') {
+      const date = url.searchParams.get('date');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return json({ error: '日期不正确' }, 400);
+      return json({ card: await env.KV.get('daily-special:' + date, 'json') });
+    }
+    try {
+      if (!cfg?.dailySpecial?.since) throw new Error('请先设置每日小单');
+      if (body.revision !== cfg.dailySpecial.revision) return json({ error: '小单设置已变化，请刷新后再试' }, 409);
+      const date = specialLocalParts(Date.now(), cfg.dailySpecial.timeZone).date;
+      const due = specialDueDate({ ...cfg.dailySpecial, enabled: true }, Date.now());
+      if (body.date !== date && body.date !== due) return json({ error: '只能为今天或最近一期补做小单' }, 400);
+      const result = await runSpecial(env, cfg, body.date, { manual: true });
+      return json({ ...result, dailySpecial: await specialPacket(env, cfg) });
+    } catch (e) { return json({ error: String(e.message || e).slice(0, 180) }, 502); }
+  }
+
   if (path === "/wake/inbox") {
     // 栖所开着（在前台）时来取：记下她在（5 分钟写一次，省 KV 写入）
     if (url.searchParams.get("active")) {
@@ -1631,9 +1767,10 @@ async function wakeRoute(path, req, env) {
     const latest = idx.latest || 0;
     const since = Number(url.searchParams.get("since")) || 0;
     const busy = await getBusy(env);
-    if (since && latest <= since) return json({ latest, items: [], busy });
+    const dailySpecial = await specialPacket(env, await env.KV.get('cfg', 'json'), Math.max(0, Number(url.searchParams.get('specialSince')) || 0));
+    if (since && latest <= since) return json({ latest, items: [], busy, dailySpecial });
     const items = (await pendingBox(env)).map(({ key, ...x }) => x);
-    return json({ latest, items, busy });
+    return json({ latest, items, busy, dailySpecial });
   }
 
   if (path === "/wake/ack") {
@@ -1691,7 +1828,7 @@ export default {
         const get = k => (t.match(new RegExp(`^${k}=(.*)$`, "m")) || [])[1] || "";
         where = { colo: get("colo"), loc: get("loc") };
       } catch { /* 查不到就算了 */ }
-      return json({ ok: true, version: 41, features: ["search", "mcp", "fetch", ...(env.KV ? ["wake", "bridge"] : [])], providers: Object.keys(PROVIDERS), ready, kv: !!env.KV, tick, where });
+      return json({ ok: true, version: 42, features: ["search", "mcp", "fetch", ...(env.KV ? ["wake", "bridge", "daily-special"] : [])], providers: Object.keys(PROVIDERS), ready, kv: !!env.KV, tick, where });
     }
 
     if (path === "/search" && req.method === "POST") {

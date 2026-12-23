@@ -37,7 +37,7 @@ function defaults() {
     anniversaries: [], // { id, title, roleId, date: "YYYY-MM-DD", bg }
     events: [], // 日历：{ id, date: "YYYY-MM-DD", text, author: "me" | roleId, ts }
     media: defaultMedia(), // 语音转文字、他的声音、画画（见 lib/media.js）
-    meanwhile: { seq: 0, seenAt: 0, posts: [], moods: [], plans: [], shells: [], diaries: [], marks: [] }, // Meanwhile（同一屋檐下），见 lib/meanwhile.js
+    meanwhile: { seq: 0, seenAt: 0, posts: [], moods: [], plans: [], shells: [], diaries: [], marks: [], specials: [] }, // Meanwhile（同一屋檐下），见 lib/meanwhile.js
     letters: [], // 信箱：{ id, roleId, from: "me" | "ai", title, body, sign, date, ts, locked, readAt }
     stickers: [], // 表情包：{ id, name, img }
     favorites: [], // 收藏的聊天：{ id, msgId, threadId, roleId, from, text, ts, savedAt }
@@ -334,8 +334,8 @@ function migrate() {
   if (crab?.persona === OLD_CRAB.persona) crab.persona = CRAB_PERSONA;
   if (crab?.style === OLD_CRAB.style) crab.style = CRAB_STYLE;
   store.letters ??= [];
-  store.meanwhile ??= { seq: 0, seenAt: 0, posts: [], moods: [], plans: [], shells: [], diaries: [], marks: [] };
-  for (const k of ["posts", "moods", "plans", "shells", "diaries", "marks"]) store.meanwhile[k] ??= [];
+  store.meanwhile ??= { seq: 0, seenAt: 0, posts: [], moods: [], plans: [], shells: [], diaries: [], marks: [], specials: [] };
+  for (const k of ["posts", "moods", "plans", "shells", "diaries", "marks", "specials"]) store.meanwhile[k] ??= [];
   store.books ??= []; // 共读的书架
   store.bookNotes ??= []; // 书里的便利贴
   store.moments ??= []; // 他自己记在【此刻】里的小事（24 小时后自动忘）；带 room 的是小世界某间房自己的此刻

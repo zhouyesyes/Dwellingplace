@@ -53,7 +53,7 @@ export const STATUSES = [
   { kind: "write", name: "写作", hint: "在写什么" },
 ];
 
-export const emptyMeanwhile = () => ({ seq: 0, seenAt: 0, aiSeen: {}, posts: [], moods: [], plans: [], shells: [], diaries: [], marks: [] });
+export const emptyMeanwhile = () => ({ seq: 0, seenAt: 0, aiSeen: {}, posts: [], moods: [], plans: [], shells: [], diaries: [], marks: [], specials: [] });
 export function ensureMeanwhile() {
   const m = (store.meanwhile ??= emptyMeanwhile());
   for (const [k, v] of Object.entries(emptyMeanwhile())) m[k] ??= v;
