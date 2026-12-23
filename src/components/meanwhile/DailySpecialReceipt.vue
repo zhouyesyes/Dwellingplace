@@ -14,7 +14,7 @@ const completed = computed(() => tasks.value?.filter(p => p.done).length || 0);
  <button v-if="compact" class="special-mini" aria-label="查看完整每日小单" @click="expanded=true">
   <span class="mini-top">DAILY SPECIAL <time>{{ card.date.slice(5).replace('-','.') }}</time></span>
   <DailySpecialArt :drink="card.spec.drink" :dessert="card.spec.dessert"/>
-  <span class="mini-names">{{ card.spec.drink.name }} <i>＋</i> {{ card.spec.dessert.name }}</span>
+  <span class="special-pair mini-pair"><span>{{ card.spec.drink.name }}</span><span>{{ card.spec.dessert.name }}</span></span>
   <span v-if="card.spec.tomorrow" class="mini-note">留给明天 · {{ card.spec.tomorrow }}</span>
   <span class="mini-bottom"><span v-if="tasks">今日任务 {{ completed }}/{{ tasks.length }}</span><span>展开小单 ↗</span></span>
  </button>
@@ -35,11 +35,15 @@ const completed = computed(() => tasks.value?.filter(p => p.done).length || 0);
 <style scoped>
 .special-receipt,.special-mini,.receipt-paper {--ticket:#fffdf5;--ticket-ink:#665747;--ticket-muted:#82715e;color:var(--ticket-ink);font-family:var(--font);}
 .special-receipt {min-width:0;}
-.special-pair {display:grid;grid-template-columns:1fr 1fr;gap:18px;}
-.special-pair h4 {margin:0 0 6px;font-size:13px;font-weight:500;line-height:1.5;overflow-wrap:anywhere;}
-.special-story {margin-top:18px;padding-top:15px;border-top:1px dashed #b19b7b55;}
+.special-pair {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;margin-top:4px;text-align:center;}
+/* 对应SVG里饮品x=93、甜点x=245的中心，而非把整张画布机械平分。 */
+.special-pair > :first-child {transform:translateX(4.705882%);}
+.special-pair > :last-child {transform:translateX(-5.882353%);}
+.special-pair > * {min-width:0;padding:0 6px;overflow-wrap:anywhere;}
+.special-pair h4 {margin:0;font-size:13px;font-weight:500;line-height:1.5;overflow-wrap:anywhere;}
+.special-story {margin-top:14px;padding-top:11px;border-top:1px dashed #b19b7b55;}
 .special-story > span,.tasks-heading > span {font-size:8px;letter-spacing:1.7px;color:var(--ticket-muted);}
-.special-story p,.special-story li {margin:9px 0 0;font-size:12px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere;}
+.special-story p,.special-story li {margin:7px 0 0;font-size:12px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere;}
 .special-tomorrow p {font-size:13px;}
 .tasks-heading {display:flex;align-items:center;justify-content:space-between;gap:10px;}
 .tasks-heading small {font-size:9px;color:var(--ticket-muted);}
@@ -54,8 +58,7 @@ const completed = computed(() => tasks.value?.filter(p => p.done).length || 0);
 .mini-top {display:flex;justify-content:space-between;font-size:8px;letter-spacing:1.4px;color:var(--ticket-muted);}
 .mini-top time {letter-spacing:.5px;}
 .special-mini .special-art {margin-top:6px;}
-.mini-names {display:block;font-size:10px;line-height:1.8;overflow-wrap:anywhere;}
-.mini-names i {font-style:normal;margin:0 3px;color:var(--ticket-muted);}
+.mini-pair {font-size:10px;line-height:1.7;}
 .mini-note {display:block;margin-top:9px;font-size:10px;line-height:1.8;color:var(--ticket-muted);overflow-wrap:anywhere;}
 .mini-bottom {display:flex;justify-content:space-between;gap:8px;margin-top:12px;padding-top:9px;border-top:1px dashed #b19b7b55;font-size:8px;color:var(--ticket-muted);}
 .mini-bottom > :last-child {margin-left:auto;}

@@ -19,10 +19,15 @@ const cup = computed(() => shapes[props.drink.glass] || shapes.tumbler);
 const liquid = computed(() => cup.value.bottom - (cup.value.bottom-cup.value.top)*props.drink.fill);
 const garnish = computed(() => `translate(${cup.value.x+cup.value.w*.88} ${cup.value.top+2})`);
 const dessertTop = computed(() => ({cake:92,pudding:104,tart:131,cookie:137,roll:110,cupcake:92,macaron:127}[props.dessert.kind] || 100));
+// 按实际杯型与点缀收掉画布上沿空白，保留高脚杯/吸管的完整空间。
+const artTop = computed(() => Math.min(
+ cup.value.top + cup.value.ground - (['cherry','mint'].includes(props.drink.garnish) ? 18 : 8),
+ props.drink.straw ? 27 + cup.value.ground : Infinity, 72,
+) - 6);
 </script>
 
 <template>
- <svg class="special-art" viewBox="0 0 340 200" role="img" :aria-label="`${drink.name}与${dessert.name}的手绘插画`">
+ <svg class="special-art" :viewBox="`0 ${artTop} 340 ${179-artTop}`" role="img" :aria-label="`${drink.name}与${dessert.name}的手绘插画`">
   <defs>
    <linearGradient :id="id+'-liquid'" x1="0" y1="0" x2=".15" y2="1"><stop :stop-color="drink.topColor"/><stop offset="1" :stop-color="drink.color"/></linearGradient>
    <linearGradient :id="id+'-glass'" x1="0" x2="1"><stop stop-color="#fffdf7" stop-opacity=".1"/><stop offset=".35" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#e7e4d5" stop-opacity=".14"/></linearGradient>
