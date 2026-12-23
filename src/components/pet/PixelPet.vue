@@ -13,7 +13,7 @@ const costume = computed(()=>{
  const [x,y,neck]=list?.[i.value%list.length]||[21,5,13],s=props.scale;
  return {'--hat-x':(x-6)*s+'px','--hat-y':(y-6.5)*s+'px','--hat-w':12*s+'px','--hat-h':8*s+'px','--scarf-x':(x-(props.kind==='crab'?5.5:6.5))*s+'px','--scarf-y':neck*s+'px','--scarf-w':(props.kind==='crab'?11:13)*s+'px','--scarf-h':2*s+'px','--tail-w':2.5*s+'px','--tail-h':4*s+'px'};
 });
-const props = defineProps({ state: { type: String, default: "idle" }, scale: { type: Number, default: 3 }, kind: { type: String, default: "octopus" } }); // kind：octopus 小章鱼 / crab 小螃蟹
+const props = defineProps({ paused: { type: Boolean, default: false }, state: { type: String, default: "idle" }, scale: { type: Number, default: 3 }, kind: { type: String, default: "octopus" } }); // kind：octopus 小章鱼 / crab 小螃蟹
 const emit = defineEmits(["done"]);
 const BASE = import.meta.env.BASE_URL;
 // 先把所有帧条都加载好，换动作时不闪
@@ -30,6 +30,7 @@ let timer = null;
 const frames = computed(() => FRAMES[props.state] || FRAMES.idle);
 function tick() {
   clearTimeout(timer);
+  if (props.paused) return;
   const f = frames.value;
   timer = setTimeout(() => {
     if (i.value + 1 < f.durs.length) i.value++;
@@ -38,7 +39,7 @@ function tick() {
     tick();
   }, f.durs[i.value] || 300);
 }
-watch(() => props.state, () => { i.value = 0; tick(); }, { immediate: true });
+watch(() => [props.state, props.paused], () => { i.value = 0; tick(); }, { immediate: true });
 onBeforeUnmount(() => clearTimeout(timer));
 const style = computed(() => {
   const s = props.scale, k = FRAMES[props.state] ? props.state : "idle";

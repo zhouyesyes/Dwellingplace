@@ -10,8 +10,9 @@ import Avatar from "./Avatar.vue";
 import GroupAvatar from "./GroupAvatar.vue";
 import Icon from "./Icon.vue";
 import SeasonMarker from "./SeasonMarker.vue";
+import PetPortrait from "./pet/PetPortrait.vue";
 import MusicPlayer from "./MusicPlayer.vue";
-const props = defineProps({ compact: Boolean, controlsOnly: Boolean, role: Object, thread: Object });
+const props = defineProps({ compact: Boolean, controlsOnly: Boolean, petWork: String, petWorking: Boolean, role: Object, thread: Object });
 const emit = defineEmits(["threads", "summary"]);
 const router = useRouter();
 const addOpen = ref(false), name = ref(""), adding = ref(""), selected = ref([]);
@@ -96,6 +97,7 @@ onBeforeUnmount(() => clearInterval(timer));
       </button>
     </div>
     </template>
+    <PetPortrait v-if="controlsOnly && role" :role="role" :thread="thread" :work="petWork" :working="petWorking"/>
     <details v-if="compact && role" class="shell-section" :open="controlsOnly"><summary><SeasonMarker name="Chat settings" section/><span>Chat settings</span></summary><button v-for="[label, action] in settings" :key="label" class="space-link" @click="action"><SeasonMarker :name="label"/>{{ label }}</button><label v-if="thread" class="thread-pet-picker"><span><SeasonMarker name="Desktop pet"/>Desktop pet</span><select aria-label="当前对话的桌宠" :value="thread.petKind || 'inherit'" @change="thread.petKind = $event.target.value"><option value="inherit">跟随原设置</option><option value="octopus">小章鱼</option><option value="crab">小螃蟹</option><option value="none">不显示</option></select></label></details>
     <details v-if="!controlsOnly" class="shell-section"><summary><SeasonMarker name="Shared spaces" section/><span>Shared spaces</span></summary><button v-for="[label, path] in spaces" :key="label" class="space-link" @click="go(path)"><SeasonMarker :name="label"/>{{ label }}</button></details>
     <MusicPlayer v-if="!controlsOnly" :compact="compact" />

@@ -1335,7 +1335,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
       <nav class="chat-drawer-tabs" aria-label="聊天抽屉内容"><button :aria-pressed="chatPanelTab === 'settings'" @click="chatPanelTab = 'settings'">Chat settings</button><button :aria-pressed="chatPanelTab === 'search'" @click="chatPanelTab = 'search'">Search</button></nav>
       <template v-if="chatPanelTab === 'settings'">
         <button v-if="isGroup" class="chat-group-settings" @click="chatControlsOpen = false; groupSetOpen = true">Group settings <Icon name="right" :size="14" /></button>
-        <HomeShell compact controls-only :role="isGroup ? realRole : role" :thread="thread" @threads="chatControlsOpen = false; threadsOpen = true" @summary="chatControlsOpen = false; openSummary()" />
+        <HomeShell compact controls-only :pet-work="isGroup && groupWorkRole !== realRole?.id ? null : petWork" :pet-working="busy && (!isGroup || groupWorkRole === realRole?.id)" :role="isGroup ? realRole : role" :thread="thread" @threads="chatControlsOpen = false; threadsOpen = true" @summary="chatControlsOpen = false; openSummary()" />
       </template>
       <SearchPanel v-else embedded :open="chatControlsOpen" :role-id="role.id" @close="chatPanelTab = 'settings'" @go="goFound" />
     </SideDrawer>
