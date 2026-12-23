@@ -8,13 +8,14 @@ import { chatRepoSelections, loadRepos, repoState } from "../lib/repos.js";
 import { codexBase } from "../lib/codexJobs.js";
 import { dshApi } from "../lib/dsh.js";
 import { pokeText } from "../lib/poke.js";
-import { stopGroup, GROUP_TAIL } from "../lib/groupChat.js";
+import { stopGroup, GROUP_TAIL,groupRuns } from "../lib/groupChat.js";
 import GroupAvatar from "../components/GroupAvatar.vue";
 import { tailFrom, chatTokens, fmtTok, snapshotSum } from "../lib/budget.js";
 import PetDock from "../components/pet/PetDock.vue";
 import {sendSnowEvent} from '../lib/snowDelivery.js';
+import GroupPetDock from "../components/pet/GroupPetDock.vue";
 import WinterPlayground from "../components/pet/WinterPlayground.vue";
-import { petForThread } from "../lib/pet.js";
+import { petForThread,petOn } from "../lib/pet.js";
 import SumVersions from "../components/memory/SumVersions.vue";
 import { hasXinchao, dashToken, refreshMind, snapOf } from "../lib/xinchao.js";
 import { faceGrid } from "../lib/pixel.js";
@@ -141,20 +142,24 @@ const petWork = computed(() => {
   }
   return last?.from === "ai" && last.error ? "error" : null;
 });
-const snowRecipientOpen=ref(false),snowSending=ref(false);
-const snowRecipients=computed(()=>isGroup?store.roles.filter(r=>(thread.value?.members||[MAIN,CRAB]).includes(r.id)):store.roles);
+const snowRecipientOpen=ref(false),snowSending=ref(false),snowBallId=ref(null);
+const groupMembers=computed(()=>(thread.value?.members||activeGroup.value?.members||[MAIN,CRAB]).map(roleById).filter(Boolean));
+const groupCompanions=computed(()=>thread.value?.petKind==='none'?[]:groupMembers.value.map(r=>({id:r.id,name:r.name,kind:petForThread(thread.value,r.id)||(r.id!==CRAB&&r.id!==MAIN&&petOn()?'octopus':null)})).filter(r=>r.kind));
+const groupWorkRole=computed(()=>{const last=messages.value.findLast(m=>m.from==='ai');return last?.who||null});
+function requestSnowThrow(payload={}){if(snowSending.value)return;snowBallId.value=payload.ballId||null;if(!isGroup)return chooseSnowRecipient(role.value);const recipient=groupMembers.value.find(r=>r.id===payload.targetId);if(recipient)return chooseSnowRecipient(recipient);snowRecipientOpen.value=true;}
+const snowRecipients=groupMembers;
 function saveWinterState(value){if(thread.value){thread.value.snowPlay=value;}}
 async function chooseSnowRecipient(recipient){
  if(snowSending.value)return;snowSending.value=true;
  try{
   const source=thread.value;
-  const target=isGroup?thread.value:(recipient.id===role.value.id?thread.value:threadsOf(recipient.id).find(t=>t.id===recipient.lastThreadId)||threadsOf(recipient.id)[0]||createThread(recipient.id));
+  const target=thread.value;
   await loadMessages(target.id);snowRecipientOpen.value=false;
-  if(target.id!==threadId.value){if(draft.value||attachments.value.length||quoting.value){source.winterDraft={text:draft.value,attachments:[...attachments.value],quote:quoting.value};await flushStore();}await router.replace(`/chat/${recipient.id}/${target.id}`);await nextTick();await nextTick();}
-  await sendSnowEvent(target,{kind:'throw',targetId:recipient.id,name:recipient.name,sourceThreadId:source.id});toast(`雪球已送到${recipient.name}的对话里`);
- }catch(e){toast('雪球没有发出去：'+(e.message||'请稍后重试'));}finally{snowSending.value=false;}
+  await sendSnowEvent(target,{kind:'throw',targetId:recipient.id,name:recipient.name,sourceThreadId:source.id,ballId:snowBallId.value});toast(`雪球已送到${recipient.name}的对话里`);
+ }catch(e){toast('雪球没有发出去：'+(e.message||'请稍后重试'));}finally{snowSending.value=false;snowBallId.value=null;}
 }
-async function recordSnowman(){if(!thread.value)return;try{await sendSnowEvent(thread.value,{kind:'assembled'},false);}catch(e){toast('雪人已保留，聊天提示保存失败，请稍后重试');}}
+async function recordSnowman(layers=3){if(!thread.value)return;try{await sendSnowEvent(thread.value,{kind:'assembled',layers},false);}catch(e){toast('雪人已保留，聊天提示保存失败，请稍后重试');}}
+async function recordCollapsedSnowman(reason){if(thread.value)try{await sendSnowEvent(thread.value,{kind:'collapse',reason},false)}catch{toast('雪已散开，聊天提示稍后再试')}}
 const winterActive = ref(false);
 const winterEnabled = computed(() => store.settings.appearance?.theme === 'christmas');
 watch(winterEnabled,on=>{if(!on)snowRecipientOpen.value=false});
@@ -974,7 +979,9 @@ async function compressNow() {
 }
 
 // 群设置：换头像 / 改群名（群名直接改 store.group.name）
-const groupSetOpen = ref(false);
+const groupSetOpen = ref(false),groupMemberDraft=ref([]);
+watch(groupSetOpen,on=>{if(on)groupMemberDraft.value=groupMembers.value.map(r=>r.id)});
+async function saveGroupMembers(){const ids=[...new Set(groupMemberDraft.value)].filter(id=>roleById(id));if(!ids.length)return toast('至少保留一位伙伴');if(busy.value||groupRuns[threadId.value])return toast('等这轮回复结束再保存成员');thread.value.members=ids;if(activeGroup.value!==thread.value)activeGroup.value.members=ids;await flushStore();toast('群成员已更新');}
 async function changeGroupAvatar() {
   const id = await pickAndCrop({ aspect: 1, round: true, title: "群头像", maxSize: 500 });
   if (!id) return;
@@ -1215,9 +1222,10 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     <button v-if="win" class="latest-btn" @click="backToLatest">回到最新 ↓</button>
 
     <div ref="dock" v-show="!selecting" class="chat-dock">
-      <WinterPlayground v-if="winterEnabled" :state="thread?.snowPlay" @state="saveWinterState" @request-throw="snowRecipientOpen=true" @assembled="recordSnowman" :work="petWork" :thread-id="threadId" :ready="!!thread && !openingThread" :busy="busy" :messages="messages" :kind="selectedPet || (role.id === CRAB ? 'crab' : 'octopus')" @active="winterActive=$event" />
+      <WinterPlayground v-if="winterEnabled" :state="thread?.snowPlay" @state="saveWinterState" @request-throw="requestSnowThrow" @assembled="recordSnowman" @collapsed="recordCollapsedSnowman" @hint="toast" :group="isGroup" :companions="groupCompanions" :work-role="groupWorkRole" :work="petWork" :thread-id="threadId" :ready="!!thread && !openingThread" :busy="busy" :messages="messages" :kind="selectedPet || (role.id === CRAB ? 'crab' : 'octopus')" @active="winterActive=$event" />
       <footer class="composer">
-      <PetDock v-if="selectedPet && !winterActive" :key="selectedPet" :kind="selectedPet" :work="petWork" />
+      <GroupPetDock v-if="isGroup && !winterActive" :members="groupCompanions" :work="petWork" :work-role="groupWorkRole"/>
+      <PetDock v-else-if="selectedPet && !winterActive" :key="selectedPet" :kind="selectedPet" :work="petWork" />
       <div v-if="attachments.length" class="pending-atts">
         <div v-for="(a, i) in attachments" :key="i" class="patt">
           <ImgThumb v-if="a.kind === 'image'" :id="a.img" class="mini" />
@@ -1332,10 +1340,10 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     <!-- 群设置：群名、群头像、背景、摘要记忆 -->
     <Sheet v-if="isGroup" :open="groupSetOpen" title="群设置" @close="groupSetOpen = false">
       <div class="g-set">
-        <button class="g-ava-pick" aria-label="换群头像" @click="changeGroupAvatar"><GroupAvatar :size="76" /></button>
+        <button class="g-ava-pick" aria-label="换群头像" @click="changeGroupAvatar"><GroupAvatar :group="activeGroup" :size="76" /></button>
         <div class="g-btns">
           <button class="btn soft small" @click="changeGroupAvatar">换群头像</button>
-          <button v-if="activeGroup.avatar" class="btn soft small" @click="clearGroupAvatar">用三个人的头像</button>
+          <button v-if="activeGroup.avatar" class="btn soft small" @click="clearGroupAvatar">使用成员头像</button>
         </div>
         <label class="g-name"><span>群名</span><input v-model="activeGroup.name" class="input" maxlength="20" placeholder="栖所小屋" @blur="activeGroup.name = activeGroup.name.trim() || '栖所小屋'" /></label>
       </div>
@@ -1346,6 +1354,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
           <Icon name="right" :size="16" />
         </button>
       </div>
+      <fieldset class="group-members-editor"><legend>群成员</legend><label v-for="member in store.roles" :key="member.id"><input v-model="groupMemberDraft" type="checkbox" :value="member.id" :aria-label="'群成员：'+member.name"/><Avatar :img="member.avatar" :name="member.name" :color="member.color" :size="28"/>{{member.name}}</label><button class="btn soft small" :disabled="!groupMemberDraft.length||busy||!!groupRuns[threadId]" @click="saveGroupMembers">保存群成员</button></fieldset>
       <p class="tip">进群时，每个人都会先看到群摘要和最近 {{ GROUP_TAIL }} 句；群里说的话会按时间记进你们各自主聊天的记录，标「群聊」。</p>
     </Sheet>
 
@@ -1708,5 +1717,6 @@ textarea::placeholder { color: var(--text-3); font-weight: 400; font-size: 0.93r
 </style>
 
 <style scoped>
+.group-members-editor{border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0}.group-members-editor label{display:flex;align-items:center;gap:9px;padding:8px 0}.group-members-editor legend{font-size:.9rem;color:var(--text-2)}
 .snow-recipient{display:flex;align-items:center;gap:10px}
 </style>

@@ -34,8 +34,8 @@ export function createSnowReplyGate(now=()=>Date.now()) {
   if(user?.id){
    seen.add(user.id);request=null;
    if(!user.error&&!user.pending&&Number.isFinite(user.ts)&&user.ts>=since){
-    if(user.snowEvent?.kind==='assembled')return null;
-    const intent=user.snowEvent?.kind==='throw'?{mode:'fight',actor:'user',consumeBall:user.snowEvent.consumeBall!==false&&(!user.snowEvent.sourceThreadId||user.snowEvent.sourceThreadId===threadId)}:snowIntent(user.text,'user');
+    if(['assembled','collapse'].includes(user.snowEvent?.kind))return null;
+    const intent=user.snowEvent?.kind==='throw'?{mode:'fight',actor:'user',targetId:user.snowEvent.targetId,ballSize:user.snowEvent.ballSize,consumeBall:user.snowEvent.consumeBall!==false&&(!user.snowEvent.sourceThreadId||user.snowEvent.sourceThreadId===threadId)}:snowIntent(user.text,'user');
     if(intent?.waitForReply)request=intent;
     else if(intent)return{...intent,messageId:user.id,from:'user'};
    }

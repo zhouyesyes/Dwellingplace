@@ -20,7 +20,7 @@ function move(e){if(pointer?.id!==e.pointerId)return;e.stopPropagation();e.preve
 function end(e){if(pointer?.id!==e.pointerId)return;if(frame)cancelAnimationFrame(frame);flush();const old=pointer;pointer=null;if(e.type==='pointerup'&&collected>4)emit('rolled',{x:previous,size:brush.value?.size||16});brush.value=null;collected=0;if(old.el.hasPointerCapture(old.id))old.el.releasePointerCapture(old.id);}
 function keyboard(e){if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();cursor.value=Math.max(0,Math.min(1,cursor.value+(e.key==='ArrowLeft'?-.06:.06)));}else if(e.key===' '||e.key==='Enter'){e.preventDefault();if(props.canRoll&&cut(cursor.value)>4)emit('rolled',{x:cursor.value,size:18});}}
 function suspend(){if(!document.hidden)return;if(frame)cancelAnimationFrame(frame);frame=0;nextX=null;if(pointer?.el.hasPointerCapture(pointer.id))pointer.el.releasePointerCapture(pointer.id);pointer=null;brush.value=null;collected=0;}
-defineExpose({heightAt:x=>snow.height(x),collect:(x,depth=4)=>cut(x,x,depth)});
+defineExpose({scatter:(x,size)=>{snow.deposit(x,size*.25);update();crumble(x)},heightAt:x=>snow.height(x),collect:(x,depth=4)=>cut(x,x,depth)});
 onMounted(()=>{width.value=root.value.clientWidth;resizeObserver=new ResizeObserver(()=>{width.value=root.value?.clientWidth||360});resizeObserver.observe(root.value);update();timer=setInterval(()=>{if(!document.hidden&&!reduced.matches&&!pointer&&snow.settle())update()},2200);document.addEventListener('visibilitychange',suspend)});
 onBeforeUnmount(()=>{resizeObserver?.disconnect();clearInterval(timer);cancelAnimationFrame(frame);for(const t of chipTimers)clearTimeout(t);document.removeEventListener('visibilitychange',suspend)});
 </script>

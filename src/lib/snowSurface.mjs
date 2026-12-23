@@ -22,6 +22,7 @@ export function createSnowSurface(count=96){
    }
    return removed;
   },
+  deposit(x,amount=4){const center=at(x);for(let i=Math.max(0,center-6);i<=Math.min(count-1,center+6);i++){const w=Math.max(0,1-Math.abs(i-center)/7);heights[i]=Math.min(caps[i],heights[i]+amount*w);}return true;},
   settle(amount=.35){let changed=false;for(let i=0;i<count;i++){const next=Math.min(caps[i],heights[i]+amount);if(next!==heights[i])changed=true;heights[i]=next;}return changed;},
   path(base=36){return `M0 ${base} `+heights.map((h,i)=>`L${(i/(count-1)*100).toFixed(2)} ${(base-h).toFixed(2)}`).join(' ')+` L100 ${base}Z`;},
  };
