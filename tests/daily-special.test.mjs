@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeSpecial,parseSpecial,specialDueDate,specialLocalParts} from '../src/lib/dailySpecialCore.mjs';
+import {normalizeSpecial,parseSpecial,specialDueDate,specialLocalParts, normalizeSpecialTasks, specialChatText} from '../src/lib/dailySpecialCore.mjs';
 import worker from '../relay/worker.js';
 
-const spec={title:'晚安橘子',mood:'安静',story:'今天想把杂乱的念头放下来。橘子气泡水的清爽配一点柔软的布丁，像给这一天留一个温柔的句号。',drink:{name:'橘子气泡水',glass:'coupe',color:'#e5b864',topColor:'#fff0c2',garnish:'orange',bubbles:true,ice:true},dessert:{name:'焦糖布丁',kind:'pudding',color:'#c99665',creamColor:'#fff1cf',topping:'cherry'}};
-const cfg={v:2,dailySpecial:{enabled:true,roleId:'main',time:'23:59',timeZone:'UTC',since:Date.parse('2026-12-23T12:00Z'),revision:'r1'},roles:[{id:'main',name:'小章鱼',wake:{enabled:false},system:'你是小章鱼，喜欢安静的夜晚。',specialContexts:[{date:'2026-12-23',text:'当天心情是平静；一起读了书。'}],history:[],specialApi:{id:'test',type:'openai',baseUrl:'https://unit.invalid/v1',key:'test-only',model:'test-model'}}]};
+const spec={events:['今天一起读了书。'],tomorrow:'明天也慢慢来。',title:'晚安橘子',mood:'安静',story:'今天想把杂乱的念头放下来。橘子气泡水的清爽配一点柔软的布丁，像给这一天留一个温柔的句号。',drink:{name:'橘子气泡水',glass:'coupe',color:'#e5b864',topColor:'#fff0c2',garnish:'orange',bubbles:true,ice:true},dessert:{name:'焦糖布丁',kind:'pudding',color:'#c99665',creamColor:'#fff1cf',topping:'cherry'}};
+const cfg={v:2,dailySpecial:{enabled:true,roleId:'main',time:'23:59',timeZone:'UTC',since:Date.parse('2026-12-23T12:00Z'),revision:'r1'},roles:[{id:'main',name:'小章鱼',wake:{enabled:false},system:'你是小章鱼，喜欢安静的夜晚。',specialContexts:[{date:'2026-12-23',text:'当天心情是平静；一起读了书。',tasks:[{id:'plan1',text:'读书',done:true},{id:'plan2',text:'散步',done:false}]}],history:[],specialApi:{id:'test',type:'openai',baseUrl:'https://unit.invalid/v1',key:'test-only',model:'test-model'}}]};
 class KV {data=new Map();async get(k,format){const v=this.data.get(k);return v==null?null:format==='json'?JSON.parse(v):v}async put(k,v){this.data.set(k,v)}async delete(k){this.data.delete(k)}async list({prefix=""}={}){return {keys:[...this.data.keys()].filter(k=>k.startsWith(prefix)).map(name=>({name})),list_complete:true,cursor:""}}}
 async function env(config=cfg){const KVStore=new KV();await KVStore.put('cfg',JSON.stringify(config));return {KV:KVStore,RELAY_TOKEN:'test-only'}}
 async function tick(e,now){const tasks=[];await worker.scheduled({scheduledTime:now},e,{waitUntil:p=>tasks.push(p)});await Promise.all(tasks)}
@@ -79,4 +79,16 @@ test('Anthropic接口同样生成完整参数，并且不附带搜索或工具',
  const c=structuredClone(cfg);c.roles[0].specialApi={id:'cc',type:'anthropic',baseUrl:'https://unit.invalid',key:'test-only',model:'claude-test'};const e=await env(c);
  await mockFetch(t,async(url,options)=>{assert.match(url,/v1\/messages$/);const body=JSON.parse(options.body);assert.equal(body.tools,undefined);return new Response(JSON.stringify({content:[{type:'text',text:JSON.stringify(spec)}],stop_reason:'end_turn',usage:{input_tokens:50,output_tokens:100}}))});
  await tick(e,Date.parse('2026-12-23T23:59Z'));assert.equal((await e.KV.get('daily-special:2026-12-23','json')).spec.dessert.kind,'pudding');
+});
+
+test('小机自主搭配命名、记录今天并留明日一句；系统任务不采用模型伪造的清单',async t=>{
+ const e=await env();let prompt='';await mockFetch(t,async(url,options)=>{prompt=JSON.parse(options.body).messages.at(-1).content;return completion({...spec,tasks:[{id:'fake',text:'模型编造任务',done:true}],drink:{...spec.drink,glass:'martini'}})});
+ await tick(e,Date.parse('2026-12-23T23:59Z'));
+ const card=await e.KV.get('daily-special:2026-12-23','json');
+ assert.match(prompt,/自己取一个专属名字/);assert.match(prompt,/任务清单由系统直接读取/);
+ assert.equal(card.spec.drink.glass,'martini');assert.deepEqual(card.spec.events,spec.events);assert.equal(card.spec.tomorrow,spec.tomorrow);
+ assert.deepEqual(card.tasks,cfg.roles[0].specialContexts[0].tasks);assert.equal(card.spec.tasks,undefined);assert.equal(card.chatReceipt,true);
+ assert.match(specialChatText(card),/1\/2 已完成/);assert.match(specialChatText(card),/留给明天：明天也慢慢来/);
+ assert.deepEqual(normalizeSpecialTasks([{text:'真任务',done:'true'}]),[{id:'',text:'真任务',done:false}]);
+ assert.throws(()=>parseSpecial(JSON.stringify({...spec,tomorrow:''})),/给明天/);
 });

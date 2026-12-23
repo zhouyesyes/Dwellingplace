@@ -37,6 +37,7 @@ function blockMd(text) {
 }
 import { onlySticker, stickerUrl, withStickers, stickersOf } from "../lib/stickers.js";
 import { startRecording, voiceAttachment, speak, ttsReady } from "../lib/media.js";
+import DailySpecialReceipt from "../components/meanwhile/DailySpecialReceipt.vue";
 import VoiceBubble from "../components/VoiceBubble.vue";
 import { WHERE } from "../lib/crabBook.js";
 import HomeShell from "../components/HomeShell.vue";
@@ -240,6 +241,7 @@ const items = computed(() => {
     previousRow = row;
   };
   const add = m => {
+    if (m.dailySpecial) return addSingle(m);
     const parts = m.from === "ai" && !m._src && !m.error ? splitBubbles(m.text || "") : [];
     if (parts.length < 2) return addSingle(m);
     parts.forEach((text, i) => addSingle({ ...m, text, _src: m, _key: m.id + "~bubble" + i, _first: i === 0, _last: i === parts.length - 1 }));
@@ -1192,6 +1194,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
                   </div>
                   <div v-if="m.thinking && openThink[m.id] && (!m._src || m._first)" class="think-body">{{ m.thinking.trim() }}</div>
                   <div v-if="m.error" class="bubble error" @click="openActions(m)">{{ m.text }}</div>
+                  <DailySpecialReceipt v-else-if="m.dailySpecial" :card="m.dailySpecial" compact/>
                   <div v-else-if="m.pending && !splitBubbles(m.text).length" class="bubble typing"><i /><i /><i /></div>
                   <template v-for="(b, i) in splitBubbles(m.text)" v-else :key="i"><HtmlBlock v-if="isCodeBubble(b)" :block="b" :can-save="!src(m).pending" :favorite="isFav(src(m))" @save="saveCard(src(m))" @click="openActions(src(m))" /><img v-else-if="onlySticker(b)" :src="stickerUrl(onlySticker(b))" :alt="onlySticker(b).name" class="sticker" @click="openActions(src(m))" /><VoiceBubble v-else-if="voiceText(b)" :text="voiceText(b)" /><LinkCard v-else-if="cardOf(b)" v-bind="cardOf(b)" /><template v-else><div v-if="!onlyUrl(b)" class="bubble" :data-mid="src(m).id" @click="openActions(src(m), b)" v-html="withStickers(blockMd(b))" /><LinkCard v-for="u in urlsIn(b)" :key="u" :url="u" /></template></template>
                   <template v-if="!m._src || m._last">

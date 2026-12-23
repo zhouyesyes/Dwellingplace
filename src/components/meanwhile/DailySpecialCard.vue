@@ -5,6 +5,7 @@ import { todayYmd } from '../../lib/dates.js';
 import { specialDueDate } from '../../lib/dailySpecialCore.mjs';
 import { specialSettings, specials, specialOn, specialStatus, specialRelayReady, generateSpecial, fetchSpecial } from '../../lib/dailySpecial.js';
 import DailySpecialArt from './DailySpecialArt.vue';
+import DailySpecialReceipt from './DailySpecialReceipt.vue';
 import Sheet from '../Sheet.vue';
 import Icon from '../Icon.vue';
 const props = defineProps({ date: String, followLatest: Boolean });
@@ -43,20 +44,14 @@ watch(()=>[props.date,specialStatus.remote],()=>{const date=props.date;historyEr
  <section class="daily-special" aria-label="每日饮品与甜点小单" :aria-busy="busy">
   <header class="special-head"><span>DAILY SPECIAL</span><button class="special-settings" aria-label="小单设置" :disabled="busy" @click="openSettings"><Icon name="settings" :size="16"/></button></header>
   <div class="special-date"><span>{{ dateLabel(card?.date || targetDate) }}</span><span>{{ card ? card.roleName : role?.name || '选择小机' }}</span></div>
-  <template v-if="card">
-   <h3 class="special-title">{{ card.spec.title }}</h3>
-   <p v-if="card.spec.mood" class="special-mood">{{ card.spec.mood }}</p>
-   <DailySpecialArt :drink="card.spec.drink" :dessert="card.spec.dessert"/>
-   <div class="special-pair"><div><h4>{{ card.spec.drink.name }}</h4><p>{{ card.spec.drink.description }}</p></div><div><h4>{{ card.spec.dessert.name }}</h4><p>{{ card.spec.dessert.description }}</p></div></div>
-   <div class="special-story"><span>A NOTE FOR TODAY</span><p>{{ card.spec.story }}</p></div>
-  </template>
+  <DailySpecialReceipt v-if="card" :card="card"/>
   <template v-else>
    <DailySpecialArt class="sample" :drink="sampleDrink" :dessert="sampleDessert"/>
    <p class="special-empty">{{ busy ? '正在想今天适合哪一杯……' : date > todayYmd() ? '这一天还没到，小单会慢慢到来。' : date < todayYmd() ? '这一天还没有留下小单。' : '一杯饮品，一份甜点，留住今天的心情。' }}</p>
    <small class="sample-note">杯型、配色与搭配会由小机决定</small>
   </template>
   <p v-if="error" class="special-error" role="status">{{ error }}</p>
-  <div v-if="canMake" class="special-actions"><button :disabled="busy || (!!cfg.since && !!role && !apiFor(null,role))" @click="make">{{ busy ? '正在准备' : !cfg.since || !role ? '选择小机' : error ? '重新试一次' : card ? '为今天做一张' : '现在生成' }}</button></div>
+  <div v-if="canMake" class="special-actions"><button :disabled="busy || (!!cfg.since && !!role && !apiFor(null,role))" @click="make">{{ busy ? '正在准备' : !cfg.since || !role ? '选择小机' : error ? '重新试一次' : card ? '请它为今天做一张' : '请它现在做一张' }}</button></div>
   <footer class="special-footer"><span v-if="cfg.enabled">每天 {{ cfg.time }} · {{ backend ? '后台已安排' : specialRelayReady() ? '等待后台运行' : '打开栖所时自动补做' }}</span><button v-else @click="openSettings">设置每日小单</button></footer>
   <p v-if="cfg.enabled && specialRelayReady() && !specialStatus.remote" class="special-hint">后台定时需要最新版中转；现在生成仍可使用。</p>
  </section>
@@ -64,8 +59,8 @@ watch(()=>[props.date,specialStatus.remote],()=>{const date=props.date;historyEr
   <div class="special-options">
    <label>由谁来做<select v-model="draft.roleId"><option v-for="r in store.roles" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
    <label>每天的时间<input v-model="draft.time" type="time"/></label>
-   <label class="switch-row">自动留一张小单<input v-model="draft.enabled" type="checkbox" class="sw"/></label>
-   <p>每天一张，由选中的小机按当天心情和记录来搭配。时间按 {{ Intl.DateTimeFormat().resolvedOptions().timeZone }}，生成跨过午夜也归到原来的那一天。</p>
+   <label class="switch-row">到点唤醒做小单<input v-model="draft.enabled" type="checkbox" class="sw"/></label>
+   <p>每天一张，到点唤醒选中的小机，让它自己搭配、命名，记录今天并给明天留句话；聊天里也会收到简版小单。任务清单直接读取系统记录。时间按 {{ Intl.DateTimeFormat().resolvedOptions().timeZone }}，生成跨过午夜也归到原来的那一天。</p>
    <p v-if="!specialRelayReady()">连接后台定时后，关掉页面也能收到；暂未连接时，会在下次打开栖所时补做。</p>
    <p v-if="settingError" class="special-error">{{ settingError }}</p>
    <button class="btn" @click="saveSettings">保存</button>
@@ -79,15 +74,6 @@ watch(()=>[props.date,specialStatus.remote],()=>{const date=props.date;historyEr
 .special-head {display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:9px;letter-spacing:2px;}
 .special-settings {display:grid;place-items:center;border:0;background:none;color:var(--ticket-muted);padding:6px;margin:-6px -6px -6px 0;min-width:30px;min-height:30px;}
 .special-date {display:flex;justify-content:space-between;gap:8px;margin-top:12px;padding-bottom:12px;border-bottom:1px dashed #b19b7b55;color:var(--ticket-muted);font-size:10px;}
-.special-title {margin:17px 0 5px;text-align:center;font-size:17px;font-weight:500;letter-spacing:.5px;overflow-wrap:anywhere;}
-.special-mood {margin:0;text-align:center;font-size:10px;color:var(--ticket-muted);line-height:1.6;}
-.special-art {margin:2px 0 0;}
-.special-pair {display:grid;grid-template-columns:1fr 1fr;gap:18px;}
-.special-pair h4 {margin:0 0 6px;font-size:13px;font-weight:500;line-height:1.5;overflow-wrap:anywhere;}
-.special-pair p {margin:0;color:var(--ticket-muted);font-size:11px;line-height:1.8;overflow-wrap:anywhere;}
-.special-story {margin-top:20px;padding-top:17px;border-top:1px dashed #b19b7b55;}
-.special-story > span {font-size:8px;letter-spacing:1.7px;color:var(--ticket-muted);}
-.special-story p {margin:9px 0 0;font-size:12px;line-height:1.95;white-space:pre-wrap;overflow-wrap:anywhere;}
 .special-footer {margin-top:18px;padding-top:12px;border-top:1px dashed #b19b7b55;font-size:9px;color:var(--ticket-muted);text-align:center;}
 .special-footer button {border:0;background:none;color:inherit;font:inherit;padding:3px 8px;}
 .special-empty {margin:0;font-size:12px;line-height:1.8;text-align:center;}

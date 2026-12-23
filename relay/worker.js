@@ -1333,7 +1333,8 @@ async function deliverSay(env, cfg, role, says, now = Date.now()) {
 
 // 每日小单协议的独立副本，保持Worker可单文件部署；修改时与src/lib/dailySpecialCore.mjs一起验证。
 // 小单协议：只接收插画参数与文字，模型不能提供可执行代码、HTML或外部图片。
-const SPECIAL_GLASSES = ['tumbler', 'tall', 'coupe', 'goblet', 'mug', 'teacup'];
+// 小单协议：只接收插画参数与文字，模型不能提供可执行代码、HTML或外部图片。
+const SPECIAL_GLASSES = ['tumbler', 'tall', 'coupe', 'goblet', 'mug', 'teacup', 'flute', 'martini', 'balloon'];
 const SPECIAL_DESSERTS = ['cake', 'pudding', 'tart', 'cookie', 'roll', 'cupcake', 'macaron'];
 const specialChoice = (value, list, fallback) => list.includes(value) ? value : fallback;
 const specialText = (value, max) => (typeof value === 'string' ? value : '').replace(/[\u0000-\u0008]/g, '').trim().slice(0, max);
@@ -1345,6 +1346,8 @@ function normalizeSpecial(input) {
   const d = input.drink, s = input.dessert;
   return {
     title: specialText(input.title, 40) || '今日小单', mood: specialText(input.mood, 80), story: specialText(input.story, 900),
+    events: (Array.isArray(input.events) ? input.events : []).map(x => specialText(x, 180)).filter(Boolean).slice(0, 2),
+    tomorrow: specialText(input.tomorrow, 180),
     drink: { name: specialText(d.name, 40), description: specialText(d.description, 180), glass: d.glass,
       color: specialColor(d.color, '#e5b868'), topColor: specialColor(d.topColor, '#fae8bb'),
       fill: Math.max(.35, Math.min(.85, Number(d.fill) || .7)), ice: d.ice === true, foam: d.foam === true, bubbles: d.bubbles === true,
@@ -1354,9 +1357,22 @@ function normalizeSpecial(input) {
       topping: specialChoice(s.topping, ['none', 'strawberry', 'cherry', 'lemon', 'chocolate', 'mint'], 'none') },
   };
 }
+// 任务只来自应用存档；单独传输，绝不从模型JSON中读取。
+function normalizeSpecialTasks(tasks) {
+  return Array.isArray(tasks) ? tasks.filter(x => x && typeof x.text === 'string').map(x => ({
+    id: specialText(x.id, 150), text: specialText(x.text, 2000), done: x.done === true,
+  })) : null;
+}
+function specialChatText(card) {
+  const s = card.spec;
+  return [`${card.date} · 每日小单「${s.title}」`, `我给今天调了「${s.drink.name}」，配「${s.dessert.name}」。`,
+    s.story, ...s.events.map(x => `今天：${x}`), s.tomorrow ? `留给明天：${s.tomorrow}` : '',
+    Array.isArray(card.tasks) ? `今日任务：${card.tasks.filter(x => x.done).length}/${card.tasks.length} 已完成（系统记录）` : ''].filter(Boolean).join('\n');
+}
 function parseSpecial(text) {
   const raw = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
   let data; try { data = JSON.parse(raw); } catch { throw new Error('小单格式不完整，请重试'); }
+  if (!Array.isArray(data?.events) || !specialText(data.tomorrow, 180)) throw new Error('小单还缺今天的记录或给明天的话，请重试');
   return normalizeSpecial(data);
 }
 function specialLocalParts(now, timeZone) {
@@ -1372,10 +1388,10 @@ function specialDueDate(config, now = Date.now()) {
   if (date < enabled.date || (date === enabled.date && enabled.time > config.time)) return null;
   return date;
 }
-const SPECIAL_BRIEF = `为这一天做一张专属小单：一杯饮品配一份甜点，借搭配解释你自己的心情和当天的情况。饮品用茶、果汁、牛奶、咖啡、气泡水或可可来创作。你自主选择杯型、颜色、分层、冰块、泡沫和点缀，甜点也由你搭配。只依据给出的当天记录；没有的事不要编成真实经历，没有心情记录可以坦诚写此刻感受。语气自然，是你给对方留的一张小单，不是营养建议或教程。只返回一个JSON对象，不要代码块、标签或其它文字。必须包含：
-{"title":"小单标题","mood":"当天心情","story":"用第一人称写120到250字：今天的情况、为什么选这杯饮品和甜点","drink":{"name":"饮品名","description":"口味与搭配说明","glass":"tumbler|tall|coupe|goblet|mug|teacup 中选一个","color":"#六位十六进制","topColor":"#六位十六进制","fill":0.7,"ice":true,"foam":false,"bubbles":false,"garnish":"none|lemon|orange|cherry|strawberry|mint 中选一个","straw":false},"dessert":{"name":"甜点名","description":"甜点口味与搭配说明","kind":"cake|pudding|tart|cookie|roll|cupcake|macaron 中选一个","color":"#六位十六进制","creamColor":"#六位十六进制","topping":"none|strawberry|cherry|lemon|chocolate|mint 中选一个"}}。`;
+const SPECIAL_BRIEF = `你现在因每日小单到点而醒来，亲手为这一天调一杯饮品、搭配一份甜点，并把这张小单留到你们的聊天里。不是替人填模板：饮品和甜点由你自己创作、自己取一个专属名字，不要直接照抄常见菜单名。借搭配解释你自己的心情和当天的情况。饮品用茶、果汁、牛奶、咖啡、气泡水或可可来创作。你自主选择杯型、颜色、分层、冰块、泡沫和点缀，甜点也由你搭配。只依据给出的当天记录；没有的事不要编成真实经历，没有心情记录可以坦诚写此刻感受。语气自然，是你给对方留的一张小单，不是营养建议或教程。任务清单由系统直接读取真实数据附在单底，不要在JSON里生成任务、完成状态或统计。只返回一个JSON对象，不要代码块、标签或其它文字。必须包含：
+{"title":"小单标题","mood":"当天心情","story":"用第一人称写60到120字：这杯饮品与甜点的味道、为什么这样搭配、和自己心情的关系",
+"events":["只根据当天真实记录写一件小事","可选第二件小事；没有记录时返回空数组，不能编造"],"tomorrow":"给明天留一句自己的话，不作未经同意的任务承诺","drink":{"name":"饮品名","description":"口味与搭配说明","glass":"tumbler|tall|coupe|goblet|mug|teacup|flute|martini|balloon 中选一个","color":"#六位十六进制","topColor":"#六位十六进制","fill":0.7,"ice":true,"foam":false,"bubbles":false,"garnish":"none|lemon|orange|cherry|strawberry|mint 中选一个","straw":false},"dessert":{"name":"甜点名","description":"甜点口味与搭配说明","kind":"cake|pudding|tart|cookie|roll|cupcake|macaron 中选一个","color":"#六位十六进制","creamColor":"#六位十六进制","topping":"none|strawberry|cherry|lemon|chocolate|mint 中选一个"}}。`;
 
-// ---------- 每日饮品小单（独立于普通唤醒开关） ----------
 const specialRuns = new Map();
 async function specialPacket(env, cfg, since = 0) {
   const state = cfg?.dailySpecial?.since ? await env.KV.get('daily-special-state', 'json') || {} : {};
@@ -1404,7 +1420,9 @@ async function runSpecial(env, cfg, date, { manual = false, now = Date.now() } =
       const history = [...(role.history || []), ...pending.map(x => ({ from: 'ai', text: x.text, ts: x.ts }))]
         .filter(x => x.ts && specialLocalParts(x.ts, config.timeZone).date === date).slice(-24)
         .map(x => `${x.from === 'ai' ? '你' : '对方'}：${String(x.text || '').slice(0, 400)}`).join('\n');
-      const context = role.specialContexts?.find(x => x.date === date)?.text || '这一天还没有同步过心情和便笺；不要假装知道缺失的事。';
+      const snapshot = role.specialContexts?.find(x => x.date === date);
+      const tasks = normalizeSpecialTasks(snapshot?.tasks);
+      const context = snapshot?.text || '这一天还没有同步过心情和便笺；不要假装知道缺失的事。';
       const api = role.specialApi || role.api;
       const system = String(role.system || `你是「${role.name}」。`).replaceAll('{{NOW}}', date).replaceAll('{{TODAY}}', date).replaceAll('{{ALARMS}}', '本次只做小单');
       const r = await callModel({ ...api, maxTokens: Math.min(Number(api?.maxTokens) || 4096, 6000), requestTimeout: 120000 }, system,
@@ -1413,7 +1431,7 @@ async function runSpecial(env, cfg, date, { manual = false, now = Date.now() } =
       if (!await current()) return { cancelled: true };
       // 稳定的日期ID和落盘前复查使手动/定时结果汇成一张，不覆盖已有小单。
       const exists = await env.KV.get('daily-special:' + date, 'json');
-      const card = exists || { id: date, date, roleId: role.id, roleName: role.name, ts: Date.now(), spec, source: 'relay', usage: r.usage, apiId: api?.id, model: api?.model };
+      const card = exists || { id: date, date, roleId: role.id, roleName: role.name, ts: Date.now(), spec, tasks, chatReceipt: true, targetThreadId: role.mainThreadId || null, source: 'relay', usage: r.usage, apiId: api?.id, model: api?.model };
       if (!exists) await env.KV.put('daily-special:' + date, JSON.stringify(card));
       const latest = await env.KV.get('daily-special-state', 'json') || state;
       state.cards = [...(latest.cards || []).filter(x => x.date !== date), card].sort((a,b) => a.date.localeCompare(b.date)).slice(-14);
@@ -1828,7 +1846,7 @@ export default {
         const get = k => (t.match(new RegExp(`^${k}=(.*)$`, "m")) || [])[1] || "";
         where = { colo: get("colo"), loc: get("loc") };
       } catch { /* 查不到就算了 */ }
-      return json({ ok: true, version: 42, features: ["search", "mcp", "fetch", ...(env.KV ? ["wake", "bridge", "daily-special"] : [])], providers: Object.keys(PROVIDERS), ready, kv: !!env.KV, tick, where });
+      return json({ ok: true, version: 43, features: ["search", "mcp", "fetch", ...(env.KV ? ["wake", "bridge", "daily-special"] : [])], providers: Object.keys(PROVIDERS), ready, kv: !!env.KV, tick, where });
     }
 
     if (path === "/search" && req.method === "POST") {

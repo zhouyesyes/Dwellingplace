@@ -14,7 +14,7 @@ import { ROOT } from "./tree.js";
 import { buildSystem, pathOf, touchThread, applyReplyTags, meName, noteRecord, recentToolResults, afterSummary, summaryForAI } from "./chat.js";
 import { applyXinchaoMemoryTags, hasXinchao, xinchaoBase } from "./xinchao.js";
 import { shareLines } from "./share.js";
-import { specialSettings, specialContext, ingestSpecials, specialStatus, startSpecialScheduler } from './dailySpecial.js';
+import { specialSettings, specialContext, specialTasksOn, ingestSpecials, specialStatus, startSpecialScheduler } from './dailySpecial.js';
 import { specialLocalParts } from './dailySpecialCore.mjs';
 
 export const ALARM_RE = /\[(定闹钟|取消闹钟)[:：]([^\]\n]{1,200})\]/g;
@@ -260,7 +260,7 @@ async function snapshotRole(role) {
   if (special.since && special.roleId === role.id) {
     const date = specialLocalParts(Date.now(), special.timeZone).date;
     const prev = new Date(date + 'T12:00:00Z'); prev.setUTCDate(prev.getUTCDate() - 1);
-    specialContexts = await Promise.all([date, prev.toISOString().slice(0, 10)].map(async date => ({ date, text: await specialContext(role, date) })));
+    specialContexts = await Promise.all([date, prev.toISOString().slice(0, 10)].map(async date => ({ date, text: await specialContext(role, date), tasks: specialTasksOn(date) })));
     const a = apiFor(null, role);
     if (a) specialApi = { id: a.id, type: a.type, baseUrl: a.baseUrl, key: a.key, model: modelFor(null, role), maxTokens: a.maxTokens, effort: a.effort, temperature: a.temperature };
   }
@@ -534,7 +534,7 @@ export async function checkInbox(force = false) {
     const active = document.visibilityState === "visible" ? "&active=1" : "";
     const r = await relayCall(`/wake/inbox?since=${force ? 0 : wakeStatus.latest}&specialSince=${specialStatus.latest}${active}`);
     wakeStatus.busy = r.busy || {};
-    ingestSpecials(r.dailySpecial);
+    await ingestSpecials(r.dailySpecial);
     for (const item of r.items) await ingest(item);
     if (r.items.length) {
       await syncNow(); // 先让中转知道这些消息已经在聊天里了，再把收件箱清掉
