@@ -61,11 +61,11 @@ const label = c => `${m.value} 月 ${c.d} 日${c.pdots.length ? "，待续：" +
   <section class="cal" aria-label="日常日历">
     <div class="paper-decor" aria-hidden="true">
       <svg class="garland" viewBox="0 0 600 55" preserveAspectRatio="none"><path d="M-10 4Q135 77 275 19Q402-18 610 31"/><path class="glint" d="M50 21l3 9m78 3 2 9m84-12 1 10m111-29 1 9m102-1 1 9m91 7-2 9"/></svg>
-      <DaySticker name="gingerbread-bow" class="charm gingerbread" />
+      <DaySticker v-if="!lead" name="gingerbread-bow" class="charm gingerbread" />
       <DaySticker name="velvet" class="charm bow" />
       <DaySticker name="pine" class="charm holly" />
       <DaySticker name="bell" class="charm bell" />
-      <DaySticker name="bauble" class="charm bauble" />
+      <DaySticker v-if="!tail.length" name="bauble" class="charm bauble" />
     </div>
     <div class="head">
       <button class="nav" aria-label="上个月" @click="emit('shift', -1)">‹</button>
@@ -79,7 +79,9 @@ const label = c => `${m.value} 月 ${c.d} 日${c.pdots.length ? "，待续：" +
     </div>
     <div class="grid" role="group" aria-label="选择日期">
       <div v-for="w in WEEK" :key="w" class="wk">{{ w }}</div>
-      <div v-for="i in lead" :key="'l'+i" class="blank" />
+      <div v-for="i in lead" :key="'l'+i" class="blank" aria-hidden="true">
+        <DaySticker v-if="i === lead" name="gingerbread-bow" class="calendar-sticker gingerbread-note" />
+      </div>
       <button v-for="c in cells" :key="c.date" class="cell" :class="{ today: c.today, sel: c.date === selected, future: c.future, marked: c.marked, last: c.last }" :aria-label="label(c)" :aria-pressed="c.date === selected" @click="emit('select', c.date)">
         <span class="d">{{ c.d }}
           <svg v-if="c.marked || c.today" class="date-ring" :class="{ drawing: drawing === c.date, marked: c.marked }" viewBox="-4 -4 48 40" aria-hidden="true">
@@ -94,7 +96,9 @@ const label = c => `${m.value} 月 ${c.d} 日${c.pdots.length ? "，待续：" +
         </span>
         <span v-if="m === 12 && c.d === 25" class="holiday-day" aria-label="圣诞节">✧</span>
       </button>
-      <div v-for="i in tail" :key="'t' + i" class="blank" :class="{ last: tailLast(i) }" />
+      <div v-for="i in tail" :key="'t' + i" class="blank" :class="{ last: tailLast(i) }" aria-hidden="true">
+        <DaySticker v-if="i === 0" name="bauble" class="calendar-sticker bauble-note" />
+      </div>
     </div>
     <div v-if="selected" class="circle-tools">
       <span>{{ Number(selected.slice(5, 7)) }} / {{ Number(selected.slice(8)) }}</span>
@@ -166,7 +170,7 @@ const label = c => `${m.value} 月 ${c.d} 日${c.pdots.length ? "，待续：" +
 .add-plan { position: absolute; right: 0; top: 20px; font-size: 18px; color: var(--cal-accent); }
 .paper-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 12px; font-size: 9px; letter-spacing: .06em; color: var(--cal-muted); }
 .paper-foot svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.2; color: var(--cal-accent); }
-.paper-decor, .holiday-note, .holiday-day { display: none; }
+.paper-decor, .holiday-note, .holiday-day, .calendar-sticker { display: none; }
 :root[data-theme='dark'] .cal { --paper: #38332d; --paper-line: #c5ad8c38; --ink-cal: #ece0cd; --cal-muted: #bcae98; --cal-accent: #eeab84; }
 /* 圣诞是一整张暖纸，日历本身在日夜两种模式都保持清楚的墨色。 */
 :root[data-appearance='christmas'] .cal { --paper: #f8f3e5; --paper-line: #6e765342; --ink-cal: #514a3a; --cal-muted: #8e826a; --cal-accent: #a44338; padding-top: 38px; box-shadow: 0 3px 6px #21150e1c, 0 18px 45px #21150e25; }
@@ -177,9 +181,13 @@ const label = c => `${m.value} 月 ${c.d} 日${c.pdots.length ? "，待续：" +
 .garland { position: absolute; left: -10px; top: -22px; width: calc(100% + 20px); height: 47px; overflow: visible; }
 .garland path { fill: none; stroke: #a3a093; stroke-width: 2; stroke-dasharray: 3 2; filter: drop-shadow(0 1px 0 #fff); }
 .garland .glint { stroke: #c0a772; stroke-width: 5; stroke-dasharray: none; }
+/* 贴纸落在当月的留白里，和边缘挂饰错落摆放，不压日期或记录。 */
+:root[data-appearance='christmas'] .calendar-sticker { display: block; position: absolute; left: 50%; top: 50%; pointer-events: none; }
+.calendar-sticker.gingerbread-note { width: clamp(28px, 9cqi, 42px); height: clamp(35px, 11cqi, 50px); transform: translate(-50%, -50%) rotate(-13deg); }
+.calendar-sticker.bauble-note { width: 26px; height: 36px; transform: translate(-43%, -50%) rotate(12deg); }
 .charm { position: absolute; filter: drop-shadow(1px 3px 2px #4c2a1918); }
 .charm.gingerbread { left: -13px; top: -31px; width: 64px; height: 78px; transform: rotate(-16deg); }
-.charm.bow { right: 18px; top: -21px; width: 62px; height: 62px; transform: rotate(9deg); }
+.charm.bow { right: 26%; top: -26px; width: 56px; height: 56px; transform: rotate(9deg); }
 .charm.holly { left: -14px; bottom: -34px; width: 58px; height: 47px; transform: rotate(-14deg); }
 .charm.bell { right: -6px; bottom: -13px; width: 41px; height: 46px; transform: rotate(15deg); }
 .charm.bauble { right: -9px; top: 46%; width: 30px; height: 40px; transform: rotate(-8deg); }
