@@ -152,7 +152,7 @@ const searchState = ref(null); // { ok, text, results }
 const testQuery = ref("今天的新闻");
 const busy = ref("");
 
-const LATEST_RELAY = 43; // relay/worker.js 里的 version
+const LATEST_RELAY = 44; // relay/worker.js 里的 version
 async function testRelay() {
   busy.value = "ping";
   pingState.value = null;

@@ -1334,6 +1334,7 @@ async function deliverSay(env, cfg, role, says, now = Date.now()) {
 // 每日小单协议的独立副本，保持Worker可单文件部署；修改时与src/lib/dailySpecialCore.mjs一起验证。
 // 小单协议：只接收插画参数与文字，模型不能提供可执行代码、HTML或外部图片。
 // 小单协议：只接收插画参数与文字，模型不能提供可执行代码、HTML或外部图片。
+// 小单协议：只接收插画参数与文字，模型不能提供可执行代码、HTML或外部图片。
 const SPECIAL_GLASSES = ['tumbler', 'tall', 'coupe', 'goblet', 'mug', 'teacup', 'flute', 'martini', 'balloon'];
 const SPECIAL_DESSERTS = ['cake', 'pudding', 'tart', 'cookie', 'roll', 'cupcake', 'macaron'];
 const specialChoice = (value, list, fallback) => list.includes(value) ? value : fallback;
@@ -1388,9 +1389,9 @@ function specialDueDate(config, now = Date.now()) {
   if (date < enabled.date || (date === enabled.date && enabled.time > config.time)) return null;
   return date;
 }
-const SPECIAL_BRIEF = `你现在因每日小单到点而醒来，亲手为这一天调一杯饮品、搭配一份甜点，并把这张小单留到你们的聊天里。不是替人填模板：饮品和甜点由你自己创作、自己取一个专属名字，不要直接照抄常见菜单名。借搭配解释你自己的心情和当天的情况。饮品用茶、果汁、牛奶、咖啡、气泡水或可可来创作。你自主选择杯型、颜色、分层、冰块、泡沫和点缀，甜点也由你搭配。只依据给出的当天记录；没有的事不要编成真实经历，没有心情记录可以坦诚写此刻感受。语气自然，是你给对方留的一张小单，不是营养建议或教程。任务清单由系统直接读取真实数据附在单底，不要在JSON里生成任务、完成状态或统计。只返回一个JSON对象，不要代码块、标签或其它文字。必须包含：
-{"title":"小单标题","mood":"当天心情","story":"用第一人称写60到120字：这杯饮品与甜点的味道、为什么这样搭配、和自己心情的关系",
-"events":["只根据当天真实记录写一件小事","可选第二件小事；没有记录时返回空数组，不能编造"],"tomorrow":"给明天留一句自己的话，不作未经同意的任务承诺","drink":{"name":"饮品名","description":"口味与搭配说明","glass":"tumbler|tall|coupe|goblet|mug|teacup|flute|martini|balloon 中选一个","color":"#六位十六进制","topColor":"#六位十六进制","fill":0.7,"ice":true,"foam":false,"bubbles":false,"garnish":"none|lemon|orange|cherry|strawberry|mint 中选一个","straw":false},"dessert":{"name":"甜点名","description":"甜点口味与搭配说明","kind":"cake|pudding|tart|cookie|roll|cupcake|macaron 中选一个","color":"#六位十六进制","creamColor":"#六位十六进制","topping":"none|strawberry|cherry|lemon|chocolate|mint 中选一个"}}。`;
+const SPECIAL_BRIEF = `你现在因每日小单到点而醒来，亲手为这一天调一杯饮品、搭配一份甜点，并把这张小单留到你们的聊天里。不是替人填模板：饮品和甜点由你自己创作、自己取一个专属名字，不要直接照抄常见菜单名。借搭配解释你自己的心情和当天的情况。饮品用茶、果汁、牛奶、咖啡、气泡水或可可来创作。你自主选择杯型、颜色、分层、冰块、泡沫和点缀，甜点也由你搭配。只依据给出的当天记录；没有的事不要编成真实经历，没有心情记录可以坦诚写此刻感受。用你平时聊天、写日记的日常口吻，第一人称随手记今天；不写菜单宣传文案，不刻意抒情，不套温柔治愈的句式，也不用总结人生。不是营养建议或教程。任务清单由系统直接读取真实数据附在单底，不要在JSON里生成任务、完成状态或统计。只返回一个JSON对象，不要代码块、标签或其它文字。必须包含：
+{"title":"小单标题","mood":"当天心情","story":"用第一人称写60到120字：像日记一样自然地记今天，顺带说这杯饮品和甜点为什么这样搭配，不写广告式介绍",
+"events":["像平时日记一样记一件当天真实的小事","可选第二件小事；没有记录时返回空数组，不能编造"],"tomorrow":"用平时说话的口吻给明天留一句话，不写鸡汤，不作未经同意的任务承诺","drink":{"name":"饮品名","description":"口味与搭配说明","glass":"tumbler|tall|coupe|goblet|mug|teacup|flute|martini|balloon 中选一个","color":"#六位十六进制","topColor":"#六位十六进制","fill":0.7,"ice":true,"foam":false,"bubbles":false,"garnish":"none|lemon|orange|cherry|strawberry|mint 中选一个","straw":false},"dessert":{"name":"甜点名","description":"甜点口味与搭配说明","kind":"cake|pudding|tart|cookie|roll|cupcake|macaron 中选一个","color":"#六位十六进制","creamColor":"#六位十六进制","topping":"none|strawberry|cherry|lemon|chocolate|mint 中选一个"}}。`;
 
 const specialRuns = new Map();
 async function specialPacket(env, cfg, since = 0) {
@@ -1846,7 +1847,7 @@ export default {
         const get = k => (t.match(new RegExp(`^${k}=(.*)$`, "m")) || [])[1] || "";
         where = { colo: get("colo"), loc: get("loc") };
       } catch { /* 查不到就算了 */ }
-      return json({ ok: true, version: 43, features: ["search", "mcp", "fetch", ...(env.KV ? ["wake", "bridge", "daily-special"] : [])], providers: Object.keys(PROVIDERS), ready, kv: !!env.KV, tick, where });
+      return json({ ok: true, version: 44, features: ["search", "mcp", "fetch", ...(env.KV ? ["wake", "bridge", "daily-special"] : [])], providers: Object.keys(PROVIDERS), ready, kv: !!env.KV, tick, where });
     }
 
     if (path === "/search" && req.method === "POST") {

@@ -18,7 +18,7 @@ const shapes = {
 const cup = computed(() => shapes[props.drink.glass] || shapes.tumbler);
 const liquid = computed(() => cup.value.bottom - (cup.value.bottom-cup.value.top)*props.drink.fill);
 const garnish = computed(() => `translate(${cup.value.x+cup.value.w*.88} ${cup.value.top+2})`);
-const dessertTop = computed(() => ({cake:92,pudding:105,tart:131,cookie:137,roll:110,cupcake:92,macaron:127}[props.dessert.kind] || 100));
+const dessertTop = computed(() => ({cake:92,pudding:104,tart:131,cookie:137,roll:110,cupcake:92,macaron:127}[props.dessert.kind] || 100));
 </script>
 
 <template>
@@ -64,7 +64,7 @@ const dessertTop = computed(() => ({cake:92,pudding:105,tart:131,cookie:137,roll
     <path d="M249 124V164" stroke-opacity=".35"/><path d="m217 139 6 2m35 11 5-2m-4-10 5-2m-35 14 6 2" stroke-opacity=".25"/>
    </g>
    <g v-else-if="dessert.kind==='pudding'">
-    <path d="M221 112Q223 101 244 101Q266 101 269 113L278 154Q247 170 211 155Z" :fill="`url(#${id}-cake)`"/>
+    <path d="M221 112L211 155Q245 171 279 155L269 112" :fill="`url(#${id}-cake)`"/>
     <ellipse cx="245" cy="112" rx="24" ry="8" :fill="dessert.color"/><path d="M220 120Q225 119 223 146" stroke="#fff9e9" stroke-width="3" stroke-opacity=".6" fill="none"/>
    </g>
    <g v-else-if="dessert.kind==='tart'">
@@ -92,7 +92,7 @@ const dessertTop = computed(() => ({cake:92,pudding:105,tart:131,cookie:137,roll
      <path d="M-22 1q3-3 6 0t6 0t6 0t6 0t6 0t6 0t6 0" fill="none" stroke-opacity=".3" stroke-width=".7"/>
     </g>
    </g>
-   <g :transform="`translate(${dessert.kind==='roll'?267:dessert.kind==='cake'?261:249} ${dessertTop})`">
+   <g :transform="`translate(${dessert.kind==='roll'?267:dessert.kind==='cake'?261:dessert.kind==='pudding'?245:249} ${dessertTop})`">
     <g v-if="dessert.topping==='strawberry'"><path d="M-9 0Q0-8 9 0Q12 7 0 19Q-12 7-9 0Z" fill="#d58b79"/><path d="m-9-1 8 2 2-6 3 5 7-1-5 5-7-1Z" fill="#8c9b70"/><path d="M-4 6v1m8 1v1m-3 5v1" stroke="#fae2ab"/></g>
     <g v-if="dessert.topping==='cherry'"><path d="M0 5Q2-10 11-12" fill="none" stroke="#83936b"/><circle cy="8" r="6" fill="#b76963"/></g>
     <g v-if="dessert.topping==='lemon'"><path d="M-12 2A13 13 0 0 0 14 2Z" fill="#ead78c"/><path d="M-8 3A9 9 0 0 0 10 3Z" fill="#fff0b4"/></g>
