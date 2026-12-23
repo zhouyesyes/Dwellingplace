@@ -1,6 +1,5 @@
 <script setup>
-// 记录：Meanwhile（浪花标题、潮汐表、今天的水温、潮间带）+ 日记本。
-// 以前这里的白日历换成了潮汐表：点日期看那天，那天的日记、他记住的事在日期下面接着列
+// 日常：纸页日历、心情、便笺与日记本；点日期查看那天的日记和记忆。
 import { ref, computed } from "vue";
 import { store, authorInfo } from "../store/index.js";
 import { diaryList, SHOW_DIARY } from "../lib/diary.js";
@@ -38,7 +37,7 @@ const dayDiaries = date => !SHOW_DIARY ? [] : pages.value.map((e, i) => ({ e, i 
         </section>
       </template>
 
-      <!-- 日记本放在最下面，潮间带之后 -->
+      <!-- 日记本放在最下面，日常之后 -->
       <template #end>
         <section v-if="SHOW_DIARY" class="diary">
           <button class="cover" @click="open()">
@@ -62,16 +61,17 @@ const dayDiaries = date => !SHOW_DIARY ? [] : pages.value.map((e, i) => ({ e, i 
 </template>
 
 <style scoped>
-.record { font-family: var(--font); }
+.record { width: 100%; min-height: 100%; font-family: var(--font); background: color-mix(in srgb, var(--bg) 92%, #e6cda4); }
+:root[data-appearance="christmas"] .record { background: color-mix(in srgb, var(--bg) 84%, #95654c); }
 .diary, .day-extra { margin: 26px 16px 0; }
 .day-extra { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
 
-/* 日记本封面：浅蓝的布面，贴着小章鱼的标题 */
+/* 日记本封面：暖杏色布面，贴着小章鱼的标题 */
 .cover {
   width: 100%; border: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left;
   padding: 16px 18px 16px 26px; border-radius: 10px 24px 24px 10px;
-  background: color-mix(in srgb, #dce7f7 var(--pastel), var(--card));
-  box-shadow: inset 8px 0 0 color-mix(in srgb, #b9cdeb var(--pastel), var(--card-2)), var(--shadow);
+  background: color-mix(in srgb, #e9dbc6 var(--pastel), var(--card));
+  box-shadow: inset 8px 0 0 color-mix(in srgb, #d4bf9e var(--pastel), var(--card-2)), var(--shadow);
   color: var(--text);
 }
 .cover b { font-size: 1.13rem; font-weight: 600; }

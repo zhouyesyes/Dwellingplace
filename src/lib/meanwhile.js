@@ -1,6 +1,6 @@
-// Meanwhile（同一屋檐下）：她、他、小螃蟹三个人共用的生活记录页。
-//   潮汐表（日历）：每天每人一个「水温」（心情），月初空格放当月的「待续」（计划）
-//   潮间带（共同动态）：便笺、拍立得，可以短回复、轻互动（没有点赞数）
+// 日常（Days）：她、他、小螃蟹三个人共用的生活记录页。
+//   日历：每天每人一个心情，下方放当月的「待续」（计划）
+//   日常（共同动态）：便笺、拍立得，可以短回复、轻互动（没有点赞数）
 // 数据都在 store.meanwhile 里（随 meta 一起同步），每样都带 id，两台设备同时改也能合并：
 //   posts   { id, n, who, ts, date, text, img, imgs（最多 9 张，img 是第一张，旧的只有 img）, note（打卡时她补的话）, editedAt, status: {kind, text}|null, planId, src, replies: [{id, who, text, ts}], reacts: [{id, who, kind, ts}] }
 //   moods   { id: "日期:谁", date, who, key, text, ts }
@@ -13,35 +13,35 @@
 import { store, uid, roleById, MAIN, CRAB } from "../store/index.js";
 import { todayYmd, ymd } from "./dates.js";
 import { deleteImage, imageBase64 } from "./images.js";
-import sunny from "../assets/meanwhile/tide-sunny.webp";
-import calm from "../assets/meanwhile/tide-calm.webp";
-import splash from "../assets/meanwhile/tide-splash.webp";
-import fog from "../assets/meanwhile/tide-fog.webp";
-import rain from "../assets/meanwhile/tide-rain.webp";
-import storm from "../assets/meanwhile/tide-storm.webp";
-import ebb from "../assets/meanwhile/tide-ebb.webp";
-import night from "../assets/meanwhile/tide-night.webp";
-import bottle from "../assets/meanwhile/tide-bottle.webp";
-import hungry from "../assets/meanwhile/tide-hungry.webp";
+import sunny from "../assets/meanwhile/days-moods/sunny.svg";
+import calm from "../assets/meanwhile/days-moods/calm.svg";
+import splash from "../assets/meanwhile/days-moods/splash.svg";
+import fog from "../assets/meanwhile/days-moods/fog.svg";
+import rain from "../assets/meanwhile/days-moods/rain.svg";
+import storm from "../assets/meanwhile/days-moods/storm.svg";
+import ebb from "../assets/meanwhile/days-moods/ebb.svg";
+import night from "../assets/meanwhile/days-moods/night.svg";
+import bottle from "../assets/meanwhile/days-moods/bottle.svg";
+import hungry from "../assets/meanwhile/days-moods/hungry.svg";
 
 export const ME = "me";
 export const WHO = [ME, MAIN, CRAB];
 
-// 十个水温，颜色是她特意分好组的（相近的心情同色），图标不要改色
+// 旧心情键和旧名字仍能识别，历史记录不需要迁移。
 export const MOODS = [
-  { key: "sunny", name: "晴水", feel: "开心", img: sunny },
-  { key: "calm", name: "平水", feel: "平静", img: calm },
-  { key: "splash", name: "浪花", feel: "兴奋", img: splash },
-  { key: "fog", name: "起雾", feel: "发呆", img: fog },
-  { key: "rain", name: "下雨", feel: "难过", img: rain },
-  { key: "storm", name: "大浪", feel: "生气", img: storm },
-  { key: "ebb", name: "退潮", feel: "累了", img: ebb },
-  { key: "night", name: "夜潮", feel: "困了", img: night },
-  { key: "bottle", name: "漂流瓶", feel: "想念", img: bottle },
-  { key: "hungry", name: "咕噜", feel: "饿了", img: hungry },
+  { key: "sunny", name: "晴天", legacyName: "晴水", feel: "开心", img: sunny },
+  { key: "calm", name: "松弛", legacyName: "平水", feel: "平静", img: calm },
+  { key: "splash", name: "雀跃", legacyName: "浪花", feel: "兴奋", img: splash },
+  { key: "fog", name: "放空", legacyName: "起雾", feel: "发呆", img: fog },
+  { key: "rain", name: "低落", legacyName: "下雨", feel: "难过", img: rain },
+  { key: "storm", name: "冒火", legacyName: "大浪", feel: "生气", img: storm },
+  { key: "ebb", name: "没电", legacyName: "退潮", feel: "累了", img: ebb },
+  { key: "night", name: "瞌睡", legacyName: "夜潮", feel: "困了", img: night },
+  { key: "bottle", name: "惦记", legacyName: "漂流瓶", feel: "想念", img: bottle },
+  { key: "hungry", name: "开饭", legacyName: "咕噜", feel: "饿了", img: hungry },
 ];
 export const moodByKey = key => MOODS.find(m => m.key === key);
-export const moodByName = name => { const n = String(name || "").trim(); return MOODS.find(m => m.name === n || m.feel === n || m.key === n); };
+export const moodByName = name => { const n = String(name || "").trim(); return MOODS.find(m => m.name === n || m.legacyName === n || m.feel === n || m.key === n); };
 
 // 轻互动：只显示谁点了，不数个数
 export const REACTS = [
@@ -184,7 +184,7 @@ export function markShell(date) {
 }
 const hhmm = ts => { const d = new Date(ts); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 const oneLine = (t, n) => { const s = String(t || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n) + "…" : s; };
-// 那一天的小票内容：水温、潮间带、待续、第一张照片（图只给 id，像素小图在打印时算）
+// 那一天的小票内容：心情、日常、待续、第一张照片（图只给 id，像素小图在打印时算）
 export function shellData(date) {
   const order = whoList();
   const temps = order.map(w => { const m = moodOf(w, date); const info = whoInfo(w); return { who: w, name: info.name, color: info.color, mood: m && moodByKey(m.key), text: m?.text || "" }; });
@@ -332,9 +332,9 @@ export function togglePlan(plan, who = ME, date = todayYmd()) {
   plan.postId = post?.id || null;
   return post;
 }
-// 停掉（一直重复的）：从明天起不再出现，勾过的记录留着，潮间带里不留新的记录
+// 停掉（一直重复的）：从明天起不再出现，勾过的记录留着，日常里不留新的记录
 export function stopPlan(plan) { plan.stoppedAt = todayYmd(); }
-// 整件做完了（做完才停的）：同样从明天起不再出现，另外在潮间带当天留一条「整件完成了」（记录挂在 plan.wholePostId 上，删这件待续时一起拿掉）
+// 整件做完了（做完才停的）：同样从明天起不再出现，另外在日常当天留一条「整件完成了」（记录挂在 plan.wholePostId 上，删这件待续时一起拿掉）
 export function finishWholePlan(plan, who = ME) {
   plan.stoppedAt = todayYmd();
   if (plan.wholePostId && ensureMeanwhile().posts.some(x => x.id === plan.wholePostId)) return null;
@@ -358,9 +358,9 @@ export const markSeen = () => { const m = ensureMeanwhile(); if (!m.seenAt || Da
 // ---------- 他和小螃蟹用的指令 ----------
 // 都是单独一行写的才算数（写在句子中间当例子讲的不算），这样他们解释「怎么写」的时候不会真的贴出去
 const lineRe = body => new RegExp(`^[ \\t]*\\[${body}\\][ \\t]*$`, "gm");
-export const TIDE_POST_RE = lineRe("潮间带[:：]([^\\]]{1,600})");
-export const TIDE_REPLY_RE = lineRe("潮间带回复[:：]\\s*#?(\\d{1,6})\\s*[|｜]([^\\]]{1,300})");
-export const TIDE_MOOD_RE = lineRe("水温[:：]\\s*([^\\]|｜]{1,6})(?:[|｜]([^\\]]{0,60}))?");
+export const TIDE_POST_RE = lineRe("(?:日常|潮间带)[:：]([^\\]]{1,600})");
+export const TIDE_REPLY_RE = lineRe("(?:日常回复|潮间带回复)[:：]\\s*#?(\\d{1,6})\\s*[|｜]([^\\]]{1,300})");
+export const TIDE_MOOD_RE = lineRe("(?:心情|水温)[:：]\\s*([^\\]|｜]{1,6})(?:[|｜]([^\\]]{0,60}))?");
 // 可以带日期：[待续:12-25|一件事]（也认 2026-12-25；不带日期就挂在当月）。日期用 - 不用 :，免得被当成别的指令切开
 // 也可以写周期：[待续:每周三|一件事]、[待续:每天|一件事|持续14天]（前面那段是日期或周期，认不出来就当没写；最后一段是持续几天，可以没有）
 export const TIDE_PLAN_RE = lineRe("待续[:：](?:\\s*([^\\]|｜]{1,24}?)\\s*[|｜])?([^\\]|｜]{1,60})(?:[|｜]\\s*([^\\]|｜]{1,12}))?");
@@ -400,23 +400,23 @@ const ymdAdd = (ymdStr, n) => ymd(new Date(new Date(ymdStr + "T00:00").getTime()
 export function applyTideTags(role, text) {
   const notes = [];
   const who = role.id;
-  if (!WHO.includes(who) || who === ME || !/\[(潮间带|水温|待续)/.test(text || "")) return { text, notes };
+  if (!WHO.includes(who) || who === ME || !/\[(日常|潮间带|心情|水温|待续)/.test(text || "")) return { text, notes };
   const m = ensureMeanwhile();
   let out = String(text);
-  // 回复要先处理（「潮间带回复」不会被「潮间带」那条匹配到，因为后面紧跟的是冒号）
+  // 回复要先处理（「日常回复」不会被「日常」那条匹配到，因为后面紧跟的是冒号）
   out = out.replace(TIDE_REPLY_RE, (_, n, body) => {
     const post = m.posts.find(p => p.n === Number(n));
     if (!post) return "";
     const b = body.trim();
     const react = REACTS.find(r => r.name === b || r.kind === b);
     if (react) {
-      if (!post.reacts.some(x => x.id === `${who}:${react.kind}`)) { toggleReact(post, who, react.kind); notes.push(`${role.name} 在潮间带对「${post.text.slice(0, 12) || "那条"}」${react.name}了一下`); }
-    } else if (addReply(post, who, b)) notes.push(`${role.name} 在潮间带回了一句：${b.slice(0, 20)}`);
+      if (!post.reacts.some(x => x.id === `${who}:${react.kind}`)) { toggleReact(post, who, react.kind); notes.push(`${role.name} 在日常对「${post.text.slice(0, 12) || "那条"}」${react.name}了一下`); }
+    } else if (addReply(post, who, b)) notes.push(`${role.name} 在日常回了一句：${b.slice(0, 20)}`);
     return "";
   });
   out = out.replace(TIDE_MOOD_RE, (_, name, line) => {
     const mood = moodByName(name);
-    if (mood) { setMood(who, mood.key, line); notes.push(`${role.name} 今天的水温：${mood.name}${line?.trim() ? `，${line.trim().slice(0, 20)}` : ""}`); }
+    if (mood) { setMood(who, mood.key, line); notes.push(`${role.name} 今天的心情：${mood.name}${line?.trim() ? `，${line.trim().slice(0, 20)}` : ""}`); }
     return "";
   });
   out = out.replace(TIDE_PLAN_RE, (_, dateStr, body, tail) => {
@@ -439,7 +439,7 @@ export function applyTideTags(role, text) {
     const today = todayYmd();
     if (m.posts.filter(p => p.who === who && p.date === today && p.src !== "plan").length >= POST_DAY_MAX) return "";
     const p = addPost(who, { text: body.replace(/\\n/g, "\n"), src: "chat" });
-    if (p) notes.push(`${role.name} 往潮间带贴了一条：${p.text.slice(0, 24)}${p.text.length > 24 ? "…" : ""}`);
+    if (p) notes.push(`${role.name} 往日常贴了一条：${p.text.slice(0, 24)}${p.text.length > 24 ? "…" : ""}`);
     return "";
   });
   return { text: out.replace(/\n{3,}/g, "\n\n").trim(), notes };
@@ -452,12 +452,12 @@ export const stripTideTags = text => String(text || "").replace(TIDE_ANY_RE, "")
 export function tideForAI(role, who) {
   const names = MOODS.map(x => `${x.name}（${x.feel}）`).join("、");
   return [
-    `\n# 潮间带（Meanwhile）`,
-    `你、${who}和另外一位（小章鱼、小螃蟹）三个人有一个共用的生活记录页，叫「潮间带」：像家里的冰箱贴和小黑板，贴一句今天的小事、记一下今天的水温（心情）、回别人一句。它是家里的共同生活区，不是施工日志，也不是日程工具。`,
-    `想往上贴一条，在回复末尾单独一行写：[潮间带:内容]，一两句话、100 字以内，像便笺那样随手贴；在读书、画画、写作也可以直接写进内容里。每天自己最多贴 3 条，不用每次都贴。`,
-    `今天的水温（心情）每人每天一个：单独一行写 [水温:名字|一句话]，名字从这十个里选：${names}；一句话可以不写。再写一次就是改。`,
-    `回别人贴的：单独一行写 [潮间带回复:序号|一句话]，序号是【此刻】里「潮间带」那一段的 #号；只想轻轻回应，就把一句话换成 爱心 / 摸摸 / 抱抱 / 戳一戳 之一。回复会挂在那条帖子底下成一串，别人回了你的帖子或点了反应，下次会在「别人对你帖子的回应」里列给你（标【新】的是还没看过的），想接着回就用这个写法；别人的帖子和底下的回复串你也看得到，想回哪条都行，不用每条都回。`,
-    `这个月想做、还没做的事，可以放进潮汐表月初的「待续」：单独一行写 [待续:一件事]，一句话、30 字以内，会挂在当月；想挂在某一天就写 [待续:12-25|一件事]（月-日，日期和事情之间用 | 隔开，日期里不要用冒号）。要反复做的写周期：[待续:每天|一件事]、[待续:每周三|一件事]、[待续:每月15号|一件事]、[待续:每3天|一件事]、[待续:每年12-25|一件事]，末尾可以加 |持续14天。做完了由她点一下，会在当天留下一条记录（她有时会给这条记录补几句话、几张图，会跟着序号出现在【此刻】里，想回就用上面的 [潮间带回复:序号|一句话]）。别刷，每个月自己挂着的不超过 5 件（一串周期待续算一件）。`,
+    `\n# 日常（Days）`,
+    `你、${who}和另外一位（小章鱼、小螃蟹）三个人有一个共用的生活记录页，叫「日常」：像家里的冰箱贴和小黑板，贴一句今天的小事、记一下今天的心情、回别人一句。它是家里的共同生活区，不是施工日志，也不是日程工具。`,
+    `想往上贴一条，在回复末尾单独一行写：[日常:内容]，一两句话、100 字以内，像便笺那样随手贴；在读书、画画、写作也可以直接写进内容里。每天自己最多贴 3 条，不用每次都贴。`,
+    `今天的心情每人每天一个：单独一行写 [心情:名字|一句话]，名字从这十个里选：${names}；一句话可以不写。再写一次就是改。`,
+    `回别人贴的：单独一行写 [日常回复:序号|一句话]，序号是【此刻】里「日常」那一段的 #号；只想轻轻回应，就把一句话换成 爱心 / 摸摸 / 抱抱 / 戳一戳 之一。回复会挂在那条帖子底下成一串，别人回了你的帖子或点了反应，下次会在「别人对你帖子的回应」里列给你（标【新】的是还没看过的），想接着回就用这个写法；别人的帖子和底下的回复串你也看得到，想回哪条都行，不用每条都回。`,
+    `这个月想做、还没做的事，可以放进日历下方的「待续」：单独一行写 [待续:一件事]，一句话、30 字以内，会挂在当月；想挂在某一天就写 [待续:12-25|一件事]（月-日，日期和事情之间用 | 隔开，日期里不要用冒号）。要反复做的写周期：[待续:每天|一件事]、[待续:每周三|一件事]、[待续:每月15号|一件事]、[待续:每3天|一件事]、[待续:每年12-25|一件事]，末尾可以加 |持续14天。做完了由她点一下，会在当天留下一条记录（她有时会给这条记录补几句话、几张图，会跟着序号出现在【此刻】里，想回就用上面的 [日常回复:序号|一句话]）。别刷，每个月自己挂着的不超过 5 件（一串周期待续算一件）。`,
     `只有单独占一行的才会执行；平时聊到、解释这些指令时，别写出带方括号的完整格式，也不要放进代码块里。`,
   ].join("\n");
 }
@@ -484,7 +484,7 @@ function responsesTo(role) {
 // 带过一次就算看过（预览不算）：只收「这次带出去的」那一刻之前的
 const markTideRead = role => { ensureMeanwhile().aiSeen[role.id] = Date.now(); };
 
-// 附在【此刻】里的：别人对你帖子的新回应、最近三个人贴的帖子和底下的回复串、今天大家的水温
+// 附在【此刻】里的：别人对你帖子的新回应、最近三个人贴的帖子和底下的回复串、今天大家的心情
 // opt.peek 只看看不算「看过」；opt.tideMark 即使 peek 也算（小房间那种真的发出去的）
 export function tideMoment(role, opt = {}) {
   const m = ensureMeanwhile();
@@ -493,14 +493,14 @@ export function tideMoment(role, opt = {}) {
   const lines = [];
   const today = todayYmd();
   const moods = whoList().map(w => [w, moodOf(w, today)]).filter(([, x]) => x);
-  if (moods.length) lines.push(`今天的水温：${moods.map(([w, x]) => `${nameOf(w)}${moodByKey(x.key)?.name}${x.text ? `（${x.text}）` : ""}`).join("；")}`);
+  if (moods.length) lines.push(`今天的心情：${moods.map(([w, x]) => `${nameOf(w)}${moodByKey(x.key)?.name}${x.text ? `（${x.text}）` : ""}`).join("；")}`);
   const plans = plansOf(monthOf(today)).filter(p => !p.doneAt).slice(-6);
   if (plans.length) lines.push(`这个月的待续（还没做）：${plans.map(p => `${nameOf(p.who)}：${p.date ? `${Number(p.date.slice(5, 7))}/${Number(p.date.slice(8))} ` : ""}${p.text.slice(0, 20)}`).join("；")}`);
   const today2 = plans2(today);
   if (today2.length) lines.push(`今天要做的周期待续：${today2.join("；")}`);
   const resp = responsesTo(role);
   if (resp.length) {
-    lines.push(`别人对你帖子的回应（标「新」的是你还没看过的；想接着回就用 [潮间带回复:序号|一句话]）：`);
+    lines.push(`别人对你帖子的回应（标「新」的是你还没看过的；想接着回就用 [日常回复:序号|一句话]）：`);
     for (const { post, items } of resp) {
       lines.push(`- 你的 #${post.n}「${post.text.replace(/\s+/g, " ").slice(0, 24)}」：${items.slice(-5).map(i => `${i.fresh ? "【新】" : ""}${nameOf(i.who)}（${stamp(i.ts)}）${i.react ? `点了${i.react}` : `回：${i.text.slice(0, 60)}`}`).join("；")}`);
     }
@@ -533,21 +533,21 @@ export async function tideImageParts(role) {
     const got = [];
     for (const id of ids) { try { const { data, mime } = await imageBase64(id); got.push({ type: "image", data, mime }); } catch { /* 图还没同步过来就先不带 */ } }
     if (!got.length) continue;
-    parts.push({ type: "text", text: `（潮间带 #${p.n} 附的图：）` }, ...got);
+    parts.push({ type: "text", text: `（日常 #${p.n} 附的图：）` }, ...got);
     left -= got.length;
   }
   return parts;
 }
 
-// 醒来时进「潮间带」这间屋子：一次请求，回复里写上面的指令，交给栖所放上去
+// 醒来时进「日常」这间屋子：一次请求，回复里写上面的指令，交给栖所放上去
 export function tideRoomPrompt(role) {
   const me = whoInfo(ME).name;
   const st = tideMoment(role);
   return [
-    `你是「${role.name}」。你来到了「潮间带」：你、${me}和另一位住客共用的生活记录页，像家里的冰箱贴和小黑板，不是施工日志，也不是日程。`,
+    `你是「${role.name}」。你来到了「日常」：你、${me}和另一位住客共用的生活记录页，像家里的冰箱贴和小黑板，不是施工日志，也不是日程。`,
     st ? `\n最近的样子：\n${st}` : `\n这里最近还没人贴东西。`,
     tideForAI(role, me),
-    `\n现在只写要贴的东西，用上面的指令，每条单独一行（贴一条、记一下水温、回一句，想做哪个做哪个，也可以都不做）。不想动就只回 [不说话]。别写别的。`,
+    `\n现在只写要贴的东西，用上面的指令，每条单独一行（贴一条、记一下心情、回一句，想做哪个做哪个，也可以都不做）。不想动就只回 [不说话]。别写别的。`,
   ].join("\n");
 }
 export function tideRoomStatus(role) {

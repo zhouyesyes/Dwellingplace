@@ -1,8 +1,7 @@
 <script setup>
-// 拾贝（今日小报）：一台小打印机，点一下打印那一天的小票，小票从机身底部的出纸口一行一行往下吐，把下面的内容往下推。
+// 日常小票（今日小报）：一台小打印机，点一下打印那一天的小票，小票从机身底部的出纸口一行一行往下吐，把下面的内容往下推。
 // 像素字（缝合像素）只在小票印出来的时候才用，没打印的时候页面不会下载字体；内容每次按当天的数据现生成，只记「这天打印过」（store.meanwhile.shells）。打印过的日子直接显示印好的，不重播；「再打一张」才重播
 import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount } from "vue";
-import printerImg from "../../assets/meanwhile/printer.webp";
 import { todayYmd } from "../../lib/dates.js";
 import { shellOf, markShell, shellData } from "../../lib/meanwhile.js";
 import ShellSheet from "./ShellSheet.vue";
@@ -37,7 +36,7 @@ async function build() {
     if (c) photo.value = c.toDataURL("image/png");
   }
   // 先把用到的像素字块下载好，再排版，免得量好高度以后字又换了
-  const text = [d.label, d.quiet ? "今天的海很安静这一天的" : "", ...d.temps.map(t => t.name + (t.text || "还没选")), ...d.lines.map(l => l.full), ...d.plans.map(p => p.full + p.label), "拾贝小票水温潮间带待续合计条✓周一二三四五六日年月号每隔天、"].join("");
+  const text = [d.label, d.quiet ? "今天也好好地过了这一天的" : "", ...d.temps.map(t => t.name + (t.text || "还没选")), ...d.lines.map(l => l.full), ...d.plans.map(p => p.full + p.label), "日常小票心情日常待续合计条✓周一二三四五六日年月号每隔天、"].join("");
   try { await Promise.race([document.fonts.load('10px "Pixel"', text), sleep(1500)]); } catch { /* 字体没下来就先用备用字 */ }
   data.value = d;
   measureCut();
@@ -83,9 +82,9 @@ onBeforeUnmount(() => removeEventListener("keydown", onKey));
 </script>
 
 <template>
-  <section class="shell" :class="{ printing: playing, printed }" aria-label="拾贝">
-    <button class="mach" :disabled="busy || printed" :aria-label="isToday ? '打印今天的拾贝' : '补打这一天的拾贝'" @click="play(false)">
-      <img :src="printerImg" alt="" draggable="false" />
+  <section class="shell" :class="{ printing: playing, printed }" aria-label="日常小票">
+    <button class="mach" :disabled="busy || printed" :aria-label="isToday ? '打印今天的日常小票' : '补打这一天的日常小票'" @click="play(false)">
+      <span class="printer-label" aria-hidden="true">DAY NOTES <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v16M3 6l14 8M3 14 14 6"/></svg></span><span class="printer-slot" aria-hidden="true" />
       <i class="led" />
     </button>
 
@@ -104,7 +103,7 @@ onBeforeUnmount(() => removeEventListener("keydown", onKey));
       </div>
     </Teleport>
 
-    <div v-if="!printed && !busy" class="tip">{{ isToday ? "点一下，打印今天的拾贝" : "点一下，补打这一天的拾贝" }}</div>
+    <div v-if="!printed && !busy" class="tip">{{ isToday ? "点一下，打印今天的日常小票" : "点一下，补打这一天的日常小票" }}</div>
     <button v-if="printed && !busy" class="again" @click="play(true)">再打一张</button>
   </section>
 </template>
@@ -113,10 +112,12 @@ onBeforeUnmount(() => removeEventListener("keydown", onKey));
 .shell { --mw: 300px; position: relative; isolation: isolate; margin: 14px 16px 6px; display: flex; flex-direction: column; align-items: center; }
 
 /* 打印机：透明底的图，直接躺在页面上；纸口在机身下沿往上一点（约 84% 高） */
-.mach { position: relative; z-index: 1; width: var(--mw); aspect-ratio: 720 / 226; padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; cursor: pointer; display: block; }
+.mach { position: relative; z-index: 1; width: var(--mw); aspect-ratio: 720 / 226; padding: 0; border: 0; background: var(--note, var(--card)); box-shadow: inset 0 0 0 1px #a58f7545, 0 3px 0 #aa92772b; border-radius: 13px; -webkit-tap-highlight-color: transparent; cursor: pointer; display: block; }
 .mach:disabled { cursor: default; }
-.mach img { display: block; width: 100%; height: 100%; }
-.mach:not(:disabled):active img { transform: translateY(1px); }
+.printer-label { position: absolute; left: 15px; top: 22%; display: flex; align-items: center; gap: 8px; font-size: 9px; letter-spacing: 1px; color: var(--text-3); }
+.printer-label svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.4; color: #b28a55; }
+.printer-slot { position: absolute; left: 6%; right: 6%; bottom: 14%; height: 5px; border-radius: 4px; background: #675749; box-shadow: 0 1px 0 #fff8; }
+.mach:not(:disabled):active { transform: translateY(1px); }
 .led { position: absolute; left: 94.5%; top: 17.4%; width: 3.4%; aspect-ratio: 1; margin: -1.7% 0 0 -1.7%; border-radius: 50%; background: #f4a3b6; box-shadow: 0 0 6px 1px rgba(244, 163, 182, .8); opacity: 0; }
 .printing .led { animation: blink .5s steps(2) infinite; }
 @keyframes blink { 0% { opacity: 1; } 50% { opacity: .15; } }

@@ -1,5 +1,5 @@
 <script setup>
-// 拾贝小票本身（挂在打印机下面的小票，和点开放大的小票是同一张；big 是放大版：全文不截断、字号取 2 倍）
+// 日常小票本身（挂在打印机下面的小票，和点开放大的小票是同一张；big 是放大版：全文不截断、字号取 2 倍）
 import { computed } from "vue";
 import { todayYmd } from "../../lib/dates.js";
 
@@ -13,7 +13,7 @@ const dateNo = computed(() => date.value.replace(/-/g, ""));
 const shown = computed(() => (props.big ? props.data.lines : props.data.lines.slice(0, MAX_LINES)));
 const hidden = computed(() => Math.max(0, props.data.lines.length - MAX_LINES));
 const anyTemp = computed(() => props.data.temps.some(t => t.mood));
-const quietLine = computed(() => (date.value === todayYmd() ? "今天的海很安静" : "这一天的海很安静"));
+const quietLine = computed(() => (date.value === todayYmd() ? "今天也好好地过了" : "这一天，平平常常也很好"));
 const moodIcon = t => t.mood?.img;
 
 // 条形码：用 EAN 那套 7 格一位的码样，两头加护栏，纯装饰但是真能数
@@ -29,17 +29,17 @@ const bars = computed(() => {
 <template>
 <div class="paper" :class="{ big }">
     <div class="sheet">
-      <div data-ln class="ln head">MEANWHILE</div>
-      <div data-ln class="ln sub">拾贝小票</div>
+      <div data-ln class="ln head">OUR DAYS</div>
+      <div data-ln class="ln sub">日常小票</div>
       <div data-ln class="ln date"><b>{{ dateBig }}</b><span>周{{ WEEK[dow] }} {{ WEEK_EN[dow] }}</span></div>
 
       <template v-if="data.quiet">
         <div data-ln class="ln quiet">{{ quietLine }}</div>
-        <div data-ln class="ln wave">~ ~ ~ ~ ~ ~ ~</div>
+        <div data-ln class="ln wave">· · ·</div>
       </template>
       <template v-else>
         <template v-if="anyTemp">
-          <div data-ln class="ln tag"><span>水温</span></div>
+          <div data-ln class="ln tag"><span>心情</span></div>
           <div v-for="t in data.temps" :key="t.who" data-ln class="ln temp" :class="{ off: !t.mood }">
             <img v-if="t.mood" :src="moodIcon(t)" alt="" draggable="false" />
             <span v-else class="drop" />
@@ -48,7 +48,7 @@ const bars = computed(() => {
           </div>
         </template>
         <template v-if="data.lines.length">
-          <div data-ln class="ln tag"><span>潮间带</span></div>
+          <div data-ln class="ln tag"><span>日常</span></div>
           <div v-for="l in shown" :key="l.id" data-ln class="ln tide">
             <span class="dot" :style="{ background: l.color }" /><small>{{ l.time }}</small><em>{{ big ? l.full : l.text }}</em>
           </div>
@@ -69,7 +69,7 @@ const bars = computed(() => {
         <svg :viewBox="`0 0 ${bars.n} 1`" preserveAspectRatio="none" shape-rendering="crispEdges"><rect v-for="b in bars.list" :key="b[0]" :x="b[0]" y="0" :width="b[1] * .6" height="1" fill="#3d3347" /></svg>
       </div>
       <div data-ln class="ln no">{{ dateNo }}</div>
-      <div data-ln class="ln keep">KEEP THIS SHELL<br>FOR OUR MEMORY</div>
+      <div data-ln class="ln keep">KEEP THIS DAY<br>FOR OUR MEMORY</div>
     </div>
     <div class="tear" />
   </div>

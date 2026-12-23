@@ -1,5 +1,5 @@
 <script setup>
-// 水温小卡：点水温卡片、或日历格子里的小水滴弹出来，大图标 + 谁 + 心情名 + 那句话；点外面关掉
+// 心情小卡：点心情卡片、或日历格子里的小水滴弹出来，大图标 + 谁 + 心情名 + 那句话；点外面关掉
 import { computed } from "vue";
 import { whoInfo, dayLabel } from "../../lib/meanwhile.js";
 import { todayYmd } from "../../lib/dates.js";
@@ -14,7 +14,7 @@ const dayText = computed(() => (props.card && props.card.date !== todayYmd() ? d
   <Teleport to="body">
     <Transition name="mc">
       <div v-if="card" class="mc-back" @click.self="emit('close')">
-        <div class="mc" :style="{ '--c': info.color }" role="dialog" :aria-label="`${info.name}的水温`">
+        <div class="mc" :style="{ '--c': info.color }" role="dialog" :aria-label="`${info.name}的心情`">
           <button class="x" aria-label="关闭" @click="emit('close')">×</button>
           <img :src="card.mood.img" :alt="card.mood.name" draggable="false" />
           <p class="who"><i />{{ info.name }}<small>{{ dayText }}</small></p>

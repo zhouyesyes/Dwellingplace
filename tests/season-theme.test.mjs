@@ -20,5 +20,5 @@ test('不同圣诞入口使用不同素材且索引都在两张图集中',()=>{
  const icons=Object.values(seasonalMarkers);
  assert.equal(new Set(icons).size,icons.length);
  assert(icons.every(i=>Number.isInteger(i)&&i>=0&&i<18));
- for(const name of ['Shared spaces','Chat settings','Library','Co-writing','Workbench','Tidepool','Memory','Letters','Mailbox','Settings','Persona','Summary','Stickers','Voice & drawing','Wake-up','Switch conversation','Desktop pet'])assert(name in seasonalMarkers);
+ for(const name of ['Shared spaces','Chat settings','Library','Co-writing','Workbench','Days','Memory','Letters','Mailbox','Settings','Persona','Summary','Stickers','Voice & drawing','Wake-up','Switch conversation','Desktop pet'])assert(name in seasonalMarkers);
 });

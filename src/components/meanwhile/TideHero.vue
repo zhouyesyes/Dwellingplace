@@ -1,43 +1,21 @@
 <script setup>
-// 顶上的浪花和标题：浪花从上面垂下来，半透明地盖在 MEANWHILE 上，标题从水里若隐若现；
-// 字母一个一个轻轻浮着晃（只用 transform，不费电）
-import layout from "../../assets/meanwhile/title.json";
-import waveDay from "../../assets/meanwhile/wave-day.webp";
-import waveNight from "../../assets/meanwhile/wave-night.webp";
-import subtitle from "../../assets/meanwhile/subtitle.png";
-
-const files = import.meta.glob("../../assets/meanwhile/title-*.png", { eager: true, import: "default" });
-const W = layout.w, H = layout.totalH;
-const pct = (v, total) => `${(v / total) * 100}%`;
-const letters = layout.letters.map(l => ({
-  i: l.i,
-  style: { left: pct(l.x, W), top: pct(l.y, H), width: pct(l.w, W), height: pct(l.h, H), "--m": `url(${files[`../../assets/meanwhile/title-${l.i}.png`]})`, "--d": `${l.i * 0.22}s` },
-}));
-const sub = { left: pct(layout.sub.x, W), top: pct(layout.sub.y, H), width: pct(layout.sub.w, W), height: pct(layout.sub.h, H), "--m": `url(${subtitle})` };
+// 页面叫「日常」，保留组件路径以兼容原来的记录入口。
 </script>
 
 <template>
-  <header class="hero">
-    <img class="wave day" :src="waveDay" alt="" draggable="false" />
-    <img class="wave night" :src="waveNight" alt="" draggable="false" />
-    <h1 class="title" :style="{ aspectRatio: `${W} / ${H}` }" aria-label="Meanwhile">
-      <span v-for="l in letters" :key="l.i" class="ch" :style="l.style" aria-hidden="true" />
-      <span class="sub" :style="sub" aria-hidden="true" />
-    </h1>
+  <header class="days-hero">
+    <span class="eyebrow">OUR LITTLE DAYS</span>
+    <h1>日常<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v16M3 6l14 8M3 14 14 6"/></svg></h1>
+    <p>一起过的小日子。</p>
   </header>
 </template>
 
 <style scoped>
-.hero { position: relative; text-align: center; margin-bottom: -6px; --ink-title: #4a6086; }
-:root[data-theme="dark"] .hero { --ink-title: #a9c1e2; }
-.wave { position: relative; z-index: 2; pointer-events: none; opacity: .62; display: block; width: 100%; height: auto; aspect-ratio: 720 / 485; transform-origin: 50% 0; animation: sway 9s ease-in-out infinite alternate; }
-.wave.night { display: none; }
-:root[data-theme="dark"] .wave.day { display: none; }
-:root[data-theme="dark"] .wave.night { display: block; }
-.title { position: relative; z-index: 1; width: 76%; margin: -94px auto 0; font-size: 0; }
-.ch, .sub { position: absolute; background: var(--ink-title); -webkit-mask: var(--m) center / 100% 100% no-repeat; mask: var(--m) center / 100% 100% no-repeat; }
-.ch { animation: bob 3.2s ease-in-out infinite; animation-delay: var(--d); will-change: transform; }
-@keyframes bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-4px) rotate(-.8deg); } }
-@keyframes sway { from { transform: scaleY(1); } to { transform: scaleY(1.035); } }
-@media (prefers-reduced-motion: reduce) { .ch, .wave { animation: none; } }
+.days-hero { padding: 37px 24px 25px; color: var(--days-ink); }
+.eyebrow { margin-left: 46px; font-size: 10px; letter-spacing: .23em; color: var(--days-muted); }
+h1 { margin: 10px 0 6px; font-size: 29px; line-height: 1.3; font-weight: 500; letter-spacing: 3px; }
+h1 svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.6; fill: none; display: inline-block; margin-left: 12px; font-size: 18px; color: var(--days-accent); vertical-align: top; transform: rotate(12deg); }
+p { margin: 0; font-size: 12px; letter-spacing: 1px; color: var(--days-muted); }
+:root[data-appearance='christmas'] .days-hero h1 svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.6; fill: none; color: #bd6654; }
+@media(min-width: 700px) { .days-hero { padding: 42px 32px 30px; } }
 </style>

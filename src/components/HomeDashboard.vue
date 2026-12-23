@@ -37,7 +37,7 @@ function editBio() { bioDraft.value = store.profile.bioSelf || '日子慢一点�
 function saveBio() { store.profile.bioSelf = bioDraft.value.trim(); editingBio.value = false; }
 function resetCover() { store.profile.cover = null; coverMenuOpen.value = false; }
 async function changeCover() { coverMenuOpen.value = false; const id = await pickAndCrop({ aspect: 2.2, title: '主页封面' }); if (id) store.profile.cover = id; }
-const spaces = [['Library','/books'],['Co-writing','/write'],['Workbench','/bench'],['Tidepool','/record'],['Memory','/memory'],['Letters','/letters'],['Mailbox','/mail/' + MAIN]];
+const spaces = [['Library','/books'],['Co-writing','/write'],['Workbench','/bench'],['Days','/record'],['Memory','/memory'],['Letters','/letters'],['Mailbox','/mail/' + MAIN]];
 
 
 // 按文字实际位置采样，计算封面渐隐后与页面底色混合的明暗。

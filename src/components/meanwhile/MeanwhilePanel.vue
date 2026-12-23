@@ -1,6 +1,6 @@
 <script setup>
-// Meanwhile（同一屋檐下）：她、他、小螃蟹三个人共用的生活记录页。
-// 浪花标题 → 潮汐表（日历）→ 今天的水温 → 潮间带（共同动态）。数据和规矩见 lib/meanwhile.js
+// 日常（Days）：她、他、小螃蟹三个人共用的生活记录页。
+// 日常：纸页日历、心情与共同便笺，数据继续沿用 meanwhile，不迁移或清空历史。
 // 住在抽屉打开的记录页里（RecordView 引用），日记本之类的放进插槽 after-temp
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 import { store } from "../../store/index.js";
@@ -44,13 +44,13 @@ function pick(date) {
   selected.value = selected.value === date ? null : date;
 }
 
-// ---------- 水温 ----------
+// ---------- 心情 ----------
 const moods = computed(() => people.value.map(p => ({ ...p, m: moodOf(p.who, day.value) })).map(p => ({ ...p, mood: p.m && moodByKey(p.m.key) })));
 const canSet = computed(() => day.value <= today.value);
 const moodOpen = ref(false);
 const moodKey = ref("");
 const moodLine = ref("");
-// 水温小卡：点任意一张卡、或日历格子里的水滴，弹出大图标 + 名字 + 心情 + 那句话
+// 心情小卡：点任意一张卡、或日历格子里的水滴，弹出大图标 + 名字 + 心情 + 那句话
 const card = ref(null);
 function showCard(who, date, key, text) {
   const mood = moodByKey(key);
@@ -108,7 +108,7 @@ function post() {
   selected.value = null;
 }
 function dropPost(p) {
-  if (!confirm("把这条从潮间带拿下来？")) return;
+  if (!confirm("把这条从日常拿下来？")) return;
   if (p.img) deleteImage(p.img);
   removePost(p);
 }
@@ -219,12 +219,12 @@ function finishEdit() {
   editing.value = null;
   if (post) openCheckin(post, true);
 }
-// 周期待续：「这次做完了」只算点进来的那一天。一直重复的点「停掉」：之后的日子不再出现，不留记录；整件做完才停的点「整件做完了」：同样不再出现，潮间带当天留一条「整件完成了」。勾过的都留着
+// 周期待续：「这次做完了」只算点进来的那一天。一直重复的点「停掉」：之后的日子不再出现，不留记录；整件做完才停的点「整件做完了」：同样不再出现，日常当天留一条「整件完成了」。勾过的都留着
 function finishOnce() { const post = togglePlan(editing.value, ME, editDate.value); editing.value = null; if (post) openCheckin(post, true); }
 const wholeStop = computed(() => editing.value?.repeat?.stop === "whole");
 function stopWhole() {
   if (wholeStop.value) {
-    if (!confirm("整件做完了？之后的日子不再出现，潮间带今天会留一条「整件完成了」，已经勾过的记录会留着。")) return;
+    if (!confirm("整件做完了？之后的日子不再出现，日常今天会留一条「整件完成了」，已经勾过的记录会留着。")) return;
     const post = finishWholePlan(editing.value, ME);
     editing.value = null;
     if (post) openCheckin(post, true);
@@ -246,15 +246,17 @@ function dropEdit() {
   <div class="mw">
     <TideHero />
 
+    <div class="day-layout">
     <TideCalendar :month="month" :selected="selected" @select="pick" @shift="shift" @today="toToday" @plans="openPlans" @mood="x => showCard(x.who, x.date, x.key, x.text)" />
 
-    <!-- 拾贝（今日小报）：当天内容的最上面，没点日期是今天，点了哪天是哪天 -->
+    <aside class="day-sidebar">
+    <!-- 日常小票：当天内容的最上面，没点日期是今天，点了哪天是哪天 -->
     <ShellPrinter :key="day" :date="day" />
 
-    <!-- 水温：默认看今天，点了日历上的哪天就看哪天 -->
+    <!-- 心情：默认看今天，点了日历上的哪天就看哪天 -->
     <section class="temp">
       <div class="sec-head">
-        <h2>{{ selected ? dayLabel(selected) : "今天的水温" }}</h2>
+        <h2>{{ selected ? dayLabel(selected) : "今天的心情" }}</h2>
         <button v-if="selected" class="chip" @click="selected = null">看全部 ×</button>
       </div>
       <div class="slots">
@@ -264,7 +266,7 @@ function dropEdit() {
             <span v-else class="ph">{{ p.who === ME && canSet ? "＋" : "…" }}</span>
           </span>
           <span class="who"><i />{{ p.name }}</span>
-          <span class="say">{{ p.mood ? (p.m.text || p.mood.name) : p.who === ME && canSet ? "选一个水温" : "还没选" }}</span>
+          <span class="say">{{ p.mood ? (p.m.text || p.mood.name) : p.who === ME && canSet ? "记个心情" : "还没选" }}</span>
         </button>
       </div>
     </section>
@@ -277,14 +279,17 @@ function dropEdit() {
     </section>
 
     <slot name="after-temp" :date="selected" />
+    </aside>
+    </div>
 
-    <!-- 潮间带：共同动态 -->
+    <!-- 日常：共同动态 -->
     <section class="tide">
       <div class="sec-head">
-        <h2>潮间带</h2>
-        <span class="cap">{{ selected ? "这一天贴的" : "三个人的便笺" }}</span>
+        <h2>Notes <span class="section-cn">一起留下的</span></h2>
+        <span class="cap">{{ selected ? "这一天贴的" : "我们的小事" }}</span>
       </div>
       <p v-if="!feed.length" class="empty">{{ selected ? "这天还没贴过东西" : "还没有东西，贴第一条吧" }}</p>
+      <div class="feed-grid">
       <article v-for="p in shown" :key="p.id" class="card" :class="{ polaroid: imgsOf(p).length, plan: p.planId }" :style="{ '--c': info(p.who).color, '--t': tilt(p) + 'deg' }">
         <i class="tape" />
         <header>
@@ -316,6 +321,7 @@ function dropEdit() {
           <button class="btn small" :disabled="!replyText.trim()">发</button>
         </form>
       </article>
+      </div>
       <button v-if="feed.length > shown.length" class="more-btn" @click="more++">再往前看看</button>
     </section>
 
@@ -325,8 +331,8 @@ function dropEdit() {
 
     <MoodCard :card="card" :me="ME" :can-edit="canSet" @close="card = null" @edit="editFromCard" />
 
-    <!-- 选今天的水温 -->
-    <Sheet :open="moodOpen" :title="selected && selected !== today ? `${dayLabel(selected)}的水温` : '今天的水温'" @close="moodOpen = false">
+    <!-- 选今天的心情 -->
+    <Sheet :open="moodOpen" :title="selected && selected !== today ? `${dayLabel(selected)}的心情` : '今天的心情'" @close="moodOpen = false">
       <div class="mood-grid">
         <button v-for="m in MOODS" :key="m.key" class="mood" :class="{ on: moodKey === m.key }" @click="moodKey = m.key">
           <img :src="m.img" :alt="m.name" draggable="false" />
@@ -350,7 +356,7 @@ function dropEdit() {
       </div>
       <input v-if="stKind" v-model="stText" class="input" maxlength="60" :placeholder="STATUSES.find(s => s.kind === stKind).hint" />
       <div class="quick">
-        <span class="lab">顺便记今天的水温</span>
+        <span class="lab">顺便记今天的心情</span>
         <div class="q-row">
           <button v-for="m in MOODS" :key="m.key" class="q" :class="{ on: quickMood === m.key }" :aria-label="m.name" @click="quickMood = quickMood === m.key ? '' : m.key"><img :src="m.img" alt="" draggable="false" /></button>
         </div>
@@ -446,7 +452,8 @@ function dropEdit() {
 <style scoped>
 .mw {
   --cream: var(--bg); --note: #fffdf7; --note-line: rgba(120, 100, 70, .14);
-  position: relative; min-height: 100%; max-width: 520px; margin: 0 auto; background: var(--cream);
+  --days-ink: var(--text); --days-muted: var(--text-3); --days-accent: #b97452;
+  position: relative; min-height: 100%; width: 100%; max-width: 1180px; margin: 0 auto; background: var(--cream); container-type: inline-size;
   padding: 0 0 calc(var(--safe-bottom) + 40px); overflow-x: clip;
   font-family: var(--font);
 }
@@ -459,7 +466,7 @@ function dropEdit() {
 .chip.on { background: color-mix(in srgb, var(--accent) 16%, var(--card)); border-color: var(--accent); color: var(--text); }
 .chip:disabled { opacity: .5; }
 
-/* 今天的水温 */
+/* 今天的心情 */
 .temp { margin-top: 10px; padding-top: 6px; }
 .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 0 16px; }
 .slot { border: 0; border-radius: 16px; padding: 8px 6px 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; background: var(--note); box-shadow: 0 0 0 1px var(--note-line), 0 3px 10px rgba(80, 70, 50, .06); min-width: 0; color: var(--text); }
@@ -473,7 +480,7 @@ function dropEdit() {
 .slot .say { font-size: .72rem; color: var(--text-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slot.empty .say { color: var(--text-3); }
 
-/* 潮间带 */
+/* 日常 */
 .tide { margin-top: 26px; }
 .empty { margin: 24px 20px; text-align: center; font-size: .85rem; color: var(--text-3); }
 .card {
@@ -524,8 +531,8 @@ function dropEdit() {
 .reply-box .input { flex: 1; min-width: 0; }
 .more-btn { display: block; margin: 0 auto; border: 0; background: none; color: var(--text-2); font-size: .82rem; padding: 10px 18px; }
 
-.fab { position: fixed; z-index: 20; right: max(18px, calc(50% - 260px + 18px)); bottom: calc(var(--safe-bottom) + 26px); width: 54px; height: 54px; border-radius: 50%; border: 0; display: grid; place-items: center; background: #4a6086; color: #fff; box-shadow: 0 8px 22px rgba(60, 80, 120, .35); }
-:root[data-theme="dark"] .fab { background: #a9c1e2; color: #1b1e25; }
+.fab { position: fixed; z-index: 20; right: 22px; bottom: calc(var(--safe-bottom) + 26px); width: 54px; height: 54px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--days-accent); color: var(--bg); box-shadow: 0 5px 15px rgba(80, 45, 25, .2); }
+
 
 /* 弹层里 */
 .mood-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 4px 0 12px; }
@@ -579,4 +586,34 @@ function dropEdit() {
 .plan-list .x { background: none; color: var(--text-3); font-size: 1.1rem; }
 .plan-list .none { justify-content: center; background: none; color: var(--text-3); font-size: .82rem; }
 @media (prefers-reduced-motion: reduce) { .rx.pop .em { animation: none; } }
+
+/* 布局按右侧页面实际宽度响应，拖宽音乐抽屉也不会把日历挤出屏幕。 */
+.mw { --note: color-mix(in srgb, #fffcf5 85%, var(--card)); --note-line: #aa89632b; background: transparent; }
+.day-layout { padding: 0 18px; }
+.day-sidebar { min-width: 0; margin-top: 25px; }
+.day-sidebar :deep(.shell) { margin-top: 0; margin-bottom: 24px; --mw: min(260px, 100%); }
+.day-sidebar .temp { margin-top: 0; }
+.day-sidebar .slots { padding: 0; grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); }
+.day-sidebar .sec-head { padding: 0 0 12px; }
+.slot { border-radius: 8px; padding: 12px 7px; box-shadow: 0 1px 0 var(--note-line); }
+.slot .pic { width: 44px; height: 44px; }
+.slot .ph { width: 32px; height: 32px; font-size: 16px; border-color: var(--note-line); }
+.section-cn { margin-left: 10px; font-size: 11px; font-weight: 400; color: var(--days-muted); }
+.tide { margin-top: 34px; }
+.tide .sec-head { margin-bottom: 20px; }
+.feed-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 0 18px; }
+.feed-grid .card { min-width: 0; margin: 0; }
+.sec-head h2 { color: var(--days-ink); }
+:root[data-theme='dark'] .mw { --note: #2b302c; --note-line: #baa58c2b; }
+:root[data-appearance='christmas'] .mw { --days-accent: var(--holiday-green); }
+:root[data-appearance='christmas'] .slot { border: 1px solid var(--note-line); }
+@container(min-width: 620px) {
+  .day-layout { padding: 0 32px; }
+  .feed-grid { padding: 0 32px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tide .sec-head { padding: 0 32px; }
+}
+@container(min-width: 870px) {
+  .day-layout { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(245px, 1fr); gap: 32px; align-items: start; }
+  .day-sidebar { margin-top: 12px; }
+}
 </style>

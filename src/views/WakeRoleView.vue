@@ -354,8 +354,8 @@ const usageText = u => (u ? `${fmtTokens(u.input || 0)} / ${fmtTokens(u.output |
       <div class="card body">
         <label class="row"><span class="grow">共读（接着读书、书的讨论室）</span><input v-model="w.rooms.read" type="checkbox" class="sw" /></label>
         <label class="row"><span class="grow">共写（共写的讨论）</span><input v-model="w.rooms.write" type="checkbox" class="sw" /></label>
-        <label class="row"><span class="grow">潮间带（Meanwhile，贴一条、记水温、回一句）</span><input v-model="w.rooms.tide" type="checkbox" class="sw" /></label>
-        <p class="hint">自由时间和有事叫醒时，可选择这些活动。聊天和信箱不受影响；开启的 MCP 工具直接可用，不再需要选择小房间。潮间带默认关闭，你开了才会往上贴。</p>
+        <label class="row"><span class="grow">日常（Days，贴一条、记心情、回一句）</span><input v-model="w.rooms.tide" type="checkbox" class="sw" /></label>
+        <p class="hint">自由时间和有事叫醒时，可选择这些活动。聊天和信箱不受影响；开启的 MCP 工具直接可用，不再需要选择小房间。日常默认关闭，你开了才会往上贴。</p>
       </div>
 
       <div class="section-label">自由时间（{{ who }}自己挑想做什么）</div>

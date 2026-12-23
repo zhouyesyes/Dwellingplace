@@ -20,7 +20,7 @@ const tabs = [
 <template>
   <nav class="tabbar">
     <RouterLink v-for="t in tabs" :key="t.key" :to="t.to" replace class="tab" :class="{ on: active === t.key }" :aria-label="t.label">
-      <span class="ic"><img :src="t.img" alt="" draggable="false" :style="{ '--tilt': t.tilt + 'deg' }" /><i v-if="t.key === 'record' && unseenCount() && active !== 'record'" class="dot" aria-label="有新的潮间带动态" /></span>
+      <span class="ic"><img :src="t.img" alt="" draggable="false" :style="{ '--tilt': t.tilt + 'deg' }" /><i v-if="t.key === 'record' && unseenCount() && active !== 'record'" class="dot" aria-label="有新的日常动态" /></span>
       <span>{{ t.label }}</span>
     </RouterLink>
   </nav>

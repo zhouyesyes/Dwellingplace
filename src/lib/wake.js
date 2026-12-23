@@ -237,10 +237,10 @@ async function roomsOf(role, thread, path, extra = []) {
     rooms.push({ key: `write:${p.id}`, kind: "talk", room: "write", id: p.id, label: `共写《${p.title}》`,
       status: last ? `上次聊到「${String(last.text || "").replace(/\s+/g, " ").slice(0, 24)}」，${ago(last.ts)}` : "没去过", prompt: await writingPrompt(role, p, [], true) });
   }
-  // 潮间带（Meanwhile）：她在「醒来能进哪些屋子」里勾了才有
+  // 日常（Meanwhile）：她在「醒来能进哪些屋子」里勾了才有
   if (role.wake?.rooms?.tide === true) {
     const T = await import("./meanwhile.js");
-    rooms.push({ key: "tide", kind: "talk", room: "tide", id: "tide", label: "潮间带", status: T.tideRoomStatus(role), prompt: T.tideRoomPrompt(role) });
+    rooms.push({ key: "tide", kind: "talk", room: "tide", id: "tide", label: "日常", status: T.tideRoomStatus(role), prompt: T.tideRoomPrompt(role) });
   }
   return rooms;
 }
