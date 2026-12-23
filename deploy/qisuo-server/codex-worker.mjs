@@ -1,6 +1,6 @@
 // 仓库任务专用容器，只通过共享 Unix socket 接受主服务的请求。
 import { execFile, spawn } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { createInterface } from "node:readline";
 import { Socket, createServer } from "node:net";
@@ -69,6 +69,32 @@ export function gitBridge(cwd, socketPath, token, extraCwds = []) {
     const staged = await run(target, ["diff", "--cached", "--check"]);
     return staged.text.includes("leftover conflict marker") ? unresolved : added;
   }
+  async function continueOperation(target, op) {
+    const added = await stage(target); if (added.code) return added;
+    if (op === "rebase") {
+      const path = await run(target, ["rev-parse", "--git-path", "rebase-merge"]);
+      const dir = resolve(target, path.text.trim());
+      // 旧 pull 缺少身份时，补丁已暂存，但 Git 尚未来得及写 message/stopped-sha。
+      // 只恢复能从原历史和最后一条 pick 核实的提交，不猜说明、不重置现场。
+      if (!path.code && existsSync(dir) && !existsSync(join(dir, "message")) && !existsSync(join(dir, "amend"))) {
+        const pending = await run(target, ["diff", "--cached", "--quiet"]);
+        if (pending.code === 1) {
+          const read = name => { try { return readFileSync(join(dir, name), "utf8").trim(); } catch { return ""; } };
+          const last = read("done").split("\n").filter(line => line && !line.startsWith("#")).at(-1);
+          const picked = /^pick ([0-9a-f]{40,64})(?: |$)/.exec(last || "")?.[1];
+          const original = read("orig-head"), stopped = read("stopped-sha");
+          if (!picked || !/^[0-9a-f]{40,64}$/.test(original) || (stopped && stopped !== picked)
+            || !read("author-script") || (await run(target, ["merge-base", "--is-ancestor", picked, original])).code
+            || !(await run(target, ["merge-base", "--is-ancestor", picked, "HEAD"])).code) {
+            return { code: 1, text: "变基提交信息不完整，无法安全核实原提交；现场已保留，请检查 git status，不要中止或重置。" };
+          }
+          const committed = await run(target, [...identity, "commit", "-C", picked]);
+          if (committed.code) return committed;
+        } else if (pending.code) return pending;
+      }
+    }
+    return run(target, [...identity, op, "--continue"]);
+  }
   async function perform(target, body) {
     const op = await operation(target);
     if (body.command === "status") {
@@ -81,14 +107,13 @@ export function gitBridge(cwd, socketPath, token, extraCwds = []) {
     if (["rebase", "merge"].includes(body.command)) {
       if (!["--continue", "--abort"].includes(body.action)) return { code: 1, text: "这里只支持 --continue 或 --abort，不接受其他变基/合并参数。" };
       if (op !== body.command) return { code: 1, text: op ? instruction(op) : "当前没有待继续或撤销的变基/合并，请先执行 git status。" };
-      if (body.action === "--continue") { const added = await stage(target); if (added.code) return added; }
+      if (body.action === "--continue") return continueOperation(target, op);
       return run(target, [...identity, body.command, body.action]);
     }
     if (body.command === "commit") {
       // 冲突处理中再说“提交”，应接着完成原操作，不制造一个悬在游离HEAD上的提交。
       if (op) {
-        const added = await stage(target); if (added.code) return added;
-        const result = await run(target, [...identity, op, "--continue"]);
+        const result = await continueOperation(target, op);
         result.text = "检测到未完成的操作，本次提交用于继续" + (op === "rebase" ? "变基" : "合并") + "。\n" + result.text;
         return result;
       }
@@ -103,7 +128,7 @@ export function gitBridge(cwd, socketPath, token, extraCwds = []) {
       if (branch.code) return { code: 1, text: "当前处于游离HEAD，不能直接推送。请先执行 git status，完成未结束的操作。" };
     }
     if (!token) return { code: 1, text: "服务器还没有 GitHub 写入钥匙，请重新运行安装并按提示粘贴" };
-    return run(target, body.command === "pull" ? [...auth, "pull", "--rebase", "origin"] : [...auth, "push", "origin", "HEAD"]);
+    return run(target, body.command === "pull" ? [...identity, ...auth, "pull", "--rebase", "origin"] : [...auth, "push", "origin", "HEAD"]);
   }
   const server = createServer(socket => socket.once("data", async chunk => {
     let body; try { body = JSON.parse(chunk.toString()); } catch { body = {}; }

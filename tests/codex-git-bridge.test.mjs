@@ -16,7 +16,7 @@ async function git(cwd, ...args) {
   assert.equal(result.code, 0, result.text);
   return result.text.trim();
 }
-async function fixture(t) {
+async function fixture(t, { conflicting = true } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'qgit-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const remote = join(root, 'remote.git'), local = join(root, 'local'), other = join(root, 'other');
@@ -34,7 +34,7 @@ async function fixture(t) {
   await writeFile(join(local, 'shared.txt'), '本地改动\n');
   await git(local, 'commit', '-am', '保留本地意图');
   const before = await git(local, 'rev-parse', 'HEAD');
-  await writeFile(join(other, 'shared.txt'), '远端改动\n');
+  if (conflicting) await writeFile(join(other, 'shared.txt'), '远端改动\n');
   await writeFile(join(other, 'remote-only.txt'), '远端独有\n');
   await git(other, 'add', '.'); await git(other, 'commit', '-m', '远端更新'); await git(other, 'push');
   const bridge = await gitBridge(local, join(root, 'g.sock'), 'test-only');
@@ -129,4 +129,63 @@ test('普通提交仍自动暂存并排除聊天附件', async t => {
   const result = await f.cli('commit', '-m', '正常提交'); assert.equal(result.code, 0, result.text);
   assert.equal(await git(f.local, 'show', 'HEAD:new.txt'), '正常改动');
   assert.equal(await git(f.local, 'ls-files', 'qisuo-shots-test/chat-files'), '');
+});
+
+async function removeIdentity(local) {
+  await git(local, 'config', 'user.name', '');
+  await git(local, 'config', 'user.email', '');
+  await git(local, 'config', 'user.useConfigOnly', 'true');
+}
+
+test('没有仓库身份也能拉取并重放本地提交', async t => {
+  const f = await fixture(t, { conflicting: false }); await removeIdentity(f.local);
+  const result = await f.cli('pull'); assert.equal(result.code, 0, result.text);
+  assert.equal(await git(f.local, 'branch', '--show-current'), 'main');
+  assert.equal(await git(f.local, 'log', '-1', '--format=%s'), '保留本地意图');
+  assert.equal(await readFile(join(f.local, 'shared.txt'), 'utf8'), '本地改动\n');
+  assert.equal(await readFile(join(f.local, 'remote-only.txt'), 'utf8'), '远端独有\n');
+});
+
+test('恢复旧拉取因缺少身份而没有 message 的真实状态', async t => {
+  const f = await fixture(t, { conflicting: false }); await removeIdentity(f.local);
+  const author = await git(f.local, 'show', '-s', '--format=%an <%ae> %aI', f.before);
+  const failed = await exec('/usr/bin/git', ['pull', '--rebase', 'origin'], { cwd: f.local });
+  assert.notEqual(failed.code, 0); assert.match(failed.text, /identity unknown/);
+  await assert.rejects(readFile(join(f.local, '.git/rebase-merge/message')));
+  const result = await f.cli('rebase', '--continue'); assert.equal(result.code, 0, result.text);
+  assert.equal(await git(f.local, 'branch', '--show-current'), 'main');
+  assert.equal(await git(f.local, 'show', '-s', '--format=%an <%ae> %aI'), author);
+  assert.equal(await git(f.local, 'log', '-1', '--format=%s'), '保留本地意图');
+  assert.equal(await readFile(join(f.local, 'shared.txt'), 'utf8'), '本地改动\n');
+  assert.equal(await readFile(join(f.local, 'remote-only.txt'), 'utf8'), '远端独有\n');
+  assert.equal((await f.cli('push')).code, 0);
+});
+
+test('冲突状态缺少 message 时从原提交恢复说明，未知状态保留现场', async t => {
+  const f = await fixture(t); await f.conflict(); await f.fix();
+  await rm(join(f.local, '.git/rebase-merge/message'));
+  const donePath = join(f.local, '.git/rebase-merge/done');
+  const done = await readFile(donePath, 'utf8');
+  await writeFile(donePath, '未知状态\n');
+  assert.notEqual((await f.cli('rebase', '--continue')).code, 0);
+  assert.equal(await git(f.local, 'rev-parse', 'HEAD'), await git(f.local, 'rev-parse', 'origin/main'));
+  await writeFile(donePath, done);
+  const result = await f.cli('commit', '-m', '继续'); assert.equal(result.code, 0, result.text);
+  assert.equal(await git(f.local, 'branch', '--show-current'), 'main');
+  assert.equal(await git(f.local, 'log', '-1', '--format=%s'), '保留本地意图');
+  assert.equal(await readFile(join(f.local, 'shared.txt'), 'utf8'), '本地改动\n远端改动\n');
+});
+
+test('恢复身份中断后继续重放后续提交，保持完整历史', async t => {
+  const f = await fixture(t, { conflicting: false });
+  await writeFile(join(f.local, 'second.txt'), '第二笔本地改动\n');
+  await git(f.local, 'add', '.'); await git(f.local, 'commit', '-m', '第二笔本地提交');
+  await removeIdentity(f.local);
+  const failed = await exec('/usr/bin/git', ['pull', '--rebase', 'origin'], { cwd: f.local });
+  assert.notEqual(failed.code, 0); assert.match(failed.text, /identity unknown/);
+  const result = await f.cli('rebase', '--continue'); assert.equal(result.code, 0, result.text);
+  assert.equal(await git(f.local, 'branch', '--show-current'), 'main');
+  assert.equal(await git(f.local, 'log', '-2', '--format=%s'), '第二笔本地提交\n保留本地意图');
+  assert.equal(await readFile(join(f.local, 'second.txt'), 'utf8'), '第二笔本地改动\n');
+  assert.equal((await f.cli('push')).code, 0);
 });
