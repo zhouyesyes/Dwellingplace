@@ -55,6 +55,7 @@ export async function addSticker(file, name, owner = MAIN) {
     let n = String(name || "").trim().slice(0, 20) || "表情";
     for (let i = 2; stickerByName(n); i++) n = `${String(name || "表情").trim().slice(0, 16)}${i}`;
     store.stickers.push({ id, name: n, img: id, owner });
+    return n;
   } finally { bmp?.close?.(); fileActivity.processing--; }
 }
 export function removeSticker(s) {

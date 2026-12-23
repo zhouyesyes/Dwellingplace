@@ -5,3 +5,5 @@ dist
 .qisuo-outputs/
 
 /qisuo-shots-*/
+
+/.npm/_logs/

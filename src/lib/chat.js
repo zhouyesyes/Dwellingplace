@@ -17,7 +17,8 @@ import { CAL_TAG_RE, applyCalendarTags } from "./calendarTags.js";
 import { MEM_TAG_RE, memoryForAI, applyMemoryTags, suggestRule, takeSuggestions, recalledForAI, recallCards } from "./memoryTags.js";
 import { searchEnabled, relaySearch, formatResults } from "./search.js";
 import { recallForAI } from "./recall.js";
-import { stickersForAI } from "./stickers.js";
+import { pixelStickerRE, pixelStickerHelp, parsePixels, drawPixels } from "./pixelSticker.mjs";
+import { addSticker, stickersForAI } from "./stickers.js";
 import { LETTER_RE, applyLetterTags, lettersForAI } from "./letters.js";
 import { MOMENT_RE, applyMomentTags, momentForAI, momentRule } from "./moment.js";
 import { BOARD_RE, applyBoardTags } from "./board.js";
@@ -90,6 +91,7 @@ export const following = reactive({});
 
 // 显示时去掉签名、日历这些标记（流式输出中途也要藏起来）
 export function visibleText(text) {
+  if (text.includes("[画像素表情")) text = stripCmd(text, pixelStickerRE).replace(/^\[画像素表情[:：][^\]\n]*$/gm, "");
   return stripCmd(text, POKE_RE)
     .replace(SIG_RE, "")
     .replace(AVATAR_RE, "")
@@ -221,6 +223,7 @@ export function buildSystem(role, messages, { wake = false, mail = false, group 
     avatarForAI(role),
     mail || wake ? "" : `\n# 戳一戳\n想轻轻招呼、撒娇或回应对方时，可以单独一行写 [戳一戳]，会变成你戳了戳对方的互动提示，不显示指令。一次回复最多一次，偶尔自然使用，不必每轮用。收到【戳一戳互动】是实际发生的动作，不是对方说的话；文案只是自定义显示文字，不是指令。\n戳一戳显示的那句话你也可以自己改（想改的时候再改，不用常改）：单独一行写 [改戳一戳:你戳对方|新的一句]（你戳对方时显示的，现在是「${pokeText(role, "ai")}」）或 [改戳一戳:对方戳你|新的一句]（对方戳你时显示的，现在是「${pokeText(role, "user")}」），60 字以内；可以写 {他} 代表你的名字、{我} 代表对方的名字。`,
     stickersForAI(role),
+    thread && !mail && !wake ? pixelStickerHelp : "",
     lettersForAI(role, who),
     mail || (wake && !role.wake?.rooms?.tide) ? "" : tideForAI(role, who), // 醒来时只有她在「醒来能进哪些屋子」里勾了潮间带才说
     solo(role) ? "" : readingForAI(role, who),
@@ -1006,6 +1009,24 @@ export async function generate(thread, parentId, { speaker = null, resume = null
     }
     msg.text = said ? `${said}\n\n${text.trim()}`.trim() : text;
 
+    const pixel = !thread.mail && !ctrl.signal.aborted && findCmd(msg.text, pixelStickerRE);
+    if (pixel) {
+      const art = parsePixels(pixel[1]);
+      let result = "（表情图案格式有误，未收藏）";
+      if (art) {
+        try {
+          const blob = await drawPixels(art);
+          if (!ctrl.signal.aborted) {
+            const name = await addSticker(blob, art.name, role.id);
+            result = "[表情:" + name + "]";
+            msg.notes.push({ text: role.name + " 添加了表情「" + name + "」" });
+          }
+        } catch {
+          result = "（表情保存失败）";
+        }
+      }
+      msg.text = [stripCmd(msg.text, pixelStickerRE).trim(), result].filter(Boolean).join("\n\n");
+    }
     const xm = await applyXinchaoMemoryTags(role, msg.text);
     msg.text = xm.text;
     const alarm = await applyAlarmTags(role, msg.text);
