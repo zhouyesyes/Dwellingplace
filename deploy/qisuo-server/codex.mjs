@@ -370,7 +370,7 @@ async function runCodexChat(task) {
     }
     const env = { PATH: process.env.PATH, CODEX_HOME, HOME: checkout ? cwd : home, TMPDIR: checkout ? screenshots : home };
     const agentPrompt = checkout ? [
-      `正在栖所聊天中，当前工作区是 ${checkout.name}。按对方本轮要求调查、修改或运行；普通闲聊直接回复。源码可直接修改，标准 git status、diff、log、add、commit -m、pull、push 已接到栖所的受控 Git 通道。对方说「合并」「推送」或明确同意推送，就完成检查、提交、pull、push，不要声称没有 Git 工具；部署仍由对方自己做。可以用 curl 查看公开 GitHub 链接；私有代码从当前授权的仓库副本读取。`,
+      `正在栖所聊天中，当前工作区是 ${checkout.name}。按对方本轮要求调查、修改或运行；普通闲聊直接回复。源码可直接修改，标准 git status、diff、log、add、commit -m、pull、push、rebase --continue/--abort、merge --continue/--abort 已接到栖所的受控 Git 通道。对方说「合并」「推送」或明确同意推送，就完成检查、提交、pull、push，不要声称没有 Git 工具。pull 遇到冲突时，先编辑解决冲突、保留双方改动，再执行 git rebase --continue（通道会自动暂存并非交互继续）；重复 status 确认操作结束后才能 push。不要默认中止或丢弃提交。处于变基或合并中时 git commit 也会继续原操作。部署仍由对方自己做。可以用 curl 查看公开 GitHub 链接；私有代码从当前授权的仓库副本读取。`,
       `给对方截图时先生成静态构建（例如 npm run build），然后写 ${photoFolder}/preview.json，只包含 {"dir":"dist","page":"/","theme":"both"}。dir 是构建产物相对路径，page 可包含查询或哈希，theme 可为 light、dark、both。栖所会用隔离的 Chromium 打开页面，以 390×844 截图并发送。无需在此工作区启动浏览器或预览服务。`,
       ...(extras.length ? ["这条聊天还勾选了以下仓库。可在对应目录读取和修改源码，Git 命令也在该仓库目录下执行。截图从默认工作区生成。", ...extras.map(repo => `${repo.name}：${repo.cwd}`)] : []),
       prompt,

@@ -1,10 +1,10 @@
 // 仓库任务专用容器，只通过共享 Unix socket 接受主服务的请求。
 import { execFile, spawn } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { createInterface } from "node:readline";
 import { Socket, createServer } from "node:net";
-import { basename, join } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 export const WORK_ROOT = "/codex-workspaces";
 export const WORKER_SOCKET = "/codex-worker-ipc/codex.sock";
@@ -42,41 +42,84 @@ export const commonArgs = [
 export function gitBridge(cwd, socketPath, token, extraCwds = []) {
   const secret = randomUUID();
   rmSync(socketPath, { force: true });
-  const allowed = new Set(["status", "diff", "log", "commit", "pull", "push"]);
+  const allowed = new Set(["status", "diff", "log", "commit", "pull", "push", "rebase", "merge"]);
   const roots = [cwd, ...extraCwds];
+  let changing = false;
   const run = (target, args) => new Promise(resolve => execFile(REAL_GIT, args, {
     cwd: target, timeout: 180_000, maxBuffer: 4_000_000,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+    // 继续变基/合并不能启动交互编辑器，也不能等待终端输入。
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_EDITOR: "/usr/bin/true", GIT_SEQUENCE_EDITOR: "/usr/bin/true", LC_ALL: "C" },
   }, (error, stdout, stderr) => resolve({ code: error ? (typeof error.code === "number" ? error.code : 1) : 0, text: String(stdout || "") + String(stderr || "") })));
+  const identity = ["-c", "user.name=栖所 Codex", "-c", "user.email=codex@qisuo.local"];
   const auth = token ? ["-c", `http.https://github.com/.extraheader=AUTHORIZATION: basic ${Buffer.from("x-access-token:" + token).toString("base64")}`] : [];
+  async function operation(target) {
+    const names = ["rebase-merge", "rebase-apply", "MERGE_HEAD"];
+    const paths = await Promise.all(names.map(name => run(target, ["rev-parse", "--git-path", name])));
+    const present = paths.map(result => !result.code && existsSync(resolve(target, result.text.trim())));
+    return present[0] || present[1] ? "rebase" : present[2] ? "merge" : null;
+  }
+  const instruction = op => `当前${op === "rebase" ? "变基" : "合并"}尚未完成。解决冲突并保存文件后执行 git ${op} --continue；只有确定要撤销这次操作时才执行 git ${op} --abort。`;
+  async function stage(target) {
+    const pending = await run(target, ["diff", "--check"]);
+    const unresolved = { code: 1, text: "文件里还有冲突标记，请先编辑解决冲突，再执行继续。" };
+    if (pending.text.includes("leftover conflict marker")) return unresolved;
+    const added = await run(target, ["add", "-A", "--", ".", ":(top,glob,exclude)qisuo-shots-*/chat-files/**"]);
+    if (added.code) return added;
+    // 暂存后再检查，既拦住已暂存的标记，也允许修正它们后再次继续。
+    const staged = await run(target, ["diff", "--cached", "--check"]);
+    return staged.text.includes("leftover conflict marker") ? unresolved : added;
+  }
+  async function perform(target, body) {
+    const op = await operation(target);
+    if (body.command === "status") {
+      const result = await run(target, ["status", "--short", "--branch"]);
+      if (op) result.text += "\n" + instruction(op);
+      return result;
+    }
+    if (body.command === "diff") return run(target, ["diff", "--", "."]);
+    if (body.command === "log") return run(target, ["log", "--oneline", "-10"]);
+    if (["rebase", "merge"].includes(body.command)) {
+      if (!["--continue", "--abort"].includes(body.action)) return { code: 1, text: "这里只支持 --continue 或 --abort，不接受其他变基/合并参数。" };
+      if (op !== body.command) return { code: 1, text: op ? instruction(op) : "当前没有待继续或撤销的变基/合并，请先执行 git status。" };
+      if (body.action === "--continue") { const added = await stage(target); if (added.code) return added; }
+      return run(target, [...identity, body.command, body.action]);
+    }
+    if (body.command === "commit") {
+      // 冲突处理中再说“提交”，应接着完成原操作，不制造一个悬在游离HEAD上的提交。
+      if (op) {
+        const added = await stage(target); if (added.code) return added;
+        const result = await run(target, [...identity, op, "--continue"]);
+        result.text = "检测到未完成的操作，本次提交用于继续" + (op === "rebase" ? "变基" : "合并") + "。\n" + result.text;
+        return result;
+      }
+      const message = String(body.message || "").trim();
+      if (!message || message.length > 200) return { code: 1, text: "提交说明不能为空，最多 200 字" };
+      const added = await stage(target); if (added.code) return added;
+      return run(target, [...identity, "commit", "-m", message]);
+    }
+    if (op) return { code: 1, text: instruction(op) };
+    if (body.command === "push") {
+      const branch = await run(target, ["symbolic-ref", "--quiet", "--short", "HEAD"]);
+      if (branch.code) return { code: 1, text: "当前处于游离HEAD，不能直接推送。请先执行 git status，完成未结束的操作。" };
+    }
+    if (!token) return { code: 1, text: "服务器还没有 GitHub 写入钥匙，请重新运行安装并按提示粘贴" };
+    return run(target, body.command === "pull" ? [...auth, "pull", "--rebase", "origin"] : [...auth, "push", "origin", "HEAD"]);
+  }
   const server = createServer(socket => socket.once("data", async chunk => {
     let body; try { body = JSON.parse(chunk.toString()); } catch { body = {}; }
-    const reply = (ok, text) => socket.end(JSON.stringify({ ok, text }));
+    const reply = (ok, text) => { if (!socket.destroyed) socket.end(JSON.stringify({ ok, text })); };
     if (body.secret !== secret || !allowed.has(body.command)) return reply(false, "Git 操作不允许");
-    const target = typeof body.cwd === "string"
-      ? roots.find(root => body.cwd === root || body.cwd.startsWith(root + "/"))
-      : cwd;
+    const target = typeof body.cwd === "string" ? roots.find(root => body.cwd === root || body.cwd.startsWith(root + "/")) : cwd;
     try {
       const current = realpathSync(body.cwd ?? cwd);
       if (!target || realpathSync(target) !== target || !(current === target || current.startsWith(target + "/"))) throw new Error();
     } catch { return reply(false, "请在当前聊天勾选的仓库目录执行 Git"); }
-    let args;
-    if (body.command === "status") args = ["status", "--short", "--branch"];
-    else if (body.command === "diff") args = ["diff", "--", "."];
-    else if (body.command === "log") args = ["log", "--oneline", "-10"];
-    else if (body.command === "commit") {
-      const message = String(body.message || "").trim();
-      if (!message || message.length > 200) return reply(false, "提交说明不能为空，最多 200 字");
-      // 临时附件可能落在其他仓库里，那里的 .gitignore 不一定知道栖所的临时目录。
-      const added = await run(target, ["add", "-A", "--", ".", ":(top,glob,exclude)qisuo-shots-*/chat-files/**"]);
-      if (added.code) return reply(false, added.text);
-      args = ["-c", "user.name=栖所 Codex", "-c", "user.email=codex@qisuo.local", "commit", "-m", message];
-    } else {
-      if (!token) return reply(false, "服务器还没有 GitHub 写入钥匙，请重新运行安装并按提示粘贴");
-      args = body.command === "pull" ? [...auth, "pull", "--rebase", "origin"] : [...auth, "push", "origin", "HEAD"];
-    }
-    const result = await run(target, args);
-    reply(!result.code, result.text || (result.code ? "Git 操作失败" : "完成"));
+    const mutating = !["status", "diff", "log"].includes(body.command);
+    if (mutating && changing) return reply(false, "上一条 Git 写入操作还没完成，请等它结束后重试。");
+    if (mutating) changing = true;
+    try { const result = await perform(target, body); reply(!result.code, result.text || (result.code ? "Git 操作失败" : "完成")); }
+    catch { reply(false, "Git 通道执行失败，请先检查 git status 后重试。"); }
+    finally { if (mutating) changing = false; }
   }));
   return new Promise((resolve, reject) => {
     server.once("error", reject);
