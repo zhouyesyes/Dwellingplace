@@ -2,6 +2,7 @@
 // 日常小票本身（挂在打印机下面的小票，和点开放大的小票是同一张；big 是放大版：全文不截断、字号取 2 倍）
 import { computed } from "vue";
 import { todayYmd } from "../../lib/dates.js";
+import DaySticker from "./DaySticker.vue";
 
 const props = defineProps({ data: Object, photo: String, big: Boolean });
 const MAX_LINES = 8;
@@ -14,7 +15,6 @@ const shown = computed(() => (props.big ? props.data.lines : props.data.lines.sl
 const hidden = computed(() => Math.max(0, props.data.lines.length - MAX_LINES));
 const anyTemp = computed(() => props.data.temps.some(t => t.mood));
 const quietLine = computed(() => (date.value === todayYmd() ? "今天也好好地过了" : "这一天，平平常常也很好"));
-const moodIcon = t => t.mood?.img;
 
 // 条形码：用 EAN 那套 7 格一位的码样，两头加护栏，纯装饰但是真能数
 const CODES = ["0001101", "0011001", "0010011", "0111101", "0100011", "0110001", "0101111", "0111011", "0110111", "0001011"];
@@ -41,7 +41,7 @@ const bars = computed(() => {
         <template v-if="anyTemp">
           <div data-ln class="ln tag"><span>心情</span></div>
           <div v-for="t in data.temps" :key="t.who" data-ln class="ln temp" :class="{ off: !t.mood }">
-            <img v-if="t.mood" :src="moodIcon(t)" alt="" draggable="false" />
+            <DaySticker v-if="t.mood" :name="'mood-' + t.mood.key" />
             <span v-else class="drop" />
             <b>{{ t.name }}</b>
             <em>{{ t.mood ? (t.text || t.mood.name) : "还没选" }}</em>
@@ -96,7 +96,7 @@ const bars = computed(() => {
 .tag { display: flex; align-items: center; gap: calc(var(--u) * .8); margin: var(--u) 0 calc(var(--u) * .4); letter-spacing: 2px; }
 .tag::before, .tag::after { content: ""; flex: 1; border-top: 1px dashed var(--ink-line); }
 .temp { display: flex; align-items: center; gap: calc(var(--u) * .6); line-height: calc(var(--u) * 2.1); }
-.temp img { width: calc(var(--u) * 1.8); height: calc(var(--u) * 1.8); object-fit: contain; flex: none; }
+.temp .day-sticker { width: calc(var(--u) * 1.8); height: calc(var(--u) * 1.8); object-fit: contain; flex: none; }
 .temp .drop { width: calc(var(--u) * 1.2); height: calc(var(--u) * 1.2); margin: 0 calc(var(--u) * .3); border: 1px dashed var(--ink-line); border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; flex: none; box-sizing: border-box; }
 .temp b { font-weight: 400; flex: none; }
 .temp em, .tide em, .plan em { font-style: normal; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

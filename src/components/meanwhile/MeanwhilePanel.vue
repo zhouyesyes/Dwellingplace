@@ -16,6 +16,7 @@ import Sheet from "../Sheet.vue";
 import ImageViewer from "../ImageViewer.vue";
 import TideHero from "./TideHero.vue";
 import MoodCard from "./MoodCard.vue";
+import DaySticker from "./DaySticker.vue";
 import TideCalendar from "./TideCalendar.vue";
 import RepeatPicker from "./RepeatPicker.vue";
 import TideImg from "./TideImg.vue";
@@ -262,7 +263,7 @@ function dropEdit() {
       <div class="slots">
         <button v-for="p in moods" :key="p.who" class="slot" :class="{ mine: p.who === ME, empty: !p.mood }" :disabled="!p.mood && (p.who !== ME || !canSet)" :style="{ '--c': p.color }" @click="tapSlot(p)">
           <span class="pic">
-            <img v-if="p.mood" :src="p.mood.img" :alt="p.mood.name" draggable="false" />
+            <DaySticker v-if="p.mood" :name="'mood-' + p.mood.key" :label="p.mood.name" />
             <span v-else class="ph">{{ p.who === ME && canSet ? "＋" : "…" }}</span>
           </span>
           <span class="who"><i />{{ p.name }}</span>
@@ -335,8 +336,8 @@ function dropEdit() {
     <Sheet :open="moodOpen" :title="selected && selected !== today ? `${dayLabel(selected)}的心情` : '今天的心情'" @close="moodOpen = false">
       <div class="mood-grid">
         <button v-for="m in MOODS" :key="m.key" class="mood" :class="{ on: moodKey === m.key }" @click="moodKey = m.key">
-          <img :src="m.img" :alt="m.name" draggable="false" />
-          <b>{{ m.name }}</b><small>{{ m.feel }}</small>
+          <DaySticker :name="'mood-' + m.key" :label="m.name" />
+          <b>{{ m.name }}</b><small v-if="m.name !== m.feel">{{ m.feel }}</small>
         </button>
       </div>
       <input v-model="moodLine" class="input" maxlength="30" placeholder="一句状态（可以不写）" />
@@ -358,7 +359,7 @@ function dropEdit() {
       <div class="quick">
         <span class="lab">顺便记今天的心情</span>
         <div class="q-row">
-          <button v-for="m in MOODS" :key="m.key" class="q" :class="{ on: quickMood === m.key }" :aria-label="m.name" @click="quickMood = quickMood === m.key ? '' : m.key"><img :src="m.img" alt="" draggable="false" /></button>
+          <button v-for="m in MOODS" :key="m.key" class="q" :class="{ on: quickMood === m.key }" :aria-label="m.name" @click="quickMood = quickMood === m.key ? '' : m.key"><DaySticker :name="'mood-' + m.key" /></button>
         </div>
       </div>
       <div class="sheet-act"><button class="btn" :disabled="!canPost" @click="post">贴上去</button></div>
@@ -473,7 +474,7 @@ function dropEdit() {
 .slot:disabled { opacity: 1; }
 .slot.mine:not(:disabled) { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--c) 60%, transparent), 0 3px 10px rgba(80, 70, 50, .06); }
 .slot .pic { width: 56px; height: 56px; display: grid; place-items: center; }
-.slot .pic img { width: 100%; height: 100%; object-fit: contain; }
+.slot .pic .day-sticker { width: 100%; height: 100%; object-fit: contain; }
 .slot .ph { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; border: 1.5px dashed var(--text-3); color: var(--text-3); font-size: 1.1rem; }
 .slot .who { display: flex; align-items: center; gap: 5px; font-size: .74rem; font-weight: 600; max-width: 100%; }
 .slot .who i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; }
@@ -535,10 +536,10 @@ function dropEdit() {
 
 
 /* 弹层里 */
-.mood-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 4px 0 12px; }
+.mood-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 4px 0 12px; }
 .mood { border: 1.5px solid transparent; border-radius: 14px; background: var(--card-2); padding: 6px 2px 6px; display: flex; flex-direction: column; align-items: center; gap: 0; color: var(--text); }
 .mood.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card-2)); }
-.mood img { width: 100%; max-width: 52px; aspect-ratio: 1; object-fit: contain; }
+.mood .day-sticker { width: 100%; max-width: 52px; aspect-ratio: 1; object-fit: contain; }
 .mood b { font-size: .72rem; font-weight: 600; margin-top: 2px; }
 .mood small { font-size: .62rem; color: var(--text-3); }
 .sheet-act { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
@@ -555,7 +556,7 @@ function dropEdit() {
 .q-row { display: flex; gap: 4px; margin-top: 6px; overflow-x: auto; padding-bottom: 4px; }
 .q { flex: none; width: 40px; height: 40px; padding: 2px; border-radius: 12px; border: 1.5px solid transparent; background: var(--card-2); }
 .q.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--card-2)); }
-.q img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.q .day-sticker { width: 100%; height: 100%; object-fit: contain; display: block; }
 .hint { margin: 0 0 10px; font-size: .78rem; color: var(--text-3); line-height: 1.6; }
 .plan-add { display: flex; gap: 8px; }
 .plan-add .input { flex: 1; min-width: 0; }

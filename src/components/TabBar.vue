@@ -10,7 +10,7 @@ defineProps({ active: String });
 const tabs = [
   // tilt：有两个随手歪一点，不是每个都歪
   { key: "home", to: "/", img: home, label: "Home", tilt: 0 },
-  { key: "record", to: "/record", img: record, label: "Record", tilt: -9 },
+  { key: "record", to: "/record", img: record, label: "Days", tilt: -9 },
   { key: "bench", to: "/bench", img: bench, label: "Bench", tilt: -4 },
   { key: "memory", to: "/memory", img: memory, label: "Memory", tilt: 10 },
   { key: "settings", to: "/settings", img: settings, label: "Settings", tilt: 0 },

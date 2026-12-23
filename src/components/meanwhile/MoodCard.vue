@@ -3,6 +3,7 @@
 import { computed } from "vue";
 import { whoInfo, dayLabel } from "../../lib/meanwhile.js";
 import { todayYmd } from "../../lib/dates.js";
+import DaySticker from "./DaySticker.vue";
 
 const props = defineProps({ card: Object, me: String, canEdit: Boolean });
 const emit = defineEmits(["close", "edit"]);
@@ -16,9 +17,9 @@ const dayText = computed(() => (props.card && props.card.date !== todayYmd() ? d
       <div v-if="card" class="mc-back" @click.self="emit('close')">
         <div class="mc" :style="{ '--c': info.color }" role="dialog" :aria-label="`${info.name}的心情`">
           <button class="x" aria-label="关闭" @click="emit('close')">×</button>
-          <img :src="card.mood.img" :alt="card.mood.name" draggable="false" />
+          <DaySticker :name="'mood-' + card.mood.key" :label="card.mood.name" />
           <p class="who"><i />{{ info.name }}<small>{{ dayText }}</small></p>
-          <p class="nm">{{ card.mood.name }}<small>{{ card.mood.feel }}</small></p>
+          <p class="nm">{{ card.mood.name }}<small v-if="card.mood.name !== card.mood.feel">{{ card.mood.feel }}</small></p>
           <p class="say" :class="{ none: !card.text }">{{ card.text || "没有写话" }}</p>
           <button v-if="card.who === me && canEdit" class="edit" @click="emit('edit')">改一改</button>
         </div>
@@ -30,7 +31,7 @@ const dayText = computed(() => (props.card && props.card.date !== todayYmd() ? d
 <style scoped>
 .mc-back { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: rgba(20, 24, 34, .38); font-family: var(--font); }
 .mc { position: relative; width: min(300px, 100%); padding: 22px 22px 20px; border-radius: 26px; text-align: center; color: var(--text); background: color-mix(in srgb, var(--c) 10%, var(--card)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 30%, transparent), 0 18px 44px rgba(30, 40, 60, .28); }
-.mc img { display: block; width: 132px; height: 132px; margin: 4px auto 6px; object-fit: contain; }
+.mc .day-sticker { display: block; width: 132px; height: 132px; margin: 4px auto 6px; object-fit: contain; }
 .who { margin: 0; display: flex; justify-content: center; align-items: center; gap: 6px; font-size: .86rem; font-weight: 600; }
 .who i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 .who small, .nm small { font-size: .72rem; font-weight: 400; color: var(--text-3); }

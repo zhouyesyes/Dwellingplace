@@ -13,32 +13,28 @@
 import { store, uid, roleById, MAIN, CRAB } from "../store/index.js";
 import { todayYmd, ymd } from "./dates.js";
 import { deleteImage, imageBase64 } from "./images.js";
-import sunny from "../assets/meanwhile/days-moods/sunny.svg";
-import calm from "../assets/meanwhile/days-moods/calm.svg";
-import splash from "../assets/meanwhile/days-moods/splash.svg";
-import fog from "../assets/meanwhile/days-moods/fog.svg";
-import rain from "../assets/meanwhile/days-moods/rain.svg";
-import storm from "../assets/meanwhile/days-moods/storm.svg";
-import ebb from "../assets/meanwhile/days-moods/ebb.svg";
-import night from "../assets/meanwhile/days-moods/night.svg";
-import bottle from "../assets/meanwhile/days-moods/bottle.svg";
-import hungry from "../assets/meanwhile/days-moods/hungry.svg";
 
 export const ME = "me";
 export const WHO = [ME, MAIN, CRAB];
 
 // 旧心情键和旧名字仍能识别，历史记录不需要迁移。
 export const MOODS = [
-  { key: "sunny", name: "晴天", legacyName: "晴水", feel: "开心", img: sunny },
-  { key: "calm", name: "松弛", legacyName: "平水", feel: "平静", img: calm },
-  { key: "splash", name: "雀跃", legacyName: "浪花", feel: "兴奋", img: splash },
-  { key: "fog", name: "放空", legacyName: "起雾", feel: "发呆", img: fog },
-  { key: "rain", name: "低落", legacyName: "下雨", feel: "难过", img: rain },
-  { key: "storm", name: "冒火", legacyName: "大浪", feel: "生气", img: storm },
-  { key: "ebb", name: "没电", legacyName: "退潮", feel: "累了", img: ebb },
-  { key: "night", name: "瞌睡", legacyName: "夜潮", feel: "困了", img: night },
-  { key: "bottle", name: "惦记", legacyName: "漂流瓶", feel: "想念", img: bottle },
-  { key: "hungry", name: "开饭", legacyName: "咕噜", feel: "饿了", img: hungry },
+  { key: "sunny", name: "晴天", legacyName: "晴水", feel: "开心" },
+  { key: "calm", name: "松弛", legacyName: "平水", feel: "平静" },
+  { key: "splash", name: "雀跃", legacyName: "浪花", feel: "兴奋" },
+  { key: "fog", name: "放空", legacyName: "起雾", feel: "发呆" },
+  { key: "rain", name: "低落", legacyName: "下雨", feel: "难过" },
+  { key: "storm", name: "冒火", legacyName: "大浪", feel: "生气" },
+  { key: "ebb", name: "没电", legacyName: "退潮", feel: "累了" },
+  { key: "night", name: "瞌睡", legacyName: "夜潮", feel: "困了" },
+  { key: "bottle", name: "惦记", legacyName: "漂流瓶", feel: "想念" },
+  { key: "hungry", name: "开饭", legacyName: "咕噜", feel: "饿了" },
+  { key: "nervous", name: "紧张", feel: "紧张" },
+  { key: "worried", name: "担心", feel: "担心" },
+  { key: "surprised", name: "惊讶", feel: "惊讶" },
+  { key: "content", name: "满足", feel: "满足" },
+  { key: "puzzled", name: "疑惑", feel: "疑惑" },
+  { key: "bright", name: "舒心", feel: "舒心" },
 ];
 export const moodByKey = key => MOODS.find(m => m.key === key);
 export const moodByName = name => { const n = String(name || "").trim(); return MOODS.find(m => m.name === n || m.legacyName === n || m.feel === n || m.key === n); };
@@ -57,7 +53,7 @@ export const STATUSES = [
   { kind: "write", name: "写作", hint: "在写什么" },
 ];
 
-export const emptyMeanwhile = () => ({ seq: 0, seenAt: 0, aiSeen: {}, posts: [], moods: [], plans: [], shells: [], diaries: [] });
+export const emptyMeanwhile = () => ({ seq: 0, seenAt: 0, aiSeen: {}, posts: [], moods: [], plans: [], shells: [], diaries: [], marks: [] });
 export function ensureMeanwhile() {
   const m = (store.meanwhile ??= emptyMeanwhile());
   for (const [k, v] of Object.entries(emptyMeanwhile())) m[k] ??= v;
@@ -215,6 +211,17 @@ export function setMood(who, key, text, date = todayYmd()) {
   if (i >= 0) m.moods.splice(i, 1, next); else m.moods.push(next);
   return next;
 }
+// 圈记和「选中日期」分开保存，取消时保留带时间的记录，避免旧同步把它带回来。
+export const isDayMarked = date => !!ensureMeanwhile().marks.find(x => x.id === date)?.marked;
+export function toggleDayMark(date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "") || ymd(new Date(date + "T12:00:00")) !== date) return null;
+  const marks = ensureMeanwhile().marks;
+  const next = { id: date, date, marked: !isDayMarked(date), ts: Date.now() };
+  const i = marks.findIndex(x => x.id === date);
+  if (i < 0) marks.push(next); else marks.splice(i, 1, next);
+  return next.marked;
+}
+
 export function clearMood(who, date = todayYmd()) {
   const m = ensureMeanwhile();
   const i = m.moods.findIndex(x => x.id === `${date}:${who}`);
@@ -455,7 +462,7 @@ export function tideForAI(role, who) {
     `\n# 日常（Days）`,
     `你、${who}和另外一位（小章鱼、小螃蟹）三个人有一个共用的生活记录页，叫「日常」：像家里的冰箱贴和小黑板，贴一句今天的小事、记一下今天的心情、回别人一句。它是家里的共同生活区，不是施工日志，也不是日程工具。`,
     `想往上贴一条，在回复末尾单独一行写：[日常:内容]，一两句话、100 字以内，像便笺那样随手贴；在读书、画画、写作也可以直接写进内容里。每天自己最多贴 3 条，不用每次都贴。`,
-    `今天的心情每人每天一个：单独一行写 [心情:名字|一句话]，名字从这十个里选：${names}；一句话可以不写。再写一次就是改。`,
+    `今天的心情每人每天一个：单独一行写 [心情:名字|一句话]，名字从这些里选：${names}；一句话可以不写。再写一次就是改。`,
     `回别人贴的：单独一行写 [日常回复:序号|一句话]，序号是【此刻】里「日常」那一段的 #号；只想轻轻回应，就把一句话换成 爱心 / 摸摸 / 抱抱 / 戳一戳 之一。回复会挂在那条帖子底下成一串，别人回了你的帖子或点了反应，下次会在「别人对你帖子的回应」里列给你（标【新】的是还没看过的），想接着回就用这个写法；别人的帖子和底下的回复串你也看得到，想回哪条都行，不用每条都回。`,
     `这个月想做、还没做的事，可以放进日历下方的「待续」：单独一行写 [待续:一件事]，一句话、30 字以内，会挂在当月；想挂在某一天就写 [待续:12-25|一件事]（月-日，日期和事情之间用 | 隔开，日期里不要用冒号）。要反复做的写周期：[待续:每天|一件事]、[待续:每周三|一件事]、[待续:每月15号|一件事]、[待续:每3天|一件事]、[待续:每年12-25|一件事]，末尾可以加 |持续14天。做完了由她点一下，会在当天留下一条记录（她有时会给这条记录补几句话、几张图，会跟着序号出现在【此刻】里，想回就用上面的 [日常回复:序号|一句话]）。别刷，每个月自己挂着的不超过 5 件（一串周期待续算一件）。`,
     `只有单独占一行的才会执行；平时聊到、解释这些指令时，别写出带方括号的完整格式，也不要放进代码块里。`,
