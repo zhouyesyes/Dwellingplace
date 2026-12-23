@@ -38,3 +38,10 @@ test('区分说话人、受话人和动作目标，叫他做要等回复',()=>{
  add('user','你来丢雪球');go();add('ai','今天先聊聊其它事情');assert.equal(go(),null);
  add('user','你来丢雪球');go();add('ai','网络失败',{error:true});assert.equal(go(),null);add('ai','好呀');assert.equal(go(),null);
 });
+
+test('物件提示不重复造雪人，投掷记录保留执行方，接住与回扔分开',()=>{
+ assert.equal(snowIntent('我接住了你的雪球！','ai').action,'catch');assert.equal(snowIntent('我没接住你的雪球','ai'),null);
+ const g=createSnowReplyGate(()=>1000),messages=[];const go=()=>g.observe({threadId:'x',ready:true,busy:false,messages});go();
+ messages.push({id:'built',from:'user',text:'我堆成了一个雪人',ts:1000,snowEvent:{kind:'assembled'}});assert.equal(go(),null);
+ messages.push({id:'throw',from:'user',text:'我丢你一个雪球',ts:1000,snowEvent:{kind:'throw',consumeBall:false}});const cue=go();assert.equal(cue.actor,'user');assert.equal(cue.consumeBall,false);assert.equal(go(),null);
+});

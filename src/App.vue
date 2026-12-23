@@ -1,4 +1,5 @@
 <script setup>
+import "./lib/snowDelivery.js";
 import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { exitPage, useSwipeBack } from "./lib/nav.js";

@@ -12,6 +12,7 @@ import { stopGroup, GROUP_TAIL } from "../lib/groupChat.js";
 import GroupAvatar from "../components/GroupAvatar.vue";
 import { tailFrom, chatTokens, fmtTok, snapshotSum } from "../lib/budget.js";
 import PetDock from "../components/pet/PetDock.vue";
+import {sendSnowEvent} from '../lib/snowDelivery.js';
 import WinterPlayground from "../components/pet/WinterPlayground.vue";
 import { petForThread } from "../lib/pet.js";
 import SumVersions from "../components/memory/SumVersions.vue";
@@ -140,8 +141,23 @@ const petWork = computed(() => {
   }
   return last?.from === "ai" && last.error ? "error" : null;
 });
+const snowRecipientOpen=ref(false),snowSending=ref(false);
+const snowRecipients=computed(()=>isGroup?store.roles.filter(r=>(thread.value?.members||[MAIN,CRAB]).includes(r.id)):store.roles);
+function saveWinterState(value){if(thread.value){thread.value.snowPlay=value;}}
+async function chooseSnowRecipient(recipient){
+ if(snowSending.value)return;snowSending.value=true;
+ try{
+  const source=thread.value;
+  const target=isGroup?thread.value:(recipient.id===role.value.id?thread.value:threadsOf(recipient.id).find(t=>t.id===recipient.lastThreadId)||threadsOf(recipient.id)[0]||createThread(recipient.id));
+  await loadMessages(target.id);snowRecipientOpen.value=false;
+  if(target.id!==threadId.value){if(draft.value||attachments.value.length||quoting.value){source.winterDraft={text:draft.value,attachments:[...attachments.value],quote:quoting.value};await flushStore();}await router.replace(`/chat/${recipient.id}/${target.id}`);await nextTick();await nextTick();}
+  await sendSnowEvent(target,{kind:'throw',targetId:recipient.id,name:recipient.name,sourceThreadId:source.id});toast(`雪球已送到${recipient.name}的对话里`);
+ }catch(e){toast('雪球没有发出去：'+(e.message||'请稍后重试'));}finally{snowSending.value=false;}
+}
+async function recordSnowman(){if(!thread.value)return;try{await sendSnowEvent(thread.value,{kind:'assembled'},false);}catch(e){toast('雪人已保留，聊天提示保存失败，请稍后重试');}}
 const winterActive = ref(false);
 const winterEnabled = computed(() => store.settings.appearance?.theme === 'christmas');
+watch(winterEnabled,on=>{if(!on)snowRecipientOpen.value=false});
 const selectedPet = computed(() => petForThread(thread.value, role.value?.id));
 const bgUrl = useImage(() => thread.value?.bg);
 
@@ -165,6 +181,7 @@ async function openThread(id) {
     scrollToBottom(true);
     settleAtBottom();
   }
+  if(thread.value.winterDraft){const saved=thread.value.winterDraft;draft.value=saved.text||'';attachments.value=saved.attachments||[];quoting.value=saved.quote||null;delete thread.value.winterDraft;nextTick(autoGrow);}
   openingThread.value = false;
 }
 
@@ -1198,7 +1215,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     <button v-if="win" class="latest-btn" @click="backToLatest">回到最新 ↓</button>
 
     <div ref="dock" v-show="!selecting" class="chat-dock">
-      <WinterPlayground v-if="winterEnabled" :work="petWork" :thread-id="threadId" :ready="!!thread && !openingThread" :busy="busy" :messages="messages" :kind="selectedPet || (role.id === CRAB ? 'crab' : 'octopus')" @active="winterActive=$event" />
+      <WinterPlayground v-if="winterEnabled" :state="thread?.snowPlay" @state="saveWinterState" @request-throw="snowRecipientOpen=true" @assembled="recordSnowman" :work="petWork" :thread-id="threadId" :ready="!!thread && !openingThread" :busy="busy" :messages="messages" :kind="selectedPet || (role.id === CRAB ? 'crab' : 'octopus')" @active="winterActive=$event" />
       <footer class="composer">
       <PetDock v-if="selectedPet && !winterActive" :key="selectedPet" :kind="selectedPet" :work="petWork" />
       <div v-if="attachments.length" class="pending-atts">
@@ -1231,6 +1248,9 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     </footer>
     </div>
 
+    <Sheet :open="snowRecipientOpen" title="把雪球扔给谁？" @close="snowRecipientOpen=false">
+      <button v-for="recipient in snowRecipients" :key="recipient.id" class="list-row snow-recipient" :disabled="snowSending" @click="chooseSnowRecipient(recipient)"><Avatar :img="recipient.avatar" :name="recipient.name" :color="recipient.color" :size="32"/>{{recipient.name}}</button>
+    </Sheet>
     <!-- 多选：底下换成「取消 / 分享」 -->
     <div v-if="selecting" class="sel-bar">
       <button class="btn soft" @click="cancelSel">取消</button>
@@ -1685,4 +1705,8 @@ textarea::placeholder { color: var(--text-3); font-weight: 400; font-size: 0.93r
 .edit-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
 .sum-meta { margin: 0 0 10px; font-size: .78rem; color: var(--text-3); }
 .sum-tip { margin: 10px 2px 0; font-size: .74rem; line-height: 1.7; color: var(--text-3); }
+</style>
+
+<style scoped>
+.snow-recipient{display:flex;align-items:center;gap:10px}
 </style>

@@ -202,7 +202,8 @@ export function buildSystem(role, messages, { wake = false, mail = false, group 
       `用法：写完这一条，在最后单独一行写 [续发:秒数]（1 到 30 秒）。这条会先发出去，过那么久你会再收到一次提醒，那时再写下一条（看到 ${who} 已经回了就先回 ${who}）。`,
       `一轮最多续发 ${FOLLOW_MAX} 次，平常一次都不用；每续发一次都要多花一次请求，别为了分气泡用它（分气泡空一行就行）。`,
     ].join("\n"),
-    !mail && !wake && store.settings.appearance?.theme === 'christmas' ? `\n# 页面已有的圣诞雪地互动\n聊天输入框上方常驻雪地，${who}是红围巾小雪团，你是戴圣诞帽围巾的章鱼或螃蟹桌宠。页面已经实现堆雪人、丢雪球和打雪仗，不需要你生成代码、HTML卡片或调用工具来实现。对方让你玩时，自然回应并明确描述自己的动作，例如“好呀，我来堆个雪人”“接招，我丢你一个雪球”，前端会在回复完成后让你的角色行动。对方说“我来丢雪球”则是对方角色行动；只有一起玩才说“我们一起堆雪人”。除非对方明确要求写代码或制作新游戏，否则不要把玩雪请求理解成编程任务。不想玩可以自然拒绝，不必为了动画假装同意。` : "",
+    !mail && !wake && store.settings.appearance?.theme === 'christmas' ? `\n# 页面已有的圣诞雪地互动\n聊天输入框上方常驻雪地，${who}是红围巾小雪团，你是戴圣诞帽围巾的章鱼或螃蟹桌宠。页面已经实现堆雪人、丢雪球和打雪仗，不需要你生成代码、HTML卡片或调用工具来实现。对方让你玩时，自然回应并明确描述自己的动作，例如“好呀，我来堆个雪人”“接招，我丢你一个雪球”，前端会在回复完成后让你的角色行动。对方说“我来丢雪球”则是对方角色行动；只有一起玩才说“我们一起堆雪人”。带【雪地互动】的消息是页面已经发生并保存的真实动作，和对方可见聊天提示完全一致。收到雪球时可以自然描述“我接住了你的雪球”、躲开或回扔，不必写代码；没有实际回应前不要假定自己已接住。已经堆好的雪人不会因为点击或动画结束消失。除非对方明确要求写代码或制作新游戏，否则不要把玩雪请求理解成编程任务。不想玩可以自然拒绝，不必为了动画假装同意。` : "",
+    !mail && !wake && store.settings.appearance?.theme === 'christmas' && thread?.snowPlay ? `当前共同雪地里有${thread.snowPlay.balls?.length||0}个可滚动雪球，雪人已叠${thread.snowPlay.stack?.length||0}层。它们保存在这条对话里，动画结束也不会删除；以最新聊天中的雪地互动记录为准。` : "",
     `想给${who}做小游戏、小卡片、小动画时，可以写一段完整的 \`\`\`html 代码（单个文件，样式和脚本都写在里面），聊天里会变成一张能点开玩的卡片。`,
     `想针对${who}说过的某一句来回，可以在回复的最开头写 [引用:那句话里的几个字]，会显示成引用那句。偶尔用，不用每次都引用。`,
     solo(role)
@@ -1320,20 +1321,20 @@ export async function resumeCodexChat(thread) {
 
 // reply=false：只发出去，先不让 TA 回（可以连着发好几条，再点「让 TA 回复」）
 // hug：抱一下 TA（显示成一个小拥抱，TA 看到的是这句话）
-export async function sendMessage(thread, text, attachments = [], { reply = true, hug = false, quote = null, poke = false, speaker = null, share = null } = {}) {
+export async function sendMessage(thread, text, attachments = [], { reply = true, hug = false, quote = null, poke = false, speaker = null, share = null, snowEvent = null } = {}) {
   // 他正在续发：她说话了就别接着自说自话，停下来（已经发出去的留着），先听她的
   if (following[thread.id]) {
     following[thread.id].cancel();
     while (generating[thread.id]) await new Promise(r => setTimeout(r, 50));
   }
-  if (thread.group) await stopGroup(thread); // 群里正轮着说话：她说话了就先停下，听她的
+  if (thread.group) await stopGroup(thread); // 沿用用户发言的收束轮次，防止群聊换分支盖掉新的动作提示
   const all = await loadMessages(thread.id);
   const role = roleById(thread.roleId);
   thread.sel ??= {};
   if (!all.some(m => m.from === "user")) thread.title = (text || (share ? share.title : "图片")).slice(0, 16);
   const path = pathOf(thread, all);
   const parent = path.length ? path[path.length - 1].id : ROOT;
-  const m = { id: uid(), parentId: parent, from: "user", text, attachments, ts: Date.now(), ...(poke ? { poke: "user" } : {}), ...(hug ? { hug: true } : {}), ...(quote ? { quote } : {}), ...(share ? { share } : {}) };
+  const m = { id: uid(), parentId: parent, from: "user", text, attachments, ts: Date.now(), ...(snowEvent ? { snowEvent } : {}), ...(poke ? { poke: "user" } : {}), ...(hug ? { hug: true } : {}), ...(quote ? { quote } : {}), ...(share ? { share } : {}) };
   all.push(m);
   if (!thread.mail && text) petHears(text); // 桌宠：夸他、撒娇，他会开心或害羞一下
   thread.sel[parent] = m.id;

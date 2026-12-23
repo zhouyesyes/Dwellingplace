@@ -18,6 +18,7 @@ export function snowIntent(text,from='ai') {
   }
   return {mode:/堆|build/i.test(match[0])?'build':'fight',actor,waitForReply:from==='user'&&actor==='peer'};
  }
+ if(from==='ai'&&!/不|没|别/.test(source)&&/接住(?:了)?(?:你(?:的)?|这[个只]|那[个只])?(?:小)?雪球/.test(source))return{mode:'fight',actor:'peer',action:'catch'};
  return null;
 }
 export function snowCue(text){return snowIntent(text)?.mode||null;}
@@ -33,7 +34,8 @@ export function createSnowReplyGate(now=()=>Date.now()) {
   if(user?.id){
    seen.add(user.id);request=null;
    if(!user.error&&!user.pending&&Number.isFinite(user.ts)&&user.ts>=since){
-    const intent=snowIntent(user.text,'user');
+    if(user.snowEvent?.kind==='assembled')return null;
+    const intent=user.snowEvent?.kind==='throw'?{mode:'fight',actor:'user',consumeBall:user.snowEvent.consumeBall!==false&&(!user.snowEvent.sourceThreadId||user.snowEvent.sourceThreadId===threadId)}:snowIntent(user.text,'user');
     if(intent?.waitForReply)request=intent;
     else if(intent)return{...intent,messageId:user.id,from:'user'};
    }
