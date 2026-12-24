@@ -16,6 +16,7 @@ import { nowForAI, gapForAI } from "./time.js";
 import { CAL_TAG_RE, applyCalendarTags } from "./calendarTags.js";
 import { MEM_TAG_RE, memoryForAI, applyMemoryTags, suggestRule, takeSuggestions, recalledForAI, recallCards } from "./memoryTags.js";
 import { searchEnabled, relaySearch, formatResults } from "./search.js";
+import { orientationForAI } from "./roleOrientation.js";
 import { petReferenceHint, petReferenceQuery } from "./petReference.js";
 import { recallForAI } from "./recall.js";
 import { pixelStickerRE, pixelStickerHelp, parsePixels, drawPixels } from "./pixelSticker.mjs";
@@ -234,6 +235,7 @@ export function buildSystem(role, messages, { wake = false, mail = false, group 
     ttsReady() ? `\n# 语音消息\n想用声音说的时候，单独一行写 [语音:要说的话]，会变成一条你声音的语音消息。一两句就好，偶尔用，平常还是打字。` : "",
     imageReady() && !wake ? `\n# 画画\n想给${who}画一张图（${who}想要、或者你想送一张），单独一行写 [画:画面描述]，系统会画出来发过去。描述写具体：画什么、什么风格、什么颜色和气氛。一次最多一张，别频繁画。` : "",
     hasXinchao(role) ? xinchaoMemoryForAI(role, who) : memoryForAI(role, who, { wake }),
+    orientationForAI(role, thread, { apiOnly: wake }),
     wake ? "" : petReferenceHint(role),
     `\n# 记在此刻\n最新消息前面的【此刻】里有最近 24 小时的事（来往的信、读过的书、你自己记的小事），时间写的是「多久以前」。\n${momentRule(who)}`,
     hasXinchao(role) || wake ? "" : [ // 醒来时（中转那边）翻不了

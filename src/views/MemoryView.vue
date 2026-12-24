@@ -4,6 +4,7 @@
 //   Drawers：其他的资料（聊天摘要、此刻、板块记忆、来往的信、共读共写）叠成一叠文件夹，平时合着
 //   Scenes：场景记忆，共读、共写里才带的
 // 「看看发给他的」、记忆体检、整理建议、设置、说明书都收在右边的 ⋯ 里
+import OrientationEditor from "../components/pet/OrientationEditor.vue";
 import { referenceOf } from "../lib/petReference.js";
 import { chatPreview, summarizeThread, describeError, meName } from "../lib/chat.js";
 import { toast } from "../lib/toast.js";
@@ -241,6 +242,7 @@ const tint = c => `color-mix(in srgb, ${c} 14%, var(--card))`;
 
 // ---------- 查看 ----------
 const viewing = ref(null);
+const orientationRole = ref(null);
 
 // ---------- 新建 / 编辑 ----------
 const draft = ref(null);
@@ -253,6 +255,7 @@ function newCard() {
 }
 function editCard(m) {
   viewing.value = null;
+  if(m.orientationCard){orientationRole.value=roleById(m.roleId);return;}
   draft.value = { ...m, cat: m.cat || "", _tags: (m.tags || []).join("，"), _isNew: false };
 }
 async function changeImg() {
@@ -457,6 +460,7 @@ function remove() {
       </template>
     </Sheet>
 
+    <OrientationEditor :open="!!orientationRole" :role="orientationRole" @close="orientationRole=null"/>
     <!-- 查看 -->
     <Sheet :open="!!viewing" @close="viewing = null">
       <template v-if="viewing">

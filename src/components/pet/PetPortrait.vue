@@ -7,6 +7,9 @@ import { petForThread } from '../../lib/pet.js';
 import { moodOf, moodByKey } from '../../lib/meanwhile.js';
 import { momentsOf, momentText } from '../../lib/moment.js';
 import { todayYmd } from '../../lib/dates.js';
+import { orientationFacts } from "../../lib/roleOrientation.js";
+import OrientationEditor from "./OrientationEditor.vue";
+import Icon from "../Icon.vue";
 import PixelPet from './PixelPet.vue';
 const props = defineProps({ role:Object, thread:Object, work:String, working:Boolean });
 const selected = computed(() => petForThread(props.thread, props.role?.id));
@@ -18,9 +21,10 @@ const now = ref(Date.now()), preview = ref(null), stage = ref(null), shown = ref
 const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)'), reduced = ref(reducedQuery.matches);
 const animated = computed(() => shown.value && foreground.value && !reduced.value);
 const mood = computed(() => { void now.value; return moodOf(props.role?.id, todayYmd()); });
-const moodText = computed(() => mood.value ? [moodByKey(mood.value.key)?.name || mood.value.key, mood.value.text].filter(Boolean).join(' · ') : '今天还没记心情');
+const moodText = computed(() => mood.value ? [moodByKey(mood.value.key)?.name || mood.value.key, mood.value.text].filter(Boolean).join(' · ') : '');
+const orientation = computed(()=>orientationFacts(props.role,props.thread));
+const editingOrientation = ref(false);
 const moments = computed(() => { void now.value; return momentsOf(props.role?.id).slice(-3); });
-const activity = computed(() => ({think:'正在想怎么回复',type2:'正在回复你',type4:'正在认真写回复',tool:'正在使用工具',error:'上一条回复遇到了问题'}[props.work] || (props.working ? '等下一段回复' : '没有进行中的回复')));
 const state = computed(() => props.work || (props.working ? 'wait' : preview.value || ({night:'m-night',ebb:'m-ebb'}[mood.value?.key]) || 'idle'));
 let clock, wander, reset, observer, lastAction = '';
 function clearPreview() { clearTimeout(reset); preview.value = null; }
@@ -62,10 +66,15 @@ onBeforeUnmount(() => { clearInterval(clock); clearTimeout(wander); clearTimeout
    </div>
    <span class="portrait-caption">{{ holiday ? '圣诞帽 · 围巾' : '日常轻装' }}</span>
   </div>
-  <div class="portrait-now"><div class="now-heading"><span>RIGHT NOW</span><span v-if="!selected" class="pet-hidden">桌宠未显示</span></div>
-   <dl><div><dt>状态</dt><dd>{{ activity }}</dd></div><div><dt>心情</dt><dd>{{ moodText }}</dd></div><div v-if="role.signature"><dt>签名</dt><dd>{{ role.signature }}</dd></div></dl>
-   <ul v-if="moments.length" class="portrait-moments" aria-label="小机记在此刻的小事"><li v-for="moment in moments" :key="moment.id">{{ momentText(moment) }}</li></ul>
-  </div>
+  <article class="portrait-now" aria-label="此刻定位记忆卡片"><header class="now-heading"><span>RIGHT NOW</span><button class="orientation-edit" aria-label="编辑此刻定位" @click="editingOrientation=true"><Icon name="edit" :size="14"/></button></header>
+   <h3 class="orientation-name">{{ orientation.name }}</h3>
+   <p v-if="orientation.companion" class="orientation-companion">在栖所，和 {{ orientation.companion }} 一起。</p>
+   <dl><div><dt>模型</dt><dd>{{ orientation.model }}</dd></div><div><dt>通道</dt><dd>{{ orientation.mode }}</dd></div><div v-if="orientation.form"><dt>模样</dt><dd>{{ orientation.form }} · {{ orientation.outfit }}<span v-if="!selected">（聊天中隐藏）</span></dd></div><div v-if="moodText"><dt>心情</dt><dd>{{ moodText }}</dd></div></dl>
+   <p v-if="orientation.note" class="orientation-anchor">{{ orientation.note }}</p>
+   <p v-if="role.signature" class="orientation-signature">{{ role.signature }}</p>
+   <div v-if="moments.length" class="orientation-moments"><span>ON MY MIND</span><ul class="portrait-moments" aria-label="小机记在此刻的小事"><li v-for="moment in moments" :key="moment.id">{{ momentText(moment) }}</li></ul></div>
+  </article>
+  <OrientationEditor :open="editingOrientation" :role="role" @close="editingOrientation=false"/>
   <p class="portrait-reference" role="status">{{ petReferenceStatus.saving[role.id] ? '正在保存形象参考…' : petReferenceStatus.errors[role.id] ? '形象图片暂未保存' : savedReference ? savedReference.access==='pinned' ? '形象说明已常驻 · 图片按需读取' : savedReference.petReference.pinSkipped==='full' ? '常驻已满 · 形象参考保存在记忆中' : '形象参考已存入记忆 · 图片按需读取' : '' }}</p>
  </section>
 </template>
@@ -87,7 +96,15 @@ onBeforeUnmount(() => { clearInterval(clock); clearTimeout(wander); clearTimeout
 .winter .spark-one {background:#bda16c;}.winter .spark-two {background:#b96f59;}
 .wandering {animation:portrait-stroll 3.2s ease-in-out both;}
 @keyframes portrait-stroll {0%,100%{transform:translateX(0)}45%{transform:translateX(-24px)}70%{transform:translateX(12px)}}
-.portrait-now {padding:12px 1px 14px;border-bottom:1px solid var(--shell-line);}
+.portrait-now {margin-top:14px;padding:13px 14px 15px;border:1px solid var(--shell-line);border-radius:12px;background:color-mix(in srgb,var(--card) 64%,var(--shell-paper));}
+.orientation-edit {display:grid;place-items:center;width:28px;height:28px;margin:-7px -7px -7px 0;border:0;border-radius:50%;background:transparent;color:var(--shell-muted);}
+.orientation-name {margin:13px 0 0;font-size:14px;font-weight:500;overflow-wrap:anywhere;}
+.orientation-companion {margin:5px 0 0;font-size:10px;line-height:1.7;color:var(--shell-muted);}
+.orientation-anchor {margin:12px 0 0;padding-top:11px;border-top:1px dashed var(--shell-line);font-size:12px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere;}
+.orientation-signature {margin:10px 0 0;font-size:10px;line-height:1.8;color:var(--shell-muted);overflow-wrap:anywhere;}
+.orientation-moments {margin-top:13px;padding-top:11px;border-top:1px dashed var(--shell-line);}
+.orientation-moments > span {font-size:8px;letter-spacing:1.3px;color:var(--shell-muted);}
+.orientation-moments .portrait-moments {margin-top:7px;}
 .pet-hidden {font-size:9px;color:var(--shell-muted);}
 .portrait-now dl {margin:11px 0 0;}
 .portrait-now dl > div {display:flex;gap:16px;margin-top:7px;font-size:11px;line-height:1.7;}

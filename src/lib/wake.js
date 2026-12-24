@@ -203,7 +203,7 @@ async function roomsOf(role, thread, path, extra = []) {
     const mt = mailThreadOf(role.id);
     const mpath = pathOf(mt, await loadMessages(mt.id));
     rooms.push({ key: "mail", kind: "thread", label: "信箱", status: visitText(role, "mail"), threadId: mt.id,
-      system: buildSystem(role, mpath, { wake: true, mail: true }), history: historyOf(mt, mpath), servers: serverPack(mailServers) });
+      system: buildSystem(role, mpath, { wake: true, mail: true, thread: mt }), history: historyOf(mt, mpath), servers: serverPack(mailServers) });
   }
   // 自己读书：最近在读、还没读完的那本，按他自己的进度往后（他上次说了下次从哪，就从那），最多 8000 token；
   // 读到哪停、下次从哪开始，他自己在回复里说（醒来时拿不到别处的原文，所以跳章下一次才生效）
@@ -275,7 +275,7 @@ async function snapshotRole(role) {
       ? { url: xinchaoBase(role), token: role.xinchao.bridgeToken.trim() } : null,
     threadId: thread?.id || null,
     mainThreadId: thread?.id || null,
-    system: ordinaryWake ? buildSystem(role, path, { wake: true }) : `你是「${role.name}」。\n${role.persona || ""}\n${role.style || ""}`,
+    system: ordinaryWake ? buildSystem(role, path, { wake: true, thread }) : `你是「${role.name}」。\n${role.persona || ""}\n${role.style || ""}`,
     history: ordinaryWake ? history : [],
     style: (role.style || "").trim().slice(0, 1500), // 门厅里只带这个（他是谁）
     events,

@@ -1,6 +1,7 @@
 // AI 在回复里写记忆卡片：
 //   [记忆:类别|标题|内容]（类别可以不写；以前的 [记忆:标题|内容] 照样认）
 //   [改记忆:#ab12|新的内容]   或   [改记忆:#ab12|新标题|新的内容]
+import { orientationForAI } from "./roleOrientation.js";
 import { momentParts } from "./moment.js";
 import { boardForAI, boardRule } from "./board.js";
 import { tail, sceneChatTokens } from "./budget.js";
@@ -18,7 +19,7 @@ export const MEM_TAG_RE = /\[(记忆|改记忆|过时记忆|归档记忆|常驻�
 // source：{ type: chat / read / write / letter / manual / helper, by: ai / helper / me, id, range, label }
 export const PIN_MAX = 20;
 export const ACCESS = { pinned: "常驻", normal: "普通", archived: "归档" };
-export const SRC = { appearance: "桌宠形象更新", chat: "聊天", read: "共读", write: "共写", letter: "信件", manual: "你手动写的", helper: "整理时挑出来的", calendar: "日历", review: "他整理时改的", work: "工作间" };
+export const SRC = { orientation: "此刻定位", appearance: "桌宠形象更新", chat: "聊天", read: "共读", write: "共写", letter: "信件", manual: "你手动写的", helper: "整理时挑出来的", calendar: "日历", review: "他整理时改的", work: "工作间" };
 export const BY = { system: "系统保存", ai: "他自己记的", helper: "整理模型建议的", me: "你写的" };
 // 记忆讲的是什么（记忆页时间轴上每一类一只小章鱼）：新卡片由整理模型或他自己标，旧卡片在记忆页 ⋯ 里让整理模型过一遍
 export const CATS = ["喜好", "约定", "心事", "时刻", "读写", "日常"];
@@ -86,7 +87,7 @@ export function recallCards(roleId, text, n = recallCount(), { exclude = [] } = 
   if (!q.size) return [];
   const scored = [];
   for (const m of memoriesOf(roleId)) {
-    if (!isLive(m) || accessOf(m) !== "normal" || memKind(m) !== "card" || exclude.includes(m.id)) continue;
+    if (m.orientationCard || !isLive(m) || accessOf(m) !== "normal" || memKind(m) !== "card" || exclude.includes(m.id)) continue;
     const g = grams(`${m.title} ${m.content}`);
     let hit = 0;
     for (const x of q) if (g.has(x)) hit++;
@@ -173,7 +174,8 @@ const line = (m, n = 300) => `- #${m.id.slice(0, 4)} [${m.date}] ${m.title}：${
 // 给 AI 看的全局记忆（同一个角色的所有对话共用，放在系统提示里）：常驻的卡片 → 来往的信 → 共读、共写整理过来的（分开标好）。
 // 普通记忆不全放：每次按你说的话自动想起几张，附在【此刻】里（见 recalledForAI）。醒来的时候没有「你说的话」，就多带几张最近的
 export function memoryForAI(role, meName, { wake = false } = {}) {
-  const all = memoriesOf(role.id).filter(isLive);
+  // 定位卡按本次线程另行即时提供，不把主聊天的旧模型快照重复塞进常驻。
+  const all = memoriesOf(role.id).filter(m=>isLive(m) && !m.orientationCard);
   const pinned = all.filter(m => memKind(m) === "card" && accessOf(m) === "pinned");
   const recent = wake ? all.filter(m => memKind(m) === "card" && accessOf(m) === "normal").slice(0, 10) : [];
   const writes = all.filter(m => memKind(m) === "write" && accessOf(m) !== "archived").slice(0, 6);
@@ -200,7 +202,7 @@ export function memoryForAI(role, meName, { wake = false } = {}) {
 // 共读、共写这些场景里：场景自己的记忆放前面，这份全局记忆放在后面——
 // 记忆卡片、最近聊天的摘要、主聊天里最近的消息（最近约 6 千 token，记忆设置里调），这样他在哪都还是同一个他
 export async function globalMemoryForScene(role, meName, { skip, query = "" } = {}) {
-  const all = memoriesOf(role.id).filter(isLive);
+  const all = memoriesOf(role.id).filter(m=>isLive(m) && !m.orientationCard);
   const pinned = all.filter(m => memKind(m) === "card" && accessOf(m) === "pinned");
   const cards = [...pinned, ...recallCards(role.id, query, recallCount(), { exclude: pinned.map(m => m.id) })];
   const writes = skip === "write" ? [] : all.filter(m => memKind(m) === "write" && accessOf(m) !== "archived").slice(0, 3);
@@ -217,6 +219,7 @@ export async function globalMemoryForScene(role, meName, { skip, query = "" } = 
   const board = boardForAI(role, { skip });
   const moment = momentParts(role, meName, { peek: true, brief: true }).filter(p => p.text).map(p => `【${p.title}】\n${p.text}`).join("\n");
   const parts = [
+    orientationForAI(role, null, {apiOnly:true}),
     cards.length ? `记忆卡片（常驻的，和这次可能相关的）：\n${cards.map(m => line(m, 160)).join("\n")}` : "",
     board ? `板块记忆（长期的进展）：\n${board}` : "",
     moment ? `最近 24 小时（【此刻】）：\n${moment}` : "",
