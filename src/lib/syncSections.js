@@ -4,7 +4,7 @@
 const GROUPS = {
   books: ["books", "readerPrefs", "readerFonts"], // 书架 / 书的信息（读到哪、读了多久也在里面）
   notes: ["bookNotes", "writeNotes", "writeCards", "writings", "reviews"], // 便利贴批注、共写
-  memories: ["memories", "diary", "penpals", "favorites"], // 记忆
+  memories: ["selfMemos", "memories", "diary", "penpals", "favorites"], // 记忆
   tide: ["meanwhile", "moments", "events", "anniversaries"], // 潮间带、日历、纪念日
   letters: ["letters"], // 信
   usage: ["usage", "turnLog", "planSnap", "searchLog", "recallLog", "readingLog"], // 用量统计（高频小改动）

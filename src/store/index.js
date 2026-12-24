@@ -41,6 +41,7 @@ function defaults() {
     letters: [], // 信箱：{ id, roleId, from: "me" | "ai", title, body, sign, date, ts, locked, readAt }
     stickers: [], // 表情包：{ id, name, img }
     favorites: [], // 收藏的聊天：{ id, msgId, threadId, roleId, from, text, ts, savedAt }
+    selfMemos: [], // 每人最多8条自留备忘，固定槽位并保留删除标记
     memories: [], // 记忆卡片：{ id, roleId, title, content, img, date, author: "me" | roleId, ts }
     tools: defaultTools(),
     mcpServers: [], // 见 lib/mcp.js
@@ -328,6 +329,7 @@ function migrate() {
   store.anniversaries ??= [];
   store.events ??= [];
   store.memories ??= [];
+  store.selfMemos ??= [];
   store.favorites ??= [];
   store.stickers ??= [];
   const crab = store.roles?.find(r => r.id === CRAB);

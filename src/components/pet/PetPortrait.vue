@@ -10,6 +10,7 @@ import { todayYmd } from '../../lib/dates.js';
 import { orientationFacts } from "../../lib/roleOrientation.js";
 import OrientationEditor from "./OrientationEditor.vue";
 import Icon from "../Icon.vue";
+import SelfMemo from "./SelfMemo.vue";
 import PixelPet from './PixelPet.vue';
 const props = defineProps({ role:Object, thread:Object, work:String, working:Boolean });
 const selected = computed(() => petForThread(props.thread, props.role?.id));
@@ -74,6 +75,7 @@ onBeforeUnmount(() => { clearInterval(clock); clearTimeout(wander); clearTimeout
    <p v-if="role.signature" class="orientation-signature">{{ role.signature }}</p>
    <div v-if="moments.length" class="orientation-moments"><span>ON MY MIND</span><ul class="portrait-moments" aria-label="小机记在此刻的小事"><li v-for="moment in moments" :key="moment.id">{{ momentText(moment) }}</li></ul></div>
   </article>
+  <SelfMemo :role="role"/>
   <OrientationEditor :open="editingOrientation" :role="role" @close="editingOrientation=false"/>
   <p class="portrait-reference" role="status">{{ petReferenceStatus.saving[role.id] ? '正在保存形象参考…' : petReferenceStatus.errors[role.id] ? '形象图片暂未保存' : savedReference ? savedReference.access==='pinned' ? '形象说明已常驻 · 图片按需读取' : savedReference.petReference.pinSkipped==='full' ? '常驻已满 · 形象参考保存在记忆中' : '形象参考已存入记忆 · 图片按需读取' : '' }}</p>
  </section>

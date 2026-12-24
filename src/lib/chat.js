@@ -16,6 +16,7 @@ import { nowForAI, gapForAI } from "./time.js";
 import { CAL_TAG_RE, applyCalendarTags } from "./calendarTags.js";
 import { MEM_TAG_RE, memoryForAI, applyMemoryTags, suggestRule, takeSuggestions, recalledForAI, recallCards } from "./memoryTags.js";
 import { searchEnabled, relaySearch, formatResults } from "./search.js";
+import { selfMemoForAI, applySelfMemoTags, stripSelfMemoTags } from "./selfMemo.js";
 import { orientationForAI } from "./roleOrientation.js";
 import { petReferenceHint, petReferenceQuery } from "./petReference.js";
 import { recallForAI } from "./recall.js";
@@ -110,6 +111,7 @@ export function visibleText(text) {
     .replace(MEM_TAG_RE, "")
     .replace(QUOTE_RE, "")
     .replace(MOMENT_RE, "")
+    .replace(/[\s\S]*/, stripSelfMemoTags)
     .replace(BOARD_RE, "")
     .replace(/[\s\S]*/, stripTideTags)
     .replace(ALARM_RE, "")
@@ -123,7 +125,7 @@ export function visibleText(text) {
     .replace(/<tool_call[\s\S]*$/, "")
     .replace(/<[^>]{0,20}(invoke|function_calls)[\s\S]*$/, "")
     // 正文里的普通方括号不能把后面几段一起藏掉。只隐藏末行未写完的指令。
-    .replace(/(?:^|\n)[ \t]*\[(?:签|记|改|删|搜|定|取|画|头|写|此|过|归|常|笔|引|停|续|戳|潮|水|提|心|房)[^\]\s:：]{0,12}(?:[:：][^\]\r\n]*)?$/, "")
+    .replace(/(?:^|\n)[ \t]*\[(?:备|签|记|改|删|搜|定|取|画|头|写|此|过|归|常|笔|引|停|续|戳|潮|水|提|心|房)[^\]\s:：]{0,12}(?:[:：][^\]\r\n]*)?$/, "")
     .trimEnd();
 }
 
@@ -236,6 +238,7 @@ export function buildSystem(role, messages, { wake = false, mail = false, group 
     imageReady() && !wake ? `\n# 画画\n想给${who}画一张图（${who}想要、或者你想送一张），单独一行写 [画:画面描述]，系统会画出来发过去。描述写具体：画什么、什么风格、什么颜色和气氛。一次最多一张，别频繁画。` : "",
     hasXinchao(role) ? xinchaoMemoryForAI(role, who) : memoryForAI(role, who, { wake }),
     orientationForAI(role, thread, { apiOnly: wake }),
+    selfMemoForAI(role),
     wake ? "" : petReferenceHint(role),
     `\n# 记在此刻\n最新消息前面的【此刻】里有最近 24 小时的事（来往的信、读过的书、你自己记的小事），时间写的是「多久以前」。\n${momentRule(who)}`,
     hasXinchao(role) || wake ? "" : [ // 醒来时（中转那边）翻不了
@@ -1226,7 +1229,8 @@ export function pickQuote(msg, history) {
 
 // 回复里的记忆、日历、签名标记：执行，并从文字里去掉。返回要显示的提示
 export function applyReplyTags(role, msg, { room = "" } = {}) {
-  const mem = applyMemoryTags(role, msg.text);
+  const memo = applySelfMemoTags(role, msg.text);
+  const mem = applyMemoryTags(role, memo.text);
   const cal = applyCalendarTags(role, mem.text);
   const let_ = applyLetterTags(role, cal.text);
   const stick = applyNoteTags(role, let_.text);
@@ -1238,7 +1242,7 @@ export function applyReplyTags(role, msg, { room = "" } = {}) {
   msg.text = applyPokeTags(role, tide.text.replace(/\[心得[:：][^\]]{0,700}\]/g, "")).text;
   applyAskTags(msg);
   applyRoomCardTags(msg);
-  const notes = [...mem.notes, ...cal.notes, ...let_.notes, ...stick.notes, ...rmem.notes, ...mom.notes, ...brd.notes, ...dia.notes, ...tide.notes];
+  const notes = [...memo.notes, ...mem.notes, ...cal.notes, ...let_.notes, ...stick.notes, ...rmem.notes, ...mom.notes, ...brd.notes, ...dia.notes, ...tide.notes];
   const sigs = [...msg.text.matchAll(SIG_RE)];
   if (sigs.length) {
     const newSig = sigs.at(-1)[1].trim();

@@ -1,6 +1,7 @@
 // AI 在回复里写记忆卡片：
 //   [记忆:类别|标题|内容]（类别可以不写；以前的 [记忆:标题|内容] 照样认）
 //   [改记忆:#ab12|新的内容]   或   [改记忆:#ab12|新标题|新的内容]
+import { selfMemoForAI } from "./selfMemo.js";
 import { orientationForAI } from "./roleOrientation.js";
 import { momentParts } from "./moment.js";
 import { boardForAI, boardRule } from "./board.js";
@@ -220,6 +221,7 @@ export async function globalMemoryForScene(role, meName, { skip, query = "" } = 
   const moment = momentParts(role, meName, { peek: true, brief: true }).filter(p => p.text).map(p => `【${p.title}】\n${p.text}`).join("\n");
   const parts = [
     orientationForAI(role, null, {apiOnly:true}),
+    selfMemoForAI(role),
     cards.length ? `记忆卡片（常驻的，和这次可能相关的）：\n${cards.map(m => line(m, 160)).join("\n")}` : "",
     board ? `板块记忆（长期的进展）：\n${board}` : "",
     moment ? `最近 24 小时（【此刻】）：\n${moment}` : "",

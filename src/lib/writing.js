@@ -1,3 +1,4 @@
+import { applySelfMemoTags } from "./selfMemo.js";
 // 共写：书桌上的书。一本书一个项目，里面是一张张卡片（人物、设定、大纲、灵感、片段……），不一定按章节。
 //   store.writings   [{ id, title, color, pitch, synopsis, cover, banner, bg, bubbleMe, bubbleAi, createdAt, updatedAt, memId, talkSum, folders }]
 //                    pitch：一句话的定位；synopsis：简介；cover / banner / bg：封面、页头图、讨论页背景（图片 id）；bubbleMe / bubbleAi：气泡颜色
@@ -439,9 +440,10 @@ export async function talk(role, p, text, atts = [], onPreview, onThinking, cont
   } finally {
     clearTimeout(idleTimer);
   }
-  const t0 = applyTags(p, raw);
+  const memo = applySelfMemoTags(role, raw);
+  const t0 = applyTags(p, memo.text);
   const t1 = applyBoardTags(role, t0.text, { project: p });
-  const rest = t1.text, notes = [...t0.notes, ...t1.notes];
+  const rest = t1.text, notes = [...memo.notes, ...t0.notes, ...t1.notes];
   const reply = visibleText(rest).trim();
   if (previous && !reply) {
     await saveReply("", notes, "接口没有返回续写正文。");

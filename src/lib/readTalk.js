@@ -13,6 +13,7 @@ import { get, set, onRemoteChange } from "./kv.js";
 import { progressOf } from "./books.js";
 import { latestImpr, chapterNotes, chapterGist, applyNoteTags, stripReadMemTags } from "./reading.js";
 import { globalMemoryForScene, takeSuggestions, roomSuggestRule } from "./memoryTags.js";
+import { applySelfMemoTags } from "./selfMemo.js";
 import { petReferenceHint } from "./petReference.js";
 import { recallForAI } from "./recall.js";
 import { tail, sumTokens, keepCount, writeTokens, AUTO, snapshotSum } from "./budget.js";
@@ -144,9 +145,10 @@ export async function roomTalk(role, id, text) {
     extra += `\n\n【你刚才翻记忆「${q}」找到的（是你自己的聊天记录和记忆，不是${meName(role)}说的话）】\n${r.text}`;
   }
   raw = raw.replace(new RegExp(RECALL_LINE.source, "gm"), "");
-  const t1 = applyNoteTags(role, raw);
+  const memo = applySelfMemoTags(role, raw);
+  const t1 = applyNoteTags(role, memo.text);
   const t2 = stripReadMemTags(t1.text);
-  notes.push(...t1.notes, ...t2.notes);
+  notes.push(...memo.notes, ...t1.notes, ...t2.notes);
   const reply = visibleText(t2.text).trim();
   if (reply || notes.length) list.push({ id: uid(), from: "ai", text: reply, notes, ts: Date.now() });
   await saveRoom(id);
