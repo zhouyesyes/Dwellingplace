@@ -20,6 +20,14 @@ export async function codexReply(role, thread, id, input, signal, onProgress, on
   const base = codexBase(role, thread);
   if (!base) throw new Error("找不到栖所服务器的地址");
   const url = base + "/chat/" + id;
+  // 型号来自本次 App Server 回执，不拿 API 的 Chat 型号冒充 CLI 型号。
+  let reported = "";
+  const rememberModel = value => {
+    if(typeof value!=="string" || !value.trim() || value.length>120 || /[\r\n\x00-\x1f]/.test(value))return;
+    const name=value.trim();if(reported===name)return;
+    reported=name;thread.codexModel={name,source:base,at:Date.now()};
+  };
+  if(input)thread.codexModel=null;
   const read = async res => {
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(body.error?.message || `Codex 聊天接口返回 ${res.status}`), { status: res.status });
@@ -42,6 +50,7 @@ export async function codexReply(role, thread, id, input, signal, onProgress, on
         onProgress([{ text: "连接中断，正在重连 Codex…" }]);
       }
       if (state) {
+        rememberModel(state.final?.model || state.model);
         onProgress(state.position ? [{ text: `Codex 排队中（前面还有 ${state.position - 1} 条等待）` }] : state.events || []);
         if (typeof state.text === "string") onText?.(state.text);
         if (state.final?.type === "error") throw new Error(state.final.text);

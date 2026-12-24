@@ -150,14 +150,18 @@ async function chatCheckout(thread, wanted) {
 }
 
 // 每轮拉起 App Server，续接它保存的线程，空闲时不常驻。
-function runChatTurn({ cwd, env, worker, prompt, followup, attachments, fileText, threadId, signal, progress, onText, timeout }) {
+export function runChatTurn({ cwd, env, worker, prompt, followup, attachments, fileText, threadId, signal, progress, onText, onModel = () => {}, timeout }) {
   return new Promise((resolve, reject) => {
     const child = worker ? null : spawn(BIN, ["app-server", "-c", 'sandbox_mode="read-only"', "--disable", "shell_tool", ...commonArgs], { cwd, env, stdio: ["pipe", "pipe", "pipe"] });
     const socket = worker ? createConnection(worker.path) : null;
     const input = socket || child.stdin;
     const transport = socket || child;
     const lines = createInterface({ input: socket || child.stdout });
-    let turnId, answer = "", draft = "", itemId, usage = {}, stderr = "", done = false, stopping = false;
+    let turnId, actualModel = "", answer = "", draft = "", itemId, usage = {}, stderr = "", done = false, stopping = false;
+    const reportModel = value => {
+      if(typeof value!=="string" || !value.trim() || value.length>120 || /[\r\n\x00-\x1f]/.test(value))return;
+      actualModel=value.trim();onModel(actualModel);
+    };
     const send = (method, params, id) => input.write(JSON.stringify({ method, params, id }) + "\n");
     const finish = (error, value) => {
       if (done) return;
@@ -212,6 +216,7 @@ function runChatTurn({ cwd, env, worker, prompt, followup, attachments, fileText
       } else if (m.id === 2) {
         const text = threadId ? followup || prompt : prompt;
         threadId = m.result.thread.id;
+        reportModel(m.result.model);
         const input = [{ type: "text", text, text_elements: [] }];
         if (fileText) input.push({ type: "text", text: fileText, text_elements: [] });
         input.push(...attachments.map(url => ({ type: "image", url })));
@@ -219,6 +224,7 @@ function runChatTurn({ cwd, env, worker, prompt, followup, attachments, fileText
       } else if (m.id === 3) turnId = m.result.turn.id;
       else if (p.threadId === threadId) {
         if (m.method === "turn/started") turnId = p.turn.id;
+        if (m.method === "model/rerouted") reportModel(p.toModel);
         if (["item/started", "item/completed"].includes(m.method) && p.item?.type === "commandExecution") {
           const completed = m.method === "item/completed";
           const command = scrub(p.item.command).slice(0, 800);
@@ -238,7 +244,7 @@ function runChatTurn({ cwd, env, worker, prompt, followup, attachments, fileText
         if (m.method === "turn/completed") {
           if (p.turn.status !== "completed") return finish(new Error(p.turn.error?.message || "Codex 没有完成这一轮"));
           const last = usage.last || {};
-          finish(null, { threadId, text: answer, contextLimit: usage.modelContextWindow, usage: { input: last.inputTokens || 0, output: last.outputTokens || 0, cached: last.cachedInputTokens || 0 } });
+          finish(null, { threadId, model: actualModel, text: answer, contextLimit: usage.modelContextWindow, usage: { input: last.inputTokens || 0, output: last.outputTokens || 0, cached: last.cachedInputTokens || 0 } });
         }
       }
     });
@@ -384,7 +390,7 @@ async function runCodexChat(task) {
     if (threadId) rmSync(stateFile, { force: true });
     progress(checkout ? "Codex 已打开仓库…" : "Codex 正在回复…");
     const result = await runChatTurn({
-      cwd, env, attachments, signal: ctrl.signal, progress, threadId, onText: text => { task.text = text; },
+      cwd, env, attachments, signal: ctrl.signal, progress, threadId, onText: text => { task.text = text; }, onModel: model => { task.model = model; },
       fileText: fileList.length ? [fileText, "【本轮收到的原文件，可按对方要求读取以下临时路径】", JSON.stringify(fileList)].join("\n\n") : fileText,
       prompt: agentPrompt, followup: checkout ? agentPrompt.slice(0, -prompt.length) + followup : followup,
       timeout: checkout ? 600_000 : 120_000,
@@ -404,7 +410,7 @@ async function runCodexChat(task) {
       try { images = await previewFromWorkspace(cwd, join(screenshots, "preview.json")); }
       catch (error) { progress("Chromium 截图失败", scrub(error.message).slice(-500)); }
     }
-    task.final = { type: "result", text: result.text, usage: result.usage, contextLimit: result.contextLimit, images, receipt };
+    task.final = { type: "result", model: result.model, text: result.text, usage: result.usage, contextLimit: result.contextLimit, images, receipt };
   } finally {
     if (screenshots) rmSync(screenshots, { recursive: true, force: true });
     rmSync(home, { recursive: true, force: true });
@@ -431,7 +437,7 @@ export async function handleCodex(req, res, rest, CORS) {
         return send(200, { ok: true });
       }
       const position = chatQueue.indexOf(task) + 1;
-      return send(200, { status: task.status, position, events: task.events, text: task.text, final: task.final });
+      return send(200, { status: task.status, position, events: task.events, model: task.model, text: task.text, final: task.final });
     }
     if (rest === "/limits" && req.method === "GET") return send(200, await getLimits());
     if (rest === "/job" && req.method === "POST") { return send(410, { error: { message: "旧派活入口已关闭，请在 Codex 对话里连接仓库" } }); }

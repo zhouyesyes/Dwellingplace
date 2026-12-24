@@ -708,6 +708,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
             received = streamed;
             if (store.tools?.stream !== false) msg.text = msg.text.slice(0, base) + streamed;
           });
+          msg.actualModel = res.model || thread.codexModel?.name || undefined;
           msg.codexReceipt = res.receipt;
           msg.codexSharedReply = true;
           if (res.contextLimit > 0) msg.codexContextLimit = res.contextLimit;

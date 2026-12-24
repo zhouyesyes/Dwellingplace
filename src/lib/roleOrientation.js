@@ -1,6 +1,7 @@
 // 此刻定位：基础信息来自实际配置，定位文字由她填写；短期小事仍用原24小时此刻。
 import { watch } from 'vue';
 import { store, latestThreadOf, modelFor } from '../store/index.js';
+import { codexBase } from './codexJobs.js';
 import { petForThread } from './pet.js';
 import { referenceOf } from './petReference.js';
 import { todayYmd } from './dates.js';
@@ -15,7 +16,9 @@ export function orientationFacts(role, thread=undefined, {apiOnly=false}={}) {
  const t=thread===undefined?orientationThread(role):thread;
  const cli=!apiOnly && t && !t.group && !t.mail && !t.studio && ['codex','dsh'].includes(t.replyBackend);
  const mode=cli ? t.replyBackend==='codex'?'CLI · Codex':'CLI · DSH' : 'Chat';
- const model=cli ? t.replyBackend==='codex'?'Codex（具体模型由服务器配置）':'DeepSeek（具体模型由服务器配置）' : modelFor(t,role)||'尚未选择';
+ const reported=t?.codexModel;
+ const codexModel=reported?.source===codexBase(role,t) && typeof reported?.name==='string' && reported.name.trim() && reported.name.length<=120 && !/[\r\n\x00-\x1f]/.test(reported.name) ? reported.name.trim() : '';
+ const model=cli ? (t.replyBackend==='codex' ? codexModel || '尚未返回型号' : 'DeepSeek（具体模型由服务器配置）') : modelFor(t,role)||'尚未选择';
  const kind=petForThread(t,role?.id)||referenceOf(role?.id)?.petReference?.kind;
  const form=kind==='crab'?'橘色小螃蟹':kind==='octopus'?'蓝色小章鱼':'';
  const outfit=form ? store.settings.appearance?.theme==='christmas'?'红帽子、红围巾':'日常的样子' : '';
