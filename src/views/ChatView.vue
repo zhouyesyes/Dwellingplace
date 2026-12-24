@@ -1228,7 +1228,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
       <WinterPlayground v-if="winterEnabled" :state="thread?.snowPlay" @state="saveWinterState" @request-throw="requestSnowThrow" @assembled="recordSnowman" @collapsed="recordCollapsedSnowman" @hint="toast" :group="isGroup" :companions="groupCompanions" :work-role="groupWorkRole" :work="petWork" :thread-id="threadId" :ready="!!thread && !openingThread" :busy="busy" :messages="messages" :kind="selectedPet || (role.id === CRAB ? 'crab' : 'octopus')" @active="winterActive=$event" />
       <footer class="composer">
       <GroupPetDock v-if="isGroup && !winterActive" :members="groupCompanions" :work="petWork" :work-role="groupWorkRole"/>
-      <PetDock v-else-if="selectedPet && !winterActive" :key="selectedPet" :kind="selectedPet" :work="petWork" />
+      <PetDock v-else-if="selectedPet && !winterActive" :key="selectedPet" :kind="selectedPet" :role-id="role.id" :work="petWork" />
       <div v-if="attachments.length" class="pending-atts">
         <div v-for="(a, i) in attachments" :key="i" class="patt">
           <ImgThumb v-if="a.kind === 'image'" :id="a.img" class="mini" />

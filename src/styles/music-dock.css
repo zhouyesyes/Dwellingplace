@@ -92,3 +92,5 @@
 .music-edge-tab.christmas-bookmark > span{position:absolute;left:-19px;width:46px;height:46px;opacity:1;background:url('../assets/themes/christmas-icons.webp') 100% 0 / 400% 300% no-repeat;filter:drop-shadow(1px 2px 2px #51282122);transition:translate .2s;}
 .music-edge-tab.christmas-bookmark:hover > span,.music-edge-tab.christmas-bookmark:focus-visible > span{translate:5px 0;}
 @media(prefers-reduced-motion:reduce){.music-edge-tab.christmas-bookmark > span{transition:none}}
+
+.status-tools-label{margin:24px 0 10px;font:9px var(--font);letter-spacing:1.5px;color:var(--shell-muted);}

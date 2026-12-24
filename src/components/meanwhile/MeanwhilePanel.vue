@@ -7,7 +7,7 @@ import { store } from "../../store/index.js";
 import { todayYmd } from "../../lib/dates.js";
 import { pickFile, saveImage, deleteImage } from "../../lib/images.js";
 import {
-  ME, MOODS, REACTS, STATUSES, moodByKey, moodOf, whoList, whoInfo, ensureMeanwhile, postsOf, postsOn, plansOf, planItemsOn, occursOn, planItemOf, recurringPlans, planAlive, stopPlan, finishWholePlan, repeatLabel, emptyRepeatForm, repeatFormOf, repeatFromForm, updatePlan,
+  ME, MOODS, REACTS, STATUSES, moodByKey, moodOf, currentMoodOf, whoList, whoInfo, ensureMeanwhile, postsOf, postsOn, plansOf, planItemsOn, occursOn, planItemOf, recurringPlans, planAlive, stopPlan, finishWholePlan, repeatLabel, emptyRepeatForm, repeatFormOf, repeatFromForm, updatePlan,
   setMood, clearMood, addPost, removePost, imgsOf, setPostMedia, POST_IMG_MAX, addReply, toggleReact, reactorsOf, addPlan, togglePlan, removePlan, markSeen, dayLabel, monthOf, stamp,
 } from "../../lib/meanwhile.js";
 import Icon from "../Icon.vue";
@@ -15,7 +15,8 @@ import Avatar from "../Avatar.vue";
 import Sheet from "../Sheet.vue";
 import ImageViewer from "../ImageViewer.vue";
 import TideHero from "./TideHero.vue";
-import MoodCard from "./MoodCard.vue";
+import MoodStatusCard from "./MoodStatusCard.vue";
+import MoodTimeline from "./MoodTimeline.vue";
 import DaySticker from "./DaySticker.vue";
 import TideCalendar from "./TideCalendar.vue";
 import RepeatPicker from "./RepeatPicker.vue";
@@ -46,22 +47,15 @@ function pick(date) {
 }
 
 // ---------- 心情 ----------
-const moods = computed(() => people.value.map(p => ({ ...p, m: moodOf(p.who, day.value) })).map(p => ({ ...p, mood: p.m && moodByKey(p.m.key) })));
+const moods = computed(() => people.value.map(p => ({ ...p, m: selected.value?moodOf(p.who, day.value):currentMoodOf(p.who) })).map(p => ({ ...p, mood: p.m && moodByKey(p.m.key) })));
 const canSet = computed(() => day.value <= today.value);
 const moodOpen = ref(false);
 const moodKey = ref("");
 const moodLine = ref("");
-// 心情小卡：点任意一张卡、或日历格子里的水滴，弹出大图标 + 名字 + 心情 + 那句话
+// 两边共用同一张心情卡和时间轴，自己的卡片还能进入原来的心情选择。
 const card = ref(null);
-function showCard(who, date, key, text) {
-  const mood = moodByKey(key);
-  if (mood) card.value = { who, date, mood, text: text || "" };
-}
-function tapSlot(p) {
-  if (p.mood) showCard(p.who, day.value, p.m.key, p.m.text);
-  else if (p.who === ME) openMood();
-}
-function editFromCard() { card.value = null; openMood(); }
+function showCard(who, date) { card.value={who,date:date||null}; }
+function editFromCard(date) { card.value=null;selected.value=date===today.value?null:date;openMood(); }
 function openMood() {
   if (!canSet.value) return;
   const cur = moodOf(ME, day.value);
@@ -254,21 +248,14 @@ function dropEdit() {
     <!-- 每日小单：默认展示最新一张，选日期时只看对应那天 -->
     <DailySpecialCard :date="day" :follow-latest="!selected" />
 
-    <!-- 心情：默认看今天，点了日历上的哪天就看哪天 -->
+    <!-- 默认看最近记录的心情，点了日历上的哪天就看哪天 -->
     <section class="temp">
       <div class="sec-head">
-        <h2>{{ selected ? dayLabel(selected) : "今天的心情" }}</h2>
+        <h2>{{ selected ? dayLabel(selected) : "Mood" }}</h2>
         <button v-if="selected" class="chip" @click="selected = null">看全部 ×</button>
       </div>
       <div class="slots">
-        <button v-for="p in moods" :key="p.who" class="slot" :class="{ mine: p.who === ME, empty: !p.mood }" :disabled="!p.mood && (p.who !== ME || !canSet)" :style="{ '--c': p.color }" @click="tapSlot(p)">
-          <span class="pic">
-            <DaySticker v-if="p.mood" :name="'mood-' + p.mood.key" :label="p.mood.name" />
-            <span v-else class="ph">{{ p.who === ME && canSet ? "＋" : "…" }}</span>
-          </span>
-          <span class="who"><i />{{ p.name }}</span>
-          <span class="say">{{ p.mood ? (p.m.text || p.mood.name) : p.who === ME && canSet ? "记个心情" : "还没选" }}</span>
-        </button>
+        <MoodStatusCard v-for="p in moods" :key="p.who" tile :who="p.who" :date="selected" @open="x=>showCard(x.who,x.date)"/>
       </div>
     </section>
 
@@ -330,7 +317,7 @@ function dropEdit() {
 
     <button class="fab" aria-label="贴一条" @click="openCompose"><Icon name="plus" :size="24" /></button>
 
-    <MoodCard :card="card" :me="ME" :can-edit="canSet" @close="card = null" @edit="editFromCard" />
+    <MoodTimeline :open="!!card" :who="card?.who" :date="card?.date" :can-edit="card?.who===ME && canSet" @close="card=null" @edit="editFromCard"/>
 
     <!-- 选今天的心情 -->
     <Sheet :open="moodOpen" :title="selected && selected !== today ? `${dayLabel(selected)}的心情` : '今天的心情'" @close="moodOpen = false">

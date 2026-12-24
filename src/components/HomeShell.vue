@@ -98,6 +98,7 @@ onBeforeUnmount(() => clearInterval(timer));
     </div>
     </template>
     <PetPortrait v-if="controlsOnly && role" :role="role" :thread="thread" :work="petWork" :working="petWorking"/>
+    <p v-if="controlsOnly" class="status-tools-label">CHAT TOOLS</p>
     <details v-if="compact && role" class="shell-section" :open="controlsOnly"><summary><SeasonMarker name="Chat settings" section/><span>Chat settings</span></summary><button v-for="[label, action] in settings" :key="label" class="space-link" @click="action"><SeasonMarker :name="label"/>{{ label }}</button><label v-if="thread" class="thread-pet-picker"><span><SeasonMarker name="Desktop pet"/>Desktop pet</span><select aria-label="当前对话的桌宠" :value="thread.petKind || 'inherit'" @change="thread.petKind = $event.target.value"><option value="inherit">跟随原设置</option><option value="octopus">小章鱼</option><option value="crab">小螃蟹</option><option value="none">不显示</option></select></label></details>
     <details v-if="!controlsOnly" class="shell-section"><summary><SeasonMarker name="Shared spaces" section/><span>Shared spaces</span></summary><button v-for="[label, path] in spaces" :key="label" class="space-link" @click="go(path)"><SeasonMarker :name="label"/>{{ label }}</button></details>
     <MusicPlayer v-if="!controlsOnly" :compact="compact" />

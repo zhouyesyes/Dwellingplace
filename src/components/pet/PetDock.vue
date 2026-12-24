@@ -8,12 +8,11 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
 import { pet, petOnce } from "../../lib/pet.js";
 import { PET_W, PET_H, PET_FEET } from "../../lib/petFrames.js";
-import { moodOf } from "../../lib/meanwhile.js";
-import { todayYmd } from "../../lib/dates.js";
+import { currentMoodOf } from "../../lib/meanwhile.js";
 import { MAIN, CRAB } from "../../store/index.js";
 import PixelPet from "./PixelPet.vue";
 
-const props = defineProps({ work: { type: String, default: null }, base: { type: String, default: null }, roam: { type: Boolean, default: true }, scale: { type: Number, default: 3 }, kind: { type: String, default: "octopus" } });
+const props = defineProps({ work: { type: String, default: null }, base: { type: String, default: null }, roam: { type: Boolean, default: true }, scale: { type: Number, default: 3 }, kind: { type: String, default: "octopus" }, roleId: String });
 const crab = props.kind === "crab";
 const root = ref(null);
 const now = ref(Date.now());
@@ -21,7 +20,7 @@ let clock = null, wander = null;
 
 // 跟自己今天的水温变：漂流瓶抱小瓶子、夜潮打盹、退潮趴着、晴水晃手、下雨头顶小云；其他水温和没选，就是普通待机
 const MOOD_STATE = { bottle: "m-bottle", night: "m-night", ebb: "m-ebb", sunny: "m-sunny", rain: "m-rain" };
-const moodKey = computed(() => { void now.value; return moodOf(crab ? CRAB : MAIN, todayYmd())?.key || null; });
+const moodKey = computed(() => { void now.value; return currentMoodOf(props.roleId || (crab ? CRAB : MAIN))?.key || null; });
 const STEADY = ["night", "ebb"]; // 这两种一直保持，不走动
 const peek = ref(false); // 偶尔露一下水温的那几秒
 const moodState = computed(() => {
