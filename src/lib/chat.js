@@ -16,6 +16,7 @@ import { nowForAI, gapForAI } from "./time.js";
 import { CAL_TAG_RE, applyCalendarTags } from "./calendarTags.js";
 import { MEM_TAG_RE, memoryForAI, applyMemoryTags, suggestRule, takeSuggestions, recalledForAI, recallCards } from "./memoryTags.js";
 import { searchEnabled, relaySearch, formatResults } from "./search.js";
+import { petReferenceHint, petReferenceQuery } from "./petReference.js";
 import { recallForAI } from "./recall.js";
 import { pixelStickerRE, pixelStickerHelp, parsePixels, drawPixels } from "./pixelSticker.mjs";
 import { addSticker, stickersForAI } from "./stickers.js";
@@ -233,6 +234,7 @@ export function buildSystem(role, messages, { wake = false, mail = false, group 
     ttsReady() ? `\n# 语音消息\n想用声音说的时候，单独一行写 [语音:要说的话]，会变成一条你声音的语音消息。一两句就好，偶尔用，平常还是打字。` : "",
     imageReady() && !wake ? `\n# 画画\n想给${who}画一张图（${who}想要、或者你想送一张），单独一行写 [画:画面描述]，系统会画出来发过去。描述写具体：画什么、什么风格、什么颜色和气氛。一次最多一张，别频繁画。` : "",
     hasXinchao(role) ? xinchaoMemoryForAI(role, who) : memoryForAI(role, who, { wake }),
+    wake ? "" : petReferenceHint(role),
     `\n# 记在此刻\n最新消息前面的【此刻】里有最近 24 小时的事（来往的信、读过的书、你自己记的小事），时间写的是「多久以前」。\n${momentRule(who)}`,
     hasXinchao(role) || wake ? "" : [ // 醒来时（中转那边）翻不了
       `\n# 翻记忆`,
@@ -957,7 +959,8 @@ export async function generate(thread, parentId, { speaker = null, resume = null
       }
 
       // 翻记忆：在自己的聊天记录和记忆卡片里找
-      const rm = !hasXinchao(role) ? findCmd(text, RECALL_RE) : null;
+      const recallMatch = findCmd(text, RECALL_RE);
+      const rm = !hasXinchao(role) || petReferenceQuery(recallMatch?.[1]) ? recallMatch : null;
       const rq = rm?.[1]?.trim();
       if (rq && (recalled.has(rq) || recalled.size >= 3)) {
         msg.notes.push({ text: recalled.has(rq) ? `${role.name} 又想翻一次「${rq}」，刚翻过，没再翻` : `${role.name} 这次已经翻了 ${recalled.size} 次记忆，先停下了` });
@@ -968,13 +971,13 @@ export async function generate(thread, parentId, { speaker = null, resume = null
         const ev = reactive({ text: `${role.name} 在翻记忆「${rq}」…`, before: true, at: keepSaid(text, rm.index) });
         msg.notes.push(ev);
         const r = await recallForAI(role, rq, meName(role), { skip: new Set(history.map(m => m.id)) });
-        ev.text = `${role.name} 翻了翻记忆「${rq}」· 找到 ${r.count} 条`;
+        ev.text = `${role.name} 翻了翻记忆「${rq}」· 找到 ${r.count} 条${r.parts?.some(p=>p.type==='image') ? ' · 看了形象参考图' : ''}`;
         ev.detail = r.text;
         if (ctrl.signal.aborted) break;
         convo = [
           ...convo,
           { role: "assistant", parts: [{ type: "text", text: `${text.slice(0, rm.index)}[翻记忆:${rq}]` }] },
-          { role: "user", parts: [{ type: "text", text: `【翻到的记忆：${rq}】\n${r.text}\n\n（以上是你自己的聊天记录和记忆，系统帮你找出来的，不是对方说的话。自然地接着回复对方。）` }] },
+          { role: "user", parts: [{ type: "text", text: `【翻到的记忆：${rq}】\n${r.text}\n\n（以上是你自己的聊天记录和记忆，系统帮你找出来的，不是对方说的话。自然地接着回复对方。）` }, ...(r.parts || [])] },
         ];
         continue;
       }

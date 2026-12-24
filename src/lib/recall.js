@@ -5,6 +5,7 @@ import { memoriesOf, markUsed } from "./memoryTags.js";
 import { lettersOf } from "./letters.js";
 import { exactRank, bm25Rank, fuse, parseWhen, parseKinds, KINDS } from "./rank.js";
 import { favoriteContent } from "./favoritePages.mjs";
+import { ensurePetReference, petReferenceQuery, petReferenceImageParts } from "./petReference.js";
 import { shareLines } from "./share.js";
 
 const terms = q => String(q || "").toLowerCase().split(/\s+/).filter(Boolean);
@@ -120,6 +121,8 @@ export function hitLine(d, q, me, role) {
 }
 // 给他看的结果
 export async function recallForAI(role, raw, me, { skip } = {}) {
+  let referenceError = "";
+  if (petReferenceQuery(raw)) { try { await ensurePetReference(role.id); } catch { referenceError = "形象参考更新失败，不能把旧图当作当前穿戴。"; } }
   const r = await searchAll(role, raw, me, { skip });
   const scope = [r.kinds && [...r.kinds].map(k => KINDS[k]).join("、"), r.when && `${new Date(r.when[0]).toLocaleDateString("zh-CN")} 到 ${new Date(r.when[1] - 1).toLocaleDateString("zh-CN")}`].filter(Boolean).join("，");
   store.searchLog ??= [];
@@ -128,7 +131,11 @@ export async function recallForAI(role, raw, me, { skip } = {}) {
   store.searchLog.unshift({ roleId: role.id, ts: Date.now(), q: String(raw).slice(0, 60), count: r.hits.length, ids: cards.map(m => m.id) });
   store.searchLog.splice(50);
   const head = scope ? `（只在 ${scope} 里找的）\n` : "";
-  return { count: r.hits.length, text: r.hits.length ? head + r.hits.map(d => hitLine(d, r.q, me, role)).join("\n") : `${head}（没有找到和「${r.q || raw}」有关的。换个说法、少一点字、或者放宽范围和时间再找找，或者就照实说记不清了。）` };
+  const result = { count: r.hits.length, text: r.hits.length ? head + r.hits.map(d => hitLine(d, r.q, me, role)).join("\n") : `${head}（没有找到和「${r.q || raw}」有关的。换个说法、少一点字、或者放宽范围和时间再找找，或者就照实说记不清了。）` };
+  const reference = cards.find(m=>m.petReference && m.roleId===role.id);
+  result.parts = referenceError ? [{type:'text',text:referenceError}]
+    : petReferenceQuery(raw) && reference ? await petReferenceImageParts(role,reference) : [];
+  return result;
 }
 
 // 你收藏的聊天

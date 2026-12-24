@@ -13,6 +13,7 @@ import { get, set, onRemoteChange } from "./kv.js";
 import { progressOf } from "./books.js";
 import { latestImpr, chapterNotes, chapterGist, applyNoteTags, stripReadMemTags } from "./reading.js";
 import { globalMemoryForScene, takeSuggestions, roomSuggestRule } from "./memoryTags.js";
+import { petReferenceHint } from "./petReference.js";
 import { recallForAI } from "./recall.js";
 import { tail, sumTokens, keepCount, writeTokens, AUTO, snapshotSum } from "./budget.js";
 
@@ -130,14 +131,15 @@ export async function roomTalk(role, id, text) {
   const list = await loadRoom(id);
   if (text.trim()) list.push({ id: uid(), from: "me", text: text.trim(), ts: Date.now() });
   const notes = [];
-  let extra = "";
+  let extra = "", referenceParts = [];
   let raw = "";
   for (let i = 0; i < 3; i++) {
-    raw = await oneShot(role, await roomPrompt(role, id, extra), { raw: true });
+    raw = await oneShot(role, `${await roomPrompt(role, id, extra)}${petReferenceHint(role)}`, { raw: true, parts: referenceParts });
     const rm = raw.match(RECALL_LINE);
     if (!rm || i === 2) break;
     const q = rm[1].trim();
     const r = await recallForAI(role, q, meName(role));
+    if (r.parts?.length) referenceParts = r.parts;
     notes.push(`${role.name} 翻了翻记忆「${q}」· 找到 ${r.count} 条`);
     extra += `\n\n【你刚才翻记忆「${q}」找到的（是你自己的聊天记录和记忆，不是${meName(role)}说的话）】\n${r.text}`;
   }

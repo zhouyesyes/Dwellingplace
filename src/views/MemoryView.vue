@@ -4,6 +4,7 @@
 //   Drawers：其他的资料（聊天摘要、此刻、板块记忆、来往的信、共读共写）叠成一叠文件夹，平时合着
 //   Scenes：场景记忆，共读、共写里才带的
 // 「看看发给他的」、记忆体检、整理建议、设置、说明书都收在右边的 ⋯ 里
+import { referenceOf } from "../lib/petReference.js";
 import { chatPreview, summarizeThread, describeError, meName } from "../lib/chat.js";
 import { toast } from "../lib/toast.js";
 import { momentParts, momentsOf, momentText, removeMoment, ago, MOMENT_MAX } from "../lib/moment.js";
@@ -50,6 +51,7 @@ const role = computed(() => roleById(tab.value));
 const switchOpen = ref(false);
 // 接了心潮的角色：记忆都在心潮里
 const xinchao = computed(() => hasXinchao(role.value));
+const localPortrait = computed(()=>{const m=referenceOf(role.value?.id);return m && isLive(m) ? m : null;});
 
 const view = ref("timeline"); // timeline：记忆卡片；drawers：其他资料；scene：场景记忆
 const menuOpen = ref(false);
@@ -333,6 +335,7 @@ function remove() {
 
     <!-- 时间轴：记忆卡片按日期排成一条线，每个点是一只小章鱼（样子看这条记忆从哪来） -->
     <template v-if="view === 'timeline'">
+    <button v-if="xinchao && localPortrait" class="local-portrait" @click="viewing=localPortrait"><img v-if="imgOf(localPortrait)" :src="imgOf(localPortrait)" alt=""/><span>我的形象参考<small>栖所保存的图片 · 需要时再看</small></span></button>
     <XinchaoDrawer v-if="xinchao" :key="role.id" :role="role" :open-id="openId" @opened="openId = null" />
     <template v-else-if="role">
     <div class="buckets">
@@ -458,7 +461,7 @@ function remove() {
     <Sheet :open="!!viewing" @close="viewing = null">
       <template v-if="viewing">
         <img v-if="imgOf(viewing)" :src="imgOf(viewing)" alt="" class="view-pic" />
-        <div class="view-meta">{{ viewing.date }} · {{ viewing.source?.by === "helper" ? "整理模型建议的" : viewing.author === "me" ? "我写的" : `${roleById(viewing.roleId)?.name} 写的` }}{{ viewing.tags?.length ? ` · #${viewing.tags.join(" #")}` : "" }}{{ viewing.importance && viewing.importance !== 3 ? ` · ${"★".repeat(viewing.importance)}` : "" }}</div>
+        <div class="view-meta">{{ viewing.date }} · {{ viewing.source?.by === "system" ? "系统保存" : viewing.source?.by === "helper" ? "整理模型建议的" : viewing.author === "me" ? "我写的" : `${roleById(viewing.roleId)?.name} 写的` }}{{ viewing.tags?.length ? ` · #${viewing.tags.join(" #")}` : "" }}{{ viewing.importance && viewing.importance !== 3 ? ` · ${"★".repeat(viewing.importance)}` : "" }}</div>
         <div v-if="viewing.editOf" class="edit-tag">建议修改这张卡 · 同意后才会改</div>
         <h2 class="view-title">{{ viewing.title }}</h2>
         <p class="view-body">{{ viewing.content }}</p>
@@ -532,6 +535,9 @@ function remove() {
 </template>
 
 <style scoped>
+.local-portrait{display:flex;align-items:center;gap:12px;width:calc(100% - 32px);margin:12px 16px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font:12px var(--font);text-align:left;}
+.local-portrait img{width:72px;height:48px;object-fit:contain;image-rendering:pixelated;border-radius:6px;}
+.local-portrait small{display:block;margin-top:5px;font-size:10px;color:var(--text-3);}
 .memory { position: relative; }
 .drawer-name { text-align: center; margin: -6px 0 14px; font-size: 0.87rem; color: var(--text-2); }
 .who-switch { position: absolute; top: calc(var(--safe-top, 0px) + 26px); right: 16px; z-index: 20; }

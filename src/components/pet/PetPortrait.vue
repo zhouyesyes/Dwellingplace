@@ -2,6 +2,7 @@
 // 右侧小世界：只展示当前对话的穿戴、动作和真实状态，随机小动作不改变聊天或全局桌宠。
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { store, CRAB } from '../../store/index.js';
+import { referenceOf, petReferenceStatus } from '../../lib/petReference.js';
 import { petForThread } from '../../lib/pet.js';
 import { moodOf, moodByKey } from '../../lib/meanwhile.js';
 import { momentsOf, momentText } from '../../lib/moment.js';
@@ -11,6 +12,7 @@ const props = defineProps({ role:Object, thread:Object, work:String, working:Boo
 const selected = computed(() => petForThread(props.thread, props.role?.id));
 const kind = computed(() => selected.value || (props.role?.id === CRAB ? 'crab' : 'octopus'));
 const kindName = computed(() => kind.value === 'crab' ? '小螃蟹' : '小章鱼');
+const savedReference = computed(()=>{const m=referenceOf(props.role?.id);return m && !['deleted','obsolete','pending'].includes(m.status) ? m : null;});
 const holiday = computed(() => store.settings.appearance?.theme === 'christmas');
 const now = ref(Date.now()), preview = ref(null), stage = ref(null), shown = ref(true), foreground = ref(!document.hidden);
 const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)'), reduced = ref(reducedQuery.matches);
@@ -64,10 +66,12 @@ onBeforeUnmount(() => { clearInterval(clock); clearTimeout(wander); clearTimeout
    <dl><div><dt>状态</dt><dd>{{ activity }}</dd></div><div><dt>心情</dt><dd>{{ moodText }}</dd></div><div v-if="role.signature"><dt>签名</dt><dd>{{ role.signature }}</dd></div></dl>
    <ul v-if="moments.length" class="portrait-moments" aria-label="小机记在此刻的小事"><li v-for="moment in moments" :key="moment.id">{{ momentText(moment) }}</li></ul>
   </div>
+  <p class="portrait-reference" role="status">{{ petReferenceStatus.saving[role.id] ? '正在保存形象参考…' : petReferenceStatus.errors[role.id] ? '形象图片暂未保存' : savedReference ? '形象参考已存入记忆 · 需要时再看' : '' }}</p>
  </section>
 </template>
 
 <style scoped>
+.portrait-reference {margin:9px 0 0;font-size:9px;line-height:1.6;color:var(--shell-muted);}
 .pet-portrait {margin:0 0 18px;color:var(--shell-ink);font-family:var(--font);}
 .portrait-heading,.now-heading {display:flex;align-items:center;justify-content:space-between;gap:10px;}
 .portrait-heading {margin-bottom:10px;}

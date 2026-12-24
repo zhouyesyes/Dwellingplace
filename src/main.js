@@ -2,6 +2,7 @@ import { createApp } from "vue";
 import App from "./App.vue";
 import { router } from "./router.js";
 import { loadStore, store } from "./store/index.js";
+import { startPetReferences } from "./lib/petReference.js";
 import { startWake } from "./lib/wake.js";
 import { startSync } from "./lib/sync.js";
 import { startCrabBook } from "./lib/crabBook.js";
@@ -30,6 +31,7 @@ loadStore().then(() => {
   }
   createApp(App).use(router).mount("#app");
   router.isReady().then(() => window.qisuoIntro?.ready());
+  startPetReferences();
   startWake(router);
   startSync();
   startCrabBook();
