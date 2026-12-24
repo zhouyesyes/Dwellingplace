@@ -1,6 +1,7 @@
 // 每个小机一张形象参考：只在外观变化时存PNG，需要看图时才读取，不逐帧保存。
 import { reactive, watch } from 'vue';
 import { store, roleById, latestThreadOf, MAIN, CRAB, uid } from '../store/index.js';
+import { PIN_MAX, accessOf, isLive } from './memoryTags.js';
 import { petForThread } from './pet.js';
 import { get, set } from './kv.js';
 import { imageBase64, deleteImage } from './images.js';
@@ -30,7 +31,7 @@ const current = d => same(d,descriptor(d.roleId));
 const live = m => m && !['deleted','obsolete','pending'].includes(m.status);
 function description(d) {
  const kind=d.kind==='crab'?'橘色像素小螃蟹':'蓝色像素小章鱼';
- return `这是我当前的桌宠形象参考：${kind}，${d.holiday?'戴红色圣诞帽、系红围巾':'日常轻装'}。图片由栖所正在使用的像素素材与穿戴生成，可用于设计我的表情包、头像、贴纸。${d.displayed?'':'当前对话隐藏了桌宠，但这仍是保留的形象。'}只在需要时取图查看，不是每次聊天附带的图片。`;
+ return `我的形象：${kind}，${d.holiday?'戴红色圣诞帽、系红围巾':'日常轻装'}。${d.displayed?'':'当前隐藏显示。'}参考图供设计头像、表情包时按需查看，平常不用重复读图。`;
 }
 const sprites = new Map();
 function loadSprite(kind) {
@@ -75,8 +76,12 @@ export async function ensurePetReference(roleId) {
    if(!current(d))return null;
    const existing=referenceOf(roleId);if(existing && !live(existing))return null;
    const content=description(d),now=Date.now();
-   if(existing && existing.img===img && existing.content===content)return existing;
-   const card={id:referenceId(roleId),roleId,title:'我的形象参考',content,img,date:todayYmd(),author:roleId,ts:now,createdAt:existing?.createdAt||now,updatedAt:now,status:'valid',access:existing?.access||'archived',source:{type:'appearance',by:'system',label:'桌宠形象自动更新'},tags:['形象','穿戴','桌宠','头像','表情包','贴纸','参考图'],cat:'日常',importance:3,petReference:d};
+   // 首次保存和旧版迁移时自动常驻一次；之后尊重她手动调整的使用方式。
+   const autoPin = !existing?.petReference?.autoPinHandled;
+   const pinned = store.memories.filter(m=>m.roleId===roleId && m.id!==existing?.id && isLive(m) && accessOf(m)==='pinned').length;
+   const access = autoPin ? (pinned<PIN_MAX ? 'pinned' : existing ? accessOf(existing) : 'archived') : accessOf(existing);
+   if(existing && existing.img===img && existing.content===content && !autoPin)return existing;
+   const card={id:referenceId(roleId),roleId,title:'我的形象参考',content,img,date:todayYmd(),author:roleId,ts:now,createdAt:existing?.createdAt||now,updatedAt:now,status:'valid',access,source:{type:'appearance',by:'system',label:'桌宠形象自动更新'},tags:['形象','穿戴','桌宠','头像','表情包','贴纸','参考图'],cat:'日常',importance:3,petReference:{...d,autoPinHandled:true,pinSkipped:autoPin && access!=='pinned'?'full':null}};
    if(existing)Object.assign(existing,card);else store.memories.push(card);
    // 旧图片可能仍被另存的卡片/消息使用，保留给正常存储清理，不擅自删除。
    return referenceOf(roleId);
@@ -89,7 +94,7 @@ export async function ensurePetReference(roleId) {
 export const petReferenceQuery = raw => /形象|穿戴|桌宠|头像|表情包|贴纸|参考图|长什么样/.test(String(raw||''));
 export function petReferenceHint(role) {
  const d=descriptor(role?.id),m=referenceOf(role?.id);if(!d || (m&&!live(m)))return '';
- return '\n你的形象参考存于自己的记忆卡片「我的形象参考」。需要设计自己的头像、表情包或确认穿戴时，可单独回复一行 [翻记忆:我的形象] 按需查看图片；平时不附图。';
+ return '\n你的形象参考存于自己的记忆卡片「我的形象参考」。需要设计自己的头像、表情包或确认穿戴时，可单独回复一行 [翻记忆:我的形象] 按需查看图片；平时只记住形象说明，不附图，也不用每轮重复翻看。';
 }
 export async function petReferenceImageParts(role, card) {
  if(!card || card.roleId!==role.id || !card.petReference || !live(card))return [];

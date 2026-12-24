@@ -66,7 +66,7 @@ onBeforeUnmount(() => { clearInterval(clock); clearTimeout(wander); clearTimeout
    <dl><div><dt>状态</dt><dd>{{ activity }}</dd></div><div><dt>心情</dt><dd>{{ moodText }}</dd></div><div v-if="role.signature"><dt>签名</dt><dd>{{ role.signature }}</dd></div></dl>
    <ul v-if="moments.length" class="portrait-moments" aria-label="小机记在此刻的小事"><li v-for="moment in moments" :key="moment.id">{{ momentText(moment) }}</li></ul>
   </div>
-  <p class="portrait-reference" role="status">{{ petReferenceStatus.saving[role.id] ? '正在保存形象参考…' : petReferenceStatus.errors[role.id] ? '形象图片暂未保存' : savedReference ? '形象参考已存入记忆 · 需要时再看' : '' }}</p>
+  <p class="portrait-reference" role="status">{{ petReferenceStatus.saving[role.id] ? '正在保存形象参考…' : petReferenceStatus.errors[role.id] ? '形象图片暂未保存' : savedReference ? savedReference.access==='pinned' ? '形象说明已常驻 · 图片按需读取' : savedReference.petReference.pinSkipped==='full' ? '常驻已满 · 形象参考保存在记忆中' : '形象参考已存入记忆 · 图片按需读取' : '' }}</p>
  </section>
 </template>
 
