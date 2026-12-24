@@ -18,6 +18,7 @@ import { MEM_TAG_RE, memoryForAI, applyMemoryTags, suggestRule, takeSuggestions,
 import { searchEnabled, relaySearch, formatResults } from "./search.js";
 import { selfMemoForAI, applySelfMemoTags, stripSelfMemoTags } from "./selfMemo.js";
 import { orientationForAI } from "./roleOrientation.js";
+import { avatarReferenceHint, avatarReferenceQuery } from "./avatarReference.js";
 import { petReferenceHint, petReferenceQuery } from "./petReference.js";
 import { recallForAI } from "./recall.js";
 import { pixelStickerRE, pixelStickerHelp, parsePixels, drawPixels } from "./pixelSticker.mjs";
@@ -240,6 +241,7 @@ export function buildSystem(role, messages, { wake = false, mail = false, group 
     orientationForAI(role, thread, { apiOnly: wake }),
     selfMemoForAI(role),
     wake ? "" : petReferenceHint(role),
+    wake ? "" : avatarReferenceHint(role),
     `\n# 记在此刻\n最新消息前面的【此刻】里有最近 24 小时的事（来往的信、读过的书、你自己记的小事），时间写的是「多久以前」。\n${momentRule(who)}`,
     hasXinchao(role) || wake ? "" : [ // 醒来时（中转那边）翻不了
       `\n# 翻记忆`,
@@ -965,7 +967,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
 
       // 翻记忆：在自己的聊天记录和记忆卡片里找
       const recallMatch = findCmd(text, RECALL_RE);
-      const rm = !hasXinchao(role) || petReferenceQuery(recallMatch?.[1]) ? recallMatch : null;
+      const rm = !hasXinchao(role) || avatarReferenceQuery(recallMatch?.[1],role) || petReferenceQuery(recallMatch?.[1]) ? recallMatch : null;
       const rq = rm?.[1]?.trim();
       if (rq && (recalled.has(rq) || recalled.size >= 3)) {
         msg.notes.push({ text: recalled.has(rq) ? `${role.name} 又想翻一次「${rq}」，刚翻过，没再翻` : `${role.name} 这次已经翻了 ${recalled.size} 次记忆，先停下了` });
@@ -976,7 +978,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
         const ev = reactive({ text: `${role.name} 在翻记忆「${rq}」…`, before: true, at: keepSaid(text, rm.index) });
         msg.notes.push(ev);
         const r = await recallForAI(role, rq, meName(role), { skip: new Set(history.map(m => m.id)) });
-        ev.text = `${role.name} 翻了翻记忆「${rq}」· 找到 ${r.count} 条${r.parts?.some(p=>p.type==='image') ? ' · 看了形象参考图' : ''}`;
+        ev.text = `${role.name} 翻了翻记忆「${rq}」· 找到 ${r.count} 条${r.parts?.some(p=>p.type==='image') ? (avatarReferenceQuery(rq,role)?' · 看了头像图片':' · 看了形象参考图') : ''}`;
         ev.detail = r.text;
         if (ctrl.signal.aborted) break;
         convo = [

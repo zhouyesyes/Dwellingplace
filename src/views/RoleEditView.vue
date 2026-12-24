@@ -129,7 +129,8 @@ function save() {
   form.name = form.name.trim();
   form.poke = { user: cleanPoke(form.poke.user), ai: cleanPoke(form.poke.ai) };
   if (original) {
-    if (original.avatar && original.avatar !== form.avatar) deleteImage(original.avatar);
+    // 换下来的头像若仍在命名头像库中，要留着供下次选择和按名字看图。
+    if (original.avatar && original.avatar !== form.avatar && !form.avatars.some(a=>a.img===original.avatar)) deleteImage(original.avatar);
     if (original.me?.avatar && original.me.avatar !== form.me.avatar) deleteImage(original.me.avatar);
     Object.assign(original, form);
   } else {

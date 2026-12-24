@@ -20,7 +20,7 @@ export const MEM_TAG_RE = /\[(记忆|改记忆|过时记忆|归档记忆|常驻�
 // source：{ type: chat / read / write / letter / manual / helper, by: ai / helper / me, id, range, label }
 export const PIN_MAX = 20;
 export const ACCESS = { pinned: "常驻", normal: "普通", archived: "归档" };
-export const SRC = { orientation: "此刻定位", appearance: "桌宠形象更新", chat: "聊天", read: "共读", write: "共写", letter: "信件", manual: "你手动写的", helper: "整理时挑出来的", calendar: "日历", review: "他整理时改的", work: "工作间" };
+export const SRC = { avatar: "头像资料更新", orientation: "此刻定位", appearance: "桌宠形象更新", chat: "聊天", read: "共读", write: "共写", letter: "信件", manual: "你手动写的", helper: "整理时挑出来的", calendar: "日历", review: "他整理时改的", work: "工作间" };
 export const BY = { system: "系统保存", ai: "他自己记的", helper: "整理模型建议的", me: "你写的" };
 // 记忆讲的是什么（记忆页时间轴上每一类一只小章鱼）：新卡片由整理模型或他自己标，旧卡片在记忆页 ⋯ 里让整理模型过一遍
 export const CATS = ["喜好", "约定", "心事", "时刻", "读写", "日常"];

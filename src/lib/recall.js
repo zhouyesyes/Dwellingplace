@@ -6,6 +6,7 @@ import { lettersOf } from "./letters.js";
 import { exactRank, bm25Rank, fuse, parseWhen, parseKinds, KINDS } from "./rank.js";
 import { favoriteContent } from "./favoritePages.mjs";
 import { ensurePetReference, petReferenceQuery, petReferenceImageParts } from "./petReference.js";
+import { avatarReferenceQuery, recallAvatarReferences } from "./avatarReference.js";
 import { shareLines } from "./share.js";
 
 const terms = q => String(q || "").toLowerCase().split(/\s+/).filter(Boolean);
@@ -121,6 +122,15 @@ export function hitLine(d, q, me, role) {
 }
 // 给他看的结果
 export async function recallForAI(role, raw, me, { skip } = {}) {
+  const avatarScope=parseRecall(raw);
+  if(avatarReferenceQuery(avatarScope.q,role) && (!avatarScope.kinds || avatarScope.kinds.has('card'))) {
+    // 头像资料保存当前版本，不能把现图冒充某个过去时间的头像。
+    const result=avatarScope.when?{count:0,text:'头像资料只保存当前版本，不能按过去的时间取图；这次没有附图。',parts:[],cards:[]}:await recallAvatarReferences(role,avatarScope.q);
+    markUsed(result.cards);store.searchLog??=[];
+    store.searchLog.unshift({roleId:role.id,ts:Date.now(),q:String(raw).slice(0,60),count:result.count,ids:result.cards.map(m=>m.id)});store.searchLog.splice(50);
+    return {count:result.count,text:result.text,parts:result.parts};
+  }
+
   let referenceError = "";
   if (petReferenceQuery(raw)) { try { await ensurePetReference(role.id); } catch { referenceError = "形象参考更新失败，不能把旧图当作当前穿戴。"; } }
   const r = await searchAll(role, raw, me, { skip });
