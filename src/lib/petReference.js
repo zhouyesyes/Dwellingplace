@@ -30,9 +30,10 @@ const same = (a,b) => a?.key===b?.key && a?.displayed===b?.displayed;
 const current = d => same(d,descriptor(d.roleId));
 const live = m => m && !['deleted','obsolete','pending'].includes(m.status);
 function description(d) {
- const kind=d.kind==='crab'?'橘色像素小螃蟹':'蓝色像素小章鱼';
- return `我的形象：${kind}，${d.holiday?'戴红色圣诞帽、系红围巾':'日常轻装'}。${d.displayed?'':'当前隐藏显示。'}参考图供设计头像、表情包时按需查看，平常不用重复读图。`;
+ const kind=d.kind==='crab'?'橘色的小螃蟹':'蓝色的小章鱼';
+ return `我在栖所里是一只${kind}，像素画的。${d.holiday?'圣诞这几天，我戴着红帽子，也围上了红围巾。':'平时不戴帽子，就是图里这个样子。'}${d.displayed?'':'这会儿没有在聊天边上露面，小像还留在这里。'}想给我画头像、做表情包的时候，翻出来看看就好。`;
 }
+
 const sprites = new Map();
 function loadSprite(kind) {
  if(!sprites.has(kind)) sprites.set(kind,new Promise((resolve,reject)=>{
