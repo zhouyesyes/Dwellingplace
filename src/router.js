@@ -55,6 +55,7 @@ export const router = createRouter({
     { path: "/settings/billing", redirect: "/settings/apis" },
     { path: "/settings/apis", component: () => import("./views/BillingView.vue") },
     { path: "/settings/tools", component: ToolsView },
+    { path: "/settings/musi", component: () => import("./views/MusiBridgeView.vue") },
     { path: "/settings/mcp/:id", component: McpEditView },
     { path: "/settings/wake", redirect: "/settings/wake/main" },
     { path: "/settings/wake/:id", component: WakeRoleView },

@@ -18,6 +18,7 @@ import { MEM_TAG_RE, memoryForAI, applyMemoryTags, suggestRule, takeSuggestions,
 import { searchEnabled, relaySearch, formatResults } from "./search.js";
 import { selfMemoForAI, applySelfMemoTags, stripSelfMemoTags } from "./selfMemo.js";
 import { orientationForAI } from "./roleOrientation.js";
+import { externalThread, sendBridgeText, publishBridgeMessage } from "./musiBridge.js";
 import { avatarReferenceHint, avatarReferenceQuery } from "./avatarReference.js";
 import { petReferenceHint, petReferenceQuery } from "./petReference.js";
 import { recallForAI } from "./recall.js";
@@ -585,7 +586,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
   if (generating[thread.id]) return;
   const group = !!thread.group;
   const role = group ? speaker : roleById(thread.roleId);
-  if (!role) return;
+  if (!role || role.externalAgent) return;
   const all = await loadMessages(thread.id);
   if (generating[thread.id]) return;
   thread.sel ??= {};
@@ -1317,6 +1318,7 @@ export function helperApi(role) {
   return api ? { api, model: h.model || api.model } : { api: apiFor(null, role), model: modelFor(null, role) };
 }
 export async function oneShot(role, prompt, { raw = false, attachments = [], parts = [], helper = false, requireComplete = false, forceStream, signal, onText, onTextReplace, onThinking, onFinish } = {}) {
+  if(role?.externalAgent)throw new Error("慕斯在Muse里处理任务，不能通过栖所的模型接口代替她回复");
   const { api, model } = helper ? helperApi(role) : { api: apiFor(null, role), model: modelFor(null, role) };
   const system = `你是「${role.name}」。`;
   const { text, usage } = await streamChat({
@@ -1355,7 +1357,8 @@ export async function resumeCodexChat(thread) {
 
 // reply=false：只发出去，先不让 TA 回（可以连着发好几条，再点「让 TA 回复」）
 // hug：抱一下 TA（显示成一个小拥抱，TA 看到的是这句话）
-export async function sendMessage(thread, text, attachments = [], { reply = true, hug = false, quote = null, poke = false, speaker = null, share = null, snowEvent = null } = {}) {
+export async function sendMessage(thread, text, attachments = [], { reply = true, hug = false, quote = null, poke = false, speaker = null, share = null, snowEvent = null, mentions = [] } = {}) {
+  if(externalThread(thread)){if(attachments.length||share)throw new Error("慕斯桥接一期仅支持文字");return sendBridgeText(thread,text,quote);}
   // 他正在续发：她说话了就别接着自说自话，停下来（已经发出去的留着），先听她的
   if (following[thread.id]) {
     following[thread.id].cancel();
@@ -1365,16 +1368,17 @@ export async function sendMessage(thread, text, attachments = [], { reply = true
   const all = await loadMessages(thread.id);
   const role = roleById(thread.roleId);
   thread.sel ??= {};
-  if (!all.some(m => m.from === "user")) thread.title = (text || (share ? share.title : "图片")).slice(0, 16);
+  if (!thread.group && !all.some(m => m.from === "user")) thread.title = (text || (share ? share.title : "图片")).slice(0, 16);
   const path = pathOf(thread, all);
   const parent = path.length ? path[path.length - 1].id : ROOT;
-  const m = { id: uid(), parentId: parent, from: "user", text, attachments, ts: Date.now(), ...(snowEvent ? { snowEvent } : {}), ...(poke ? { poke: "user" } : {}), ...(hug ? { hug: true } : {}), ...(quote ? { quote } : {}), ...(share ? { share } : {}) };
+  const m = { id: uid(), parentId: parent, from: "user", text, attachments, mentions, ts: Date.now(), ...(snowEvent ? { snowEvent } : {}), ...(poke ? { poke: "user" } : {}), ...(hug ? { hug: true } : {}), ...(quote ? { quote } : {}), ...(share ? { share } : {}) };
   all.push(m);
   if (!thread.mail && text) petHears(text); // 桌宠：夸他、撒娇，他会开心或害羞一下
   thread.sel[parent] = m.id;
   if (role && !thread.mail) role.lastThreadId = thread.id;
   touchThread(thread, all);
   saveMessages(thread.id);
+  await publishBridgeMessage(thread,m);
   if (reply) await generate(thread, m.id, speaker ? { speaker } : {}); // 群里戳了谁的头像，就只有谁回
 }
 

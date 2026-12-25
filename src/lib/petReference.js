@@ -16,7 +16,7 @@ const visualCode = data => { let n=2166136261;for(const value of data)n=Math.imu
 const referenceId = roleId => 'pimg-' + roleId;
 export const referenceOf = roleId => store.memories.find(m => m.id===referenceId(roleId) && m.roleId===roleId && m.petReference);
 function descriptor(roleId) {
- const role=roleById(roleId); if(!role) return null;
+ const role=roleById(roleId); if(!role || role.externalAgent) return null;
  const old=referenceOf(roleId);
  const thread=store.threads.find(t=>t.id===role.lastThreadId && t.roleId===role.id && !t.mail && !t.studio) || latestThreadOf(role.id);
  const selected=petForThread(thread,role.id);

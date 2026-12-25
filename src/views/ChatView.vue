@@ -1,5 +1,6 @@
 <script setup>
 import { LETTER_RE, applyLetterTags } from "../lib/letters.js";
+import { bridgeState, bridgeThread, externalThread, syncBridge, inviteBridgeGroup, removeBridgeRoom, createBridgeTest } from "../lib/musiBridge.js";
 import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { store, MAIN, CRAB, GROUP, GROUP_TID, solo, roleById, threadsOf, createThread, deleteThread, loadMessages, messageCache, saveMessages, flushStore, apiFor, modelFor, BUBBLE_COLORS, fmtTokens } from "../store/index.js";
@@ -97,6 +98,7 @@ const wakeBusy = computed(() => role.value && wakeStatus.busy?.[role.value.id]);
 
 // ---------- 当前对话 ----------
 const modeOpen = ref(false);
+const mentionMusi = ref(false);
 const firstUnreadId = ref(null);
 const openingThread = ref(false);
 const threadId = ref(null);
@@ -145,7 +147,7 @@ const petWork = computed(() => {
 });
 const snowRecipientOpen=ref(false),snowSending=ref(false),snowBallId=ref(null);
 const groupMembers=computed(()=>(thread.value?.members||activeGroup.value?.members||[MAIN,CRAB]).map(roleById).filter(Boolean));
-const groupCompanions=computed(()=>thread.value?.petKind==='none'?[]:groupMembers.value.map(r=>({id:r.id,name:r.name,kind:petForThread(thread.value,r.id)||(r.id!==CRAB&&r.id!==MAIN&&petOn()?'octopus':null)})).filter(r=>r.kind));
+const groupCompanions=computed(()=>thread.value?.petKind==='none'?[]:groupMembers.value.filter(r=>!r.externalAgent).map(r=>({id:r.id,name:r.name,kind:petForThread(thread.value,r.id)||(r.id!==CRAB&&r.id!==MAIN&&petOn()?'octopus':null)})).filter(r=>r.kind));
 const groupWorkRole=computed(()=>{const last=messages.value.findLast(m=>m.from==='ai');return last?.who||null});
 function requestSnowThrow(payload={}){if(snowSending.value)return;snowBallId.value=payload.ballId||null;if(!isGroup)return chooseSnowRecipient(role.value);const recipient=groupMembers.value.find(r=>r.id===payload.targetId);if(recipient)return chooseSnowRecipient(recipient);snowRecipientOpen.value=true;}
 const snowRecipients=groupMembers;
@@ -164,7 +166,7 @@ async function recordCollapsedSnowman(reason){if(thread.value)try{await sendSnow
 const winterActive = ref(false);
 const winterEnabled = computed(() => store.settings.appearance?.theme === 'christmas');
 watch(winterEnabled,on=>{if(!on)snowRecipientOpen.value=false});
-const selectedPet = computed(() => petForThread(thread.value, role.value?.id));
+const selectedPet = computed(() => role.value?.externalAgent ? null : petForThread(thread.value, role.value?.id));
 const bgUrl = useImage(() => thread.value?.bg);
 
 async function openThread(id) {
@@ -420,6 +422,7 @@ async function send(reply = true) {
     reply = false;
     toast(`${role.value.name} 正在行动，话先放在这儿；等他做完，需要的话再让他回你`, 4000);
   }
+  if((externalThread(thread.value)||mentionMusi.value)&&attachments.value.length)return toast("慕斯桥接一期仅支持文字，请先移除附件或取消@慕斯");
   const atts = attachments.value;
   const quote = quoting.value;
   draft.value = "";
@@ -427,7 +430,7 @@ async function send(reply = true) {
   quoting.value = null;
   nextTick(autoGrow);
   scrollToBottom(true);
-  await sendMessage(thread.value, text, atts, { reply, quote });
+  try{await sendMessage(thread.value, text, atts, { reply, quote, mentions: mentionMusi.value ? ["musi"] : [] });mentionMusi.value=false;}catch(e){toast(e.message,5000);}
 }
 // 提问卡答完点「好了」：卡片记下选了什么（变淡、不能再点），答案作为她的一条消息发出去，他接着回
 async function answerAsk(msg, { picks, others }) {
@@ -585,6 +588,7 @@ const threadsOpen = ref(false);
 const threadList = computed(() => (role.value ? threadsOf(role.value.id) : []));
 async function newThread() {
   threadsOpen.value = false;
+  if(role.value?.externalAgent){try{const t=await createBridgeTest();return openThread(t.id);}catch(e){return toast(e.message,5000);}}
   // 换窗：这个对话的摘要记忆跟着走
   const t = createThread(role.value.id, thread.value);
   await openThread(t.id);
@@ -600,9 +604,10 @@ function renameThread(t) {
 async function removeThread(t) {
   if (!confirm(`删除对话「${t.title}」？里面的消息会全部删除。`)) return;
   const wasCurrent = t.id === threadId.value;
+  try{await deleteThread(t.id);}catch(e){return toast(e.message,5000);}
   for (const id of backgroundsOf(t)) deleteImage(id);
-  await deleteThread(t.id);
   if (wasCurrent) {
+    if(role.value?.externalAgent&&!threadsOf(role.value.id).length)return router.replace("/settings/musi");
     const next = threadsOf(role.value.id)[0] || createThread(role.value.id);
     await openThread(next.id);
   }
@@ -892,7 +897,7 @@ async function regen() {
   await regenerate(thread.value, m.id);
 }
 function canContinue(m) {
-  return !isGroup && !thread.value?.mail && !thread.value?.studio && m.from === "ai"
+  return !bridgeThread(thread.value) && !isGroup && !thread.value?.mail && !thread.value?.studio && m.from === "ai"
     && !m.pending && !m.error && messages.value.at(-1)?.id === m.id && !!visibleText(m.text || "").trim();
 }
 function continueReply(m) {
@@ -983,7 +988,7 @@ async function compressNow() {
 // 群设置：换头像 / 改群名（群名直接改 store.group.name）
 const groupSetOpen = ref(false),groupMemberDraft=ref([]);
 watch(groupSetOpen,on=>{if(on)groupMemberDraft.value=groupMembers.value.map(r=>r.id)});
-async function saveGroupMembers(){const ids=[...new Set(groupMemberDraft.value)].filter(id=>roleById(id));if(!ids.length)return toast('至少保留一位伙伴');if(busy.value||groupRuns[threadId.value])return toast('等这轮回复结束再保存成员');thread.value.members=ids;if(activeGroup.value!==thread.value)activeGroup.value.members=ids;await flushStore();toast('群成员已更新');}
+async function saveGroupMembers(){const ids=[...new Set(groupMemberDraft.value)].filter(id=>roleById(id));if(!ids.length)return toast('至少保留一位伙伴');if(busy.value||groupRuns[threadId.value])return toast('等这轮回复结束再保存成员');try{if(thread.value.bridgeRoomId&&!ids.includes('musi'))await removeBridgeRoom({room_id:thread.value.bridgeRoomId});if(ids.includes('musi')){await inviteBridgeGroup(thread.value,ids);}thread.value.members=ids;if(activeGroup.value!==thread.value)activeGroup.value.members=ids;await flushStore();toast('群成员已更新');}catch(e){toast(e.message,5000);}}
 async function changeGroupAvatar() {
   const id = await pickAndCrop({ aspect: 1, round: true, title: "群头像", maxSize: 500 });
   if (!id) return;
@@ -1050,9 +1055,10 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
         <div v-if="!thread?.studio" class="name">{{ role.name }}<span v-if="moodFace && !isGroup" class="mood" :title="moodFace.word"><PixelArt :grid="moodFace.grid" :size="20" /></span></div>
         <div v-if="role.signature && !thread?.studio" class="sig">{{ role.signature }}</div>
       </div>
-      <button class="mode-toggle" :aria-expanded="modeOpen" @click="modeOpen = !modeOpen"><span class="mode-label">{{ replyMode === 'cli' ? 'CLI' : 'Chat' }}</span><Icon name="chevronDown" :size="12" /></button>
+      <button v-if="!role.externalAgent" class="mode-toggle" :aria-expanded="modeOpen" @click="modeOpen = !modeOpen"><span class="mode-label">{{ replyMode === 'cli' ? 'CLI' : 'Chat' }}</span><Icon name="chevronDown" :size="12" /></button>
       <button class="icon-btn" aria-label="聊天设置与搜索" :aria-expanded="chatControlsOpen" @click="chatControlsOpen = true"><Icon name="settings" :size="19" /></button>
-      <div v-if="modeOpen" class="mode-panel">
+      <span v-if="role.externalAgent" class="mode-label">Muse</span>
+      <div v-if="modeOpen && !role.externalAgent" class="mode-panel">
         <button v-if="ctxInfo" class="ctx" :class="ctxInfo.level" @click="ctxOpen = true">
           <span>{{ fmtTokens(ctxInfo.ctx) }}<template v-if="ctxInfo.limit"> / {{ fmtTokens(ctxInfo.limit) }}</template><template v-else> tokens</template></span>
           <i v-if="ctxInfo.limit" class="bar"><b :style="{ width: ctxInfo.pct + '%' }" /></i>
@@ -1227,6 +1233,9 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     <div ref="dock" v-show="!selecting" class="chat-dock">
       <WinterPlayground v-if="winterEnabled" :state="thread?.snowPlay" @state="saveWinterState" @request-throw="requestSnowThrow" @assembled="recordSnowman" @collapsed="recordCollapsedSnowman" @hint="toast" :group="isGroup" :companions="groupCompanions" :work-role="groupWorkRole" :work="petWork" :thread-id="threadId" :ready="!!thread && !openingThread" :busy="busy" :messages="messages" :kind="selectedPet || (role.id === CRAB ? 'crab' : 'octopus')" @active="winterActive=$event" />
       <footer class="composer">
+        <div v-if="isGroup && thread?.bridgeRoomId" class="bridge-mention"><button :aria-pressed="mentionMusi" @click="mentionMusi=!mentionMusi">{{ mentionMusi ? '✓ @慕斯' : '@慕斯' }}</button></div>
+        <p v-if="externalThread(thread) && bridgeState.error" class="bridge-chat-status">{{ bridgeState.error }} · 消息保留，可到慕斯桥接重试</p>
+        <p v-else-if="externalThread(thread)" class="bridge-chat-status">{{ bridgeState.presence?.status==='thinking' && (!bridgeState.presence.room_id || bridgeState.presence.room_id===thread?.bridgeRoomId) && bridgeState.presence.until>Date.now() ? '慕斯正在想…' : '消息会留给慕斯，收到后在这里回复' }}</p>
       <GroupPetDock v-if="isGroup && !winterActive" :members="groupCompanions" :work="petWork" :work-role="groupWorkRole"/>
       <PetDock v-else-if="selectedPet && !winterActive" :key="selectedPet" :kind="selectedPet" :role-id="role.id" :work="petWork" />
       <div v-if="attachments.length" class="pending-atts">
@@ -1385,11 +1394,11 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
           <button @click="enterSelect(actionMsg)"><Icon name="check" :size="17" />多选</button>
           <button v-if="actionMsg.from === 'ai' && !actionMsg.error" @click="readAloud"><Icon name="volume" :size="17" />朗读</button>
           <button v-if="!actionMsg.error && !actionMsg.share" @click="favMsg"><Icon name="star" :size="17" />{{ isFav(actionMsg) ? "取消收藏" : "收藏" }}</button>
-          <button v-if="!actionMsg.error && !actionMsg.share" @click="startEdit"><Icon name="edit" :size="17" />修改</button>
-          <button v-if="actionMsg.from === 'ai'" :disabled="busy" @click="regen"><Icon name="refresh" :size="17" />重新生成</button>
+          <button v-if="!bridgeThread(thread) && !actionMsg.error && !actionMsg.share" @click="startEdit"><Icon name="edit" :size="17" />修改</button>
+          <button v-if="!bridgeThread(thread) && actionMsg.from === 'ai'" :disabled="busy" @click="regen"><Icon name="refresh" :size="17" />重新生成</button>
           <button v-if="canContinue(actionMsg)" :disabled="busy" @click="continueReply(actionMsg)"><Icon name="chat" :size="17" />接着写</button>
-          <button class="danger" @click="removeMsg"><Icon name="trash" :size="17" />{{ vers(actionMsg).list.length > 1 ? "删除这个版本" : "删除" }}</button>
-          <button v-if="vers(actionMsg).list.length > 1" class="danger" @click="removeAll"><Icon name="trash" :size="17" />删除全部 {{ vers(actionMsg).list.length }} 个</button>
+          <button v-if="!bridgeThread(thread)" class="danger" @click="removeMsg"><Icon name="trash" :size="17" />{{ vers(actionMsg).list.length > 1 ? "删除这个版本" : "删除" }}</button>
+          <button v-if="!bridgeThread(thread) && vers(actionMsg).list.length > 1" class="danger" @click="removeAll"><Icon name="trash" :size="17" />删除全部 {{ vers(actionMsg).list.length }} 个</button>
         </div>
       </div>
     </Teleport>
@@ -1723,3 +1732,5 @@ textarea::placeholder { color: var(--text-3); font-weight: 400; font-size: 0.93r
 .group-members-editor{border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0}.group-members-editor label{display:flex;align-items:center;gap:9px;padding:8px 0}.group-members-editor legend{font-size:.9rem;color:var(--text-2)}
 .snow-recipient{display:flex;align-items:center;gap:10px}
 </style>
+
+<style scoped>.bridge-mention{margin-bottom:8px}.bridge-mention button{border:1px solid var(--line);border-radius:14px;padding:4px 10px;background:var(--card);color:var(--text-3);font:11px var(--font)}.bridge-mention button[aria-pressed="true"]{background:var(--accent);color:var(--card)}.bridge-chat-status{font-size:10px;color:var(--text-3);line-height:1.7;margin:0 0 8px}</style>

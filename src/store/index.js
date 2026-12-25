@@ -511,12 +511,15 @@ export function createThread(roleId, carry = null) {
 }
 
 export async function deleteThread(id) {
-  store.threads.splice(store.threads.findIndex(t => t.id === id), 1);
+  const thread=store.threads.find(t=>t.id===id);
+  if(thread?.bridgeRoomId)await(await import('../lib/musiBridge.js')).removeBridgeRoom({room_id:thread.bridgeRoomId});
+  const index=store.threads.findIndex(t=>t.id===id);if(index>=0)store.threads.splice(index,1);
   delete messageCache[id];
   await del("msgs:" + id);
 }
 
 export async function deleteRole(id) {
+  if(roleById(id)?.externalAgent==='musi')await(await import('../lib/musiBridge.js')).disconnectMusiBridge();
   for (const t of store.threads.filter(t => t.roleId === id)) await deleteThread(t.id);
   store.roles.splice(store.roles.findIndex(r => r.id === id), 1);
 }

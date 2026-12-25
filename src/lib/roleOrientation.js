@@ -31,7 +31,7 @@ function contentFor(role) {
  x.form?`我在这里的模样：${x.form}，${x.outfit}。`:'',x.note?`想记着的定位：${x.note}`:''].filter(Boolean).join('\n');
 }
 export function ensureOrientationCard(role) {
- if(!role)return null;
+ if(!role || role.externalAgent)return null;
  const old=orientationCardOf(role.id);if(old&&!live(old))return null;
  const content=contentFor(role);if(old?.content===content)return old;
  const now=Date.now();

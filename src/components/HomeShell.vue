@@ -1,4 +1,6 @@
 <script setup>
+import { inviteBridgeGroup } from "../lib/musiBridge.js";
+import { toast } from "../lib/toast.js";
 import { computed, ref, onMounted, onBeforeUnmount } from "vue";
 import { useRouter } from "vue-router";
 import { store, threadsOf, loadMessages, MAIN, GROUP_TID, newRole, createThread } from "../store/index.js";
@@ -38,7 +40,7 @@ function go(path) {
 }
 function openRole(role) { go("/chat/" + role.id); }
 function add(kind) { adding.value = kind; addOpen.value = false; name.value = ""; selected.value = store.roles.map(r => r.id); }
-function saveNew() {
+async function saveNew() {
   if (!name.value.trim()) return;
   if (adding.value === "role") {
     const role = newRole({ name: name.value.trim(), bubbleColor: "#fffaf6", color: "#f1ac91" });
@@ -46,6 +48,7 @@ function saveNew() {
   } else {
     if (!selected.value.length) return;
     const t = createThread(null); t.group = true; t.members = [...selected.value]; t.title = name.value.trim();
+    if(t.members.includes("musi")){try{await inviteBridgeGroup(t);}catch(e){store.threads.splice(store.threads.indexOf(t),1);return toast(e.message,5000);}}
     adding.value = ""; go("/group/" + t.id);
   }
 }
@@ -97,7 +100,7 @@ onBeforeUnmount(() => clearInterval(timer));
       </button>
     </div>
     </template>
-    <PetPortrait v-if="controlsOnly && role" :role="role" :thread="thread" :work="petWork" :working="petWorking"/>
+    <PetPortrait v-if="!role?.externalAgent && controlsOnly && role" :role="role" :thread="thread" :work="petWork" :working="petWorking"/>
     <p v-if="controlsOnly" class="status-tools-label">CHAT TOOLS</p>
     <details v-if="compact && role" class="shell-section" :open="controlsOnly"><summary><SeasonMarker name="Chat settings" section/><span>Chat settings</span></summary><button v-for="[label, action] in settings" :key="label" class="space-link" @click="action"><SeasonMarker :name="label"/>{{ label }}</button><label v-if="thread" class="thread-pet-picker"><span><SeasonMarker name="Desktop pet"/>Desktop pet</span><select aria-label="当前对话的桌宠" :value="thread.petKind || 'inherit'" @change="thread.petKind = $event.target.value"><option value="inherit">跟随原设置</option><option value="octopus">小章鱼</option><option value="crab">小螃蟹</option><option value="none">不显示</option></select></label></details>
     <details v-if="!controlsOnly" class="shell-section"><summary><SeasonMarker name="Shared spaces" section/><span>Shared spaces</span></summary><button v-for="[label, path] in spaces" :key="label" class="space-link" @click="go(path)"><SeasonMarker :name="label"/>{{ label }}</button></details>

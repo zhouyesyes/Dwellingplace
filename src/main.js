@@ -3,6 +3,7 @@ import App from "./App.vue";
 import { router } from "./router.js";
 import { loadStore, store } from "./store/index.js";
 import { startOrientationCards } from "./lib/roleOrientation.js";
+import { startMusiBridge } from "./lib/musiBridge.js";
 import { startAvatarReferences } from "./lib/avatarReference.js";
 import { startPetReferences } from "./lib/petReference.js";
 import { startWake } from "./lib/wake.js";
@@ -35,6 +36,7 @@ loadStore().then(() => {
   router.isReady().then(() => window.qisuoIntro?.ready());
   startPetReferences();
   startAvatarReferences();
+  startMusiBridge();
   startOrientationCards();
   startWake(router);
   startSync();

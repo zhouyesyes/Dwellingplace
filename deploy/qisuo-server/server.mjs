@@ -14,6 +14,7 @@ import { handleClaude } from "./claude.mjs";
 import { handleCodex } from "./codex.mjs";
 import { handleDsh } from "./dsh.mjs";
 import { handleSync } from "./sync.mjs";
+import { createMusiBridge } from "./musi-bridge.mjs";
 import { createDeviceSync } from "./devices.mjs";
 import { handlePreview } from "./preview.mjs";
 
@@ -51,6 +52,7 @@ const sameToken = t => {
 };
 
 const deviceSync = createDeviceSync({ masterMatches: sameToken });
+const musiBridge = createMusiBridge({ authorizeOwner: req => deviceSync.authenticate(req) });
 
 async function proxy(req, res, target, rest, search, extra = {}) {
   const headers = {};
@@ -112,6 +114,9 @@ function serveFile(req, res, pathname) {
 http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://x");
+    if (url.pathname === "/api/bridge/musi" || url.pathname.startsWith("/api/bridge/musi/")) {
+      return await musiBridge.handle(req, res, url.pathname.slice(16), url.searchParams, CORS);
+    }
     if (url.pathname === "/health") {
       res.writeHead(200, { ...CORS, "Content-Type": "application/json" });
       return res.end(JSON.stringify({ ok: true, proxy: !!TOKEN, targets: Object.keys(TARGETS) }));

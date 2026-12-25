@@ -1,4 +1,6 @@
 <script setup>
+import { inviteBridgeGroup } from "../lib/musiBridge.js";
+import { toast } from "../lib/toast.js";
 import { computed, ref, onMounted, onBeforeUnmount, watch, nextTick } from "vue";
 import { useRouter } from "vue-router";
 import { store, MAIN, GROUP_TID, threadsOf, loadMessages, newRole, createThread } from "../store/index.js";
@@ -19,12 +21,12 @@ const cover = useImage(() => store.profile.cover);
 const holidayScene = computed(() => store.settings.appearance?.theme === 'christmas' && !cover.value);
 const addOpen = ref(false), adding = ref(''), newName = ref(''), members = ref([]);
 function add(kind) { addOpen.value = false; adding.value = kind; newName.value = ''; members.value = store.roles.map(r => r.id); }
-function saveNew() {
+async function saveNew() {
   if (!newName.value.trim()) return;
   if (adding.value === 'role') {
     const r = newRole({ name: newName.value.trim() }); store.roles.push(r); adding.value = ''; go('/settings/role/' + r.id);
   } else if (members.value.length) {
-    const t = createThread(null); t.group = true; t.members = [...members.value]; t.title = newName.value.trim(); adding.value = ''; go('/group/' + t.id);
+    const t = createThread(null); t.group = true; t.members = [...members.value]; t.title = newName.value.trim(); if(t.members.includes('musi')){try{await inviteBridgeGroup(t);}catch(e){store.threads.splice(store.threads.indexOf(t),1);return toast(e.message,5000);}} adding.value = ''; go('/group/' + t.id);
   }
 }
 const latest = r => threadsOf(r.id).find(t => t.id === r.lastThreadId) || threadsOf(r.id)[0];

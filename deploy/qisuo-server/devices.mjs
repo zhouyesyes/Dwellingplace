@@ -68,6 +68,7 @@ export function createDeviceSync({ dir = process.env.DATA_DIR || '/app/data', ma
     try { return JSON.parse(raw); } catch { fail(400, '请求格式不对'); }
   };
   return {
+    authenticate, // 仅供同一服务器的桥接管理入口校验已绑定设备；不接受外部桥接Key。
     legacyAllowed: () => load().devices.length === 0,
     async handle(req, res, path, query, cors) {
       const send = (status, value) => { res.writeHead(status, { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); res.end(JSON.stringify(value)); };

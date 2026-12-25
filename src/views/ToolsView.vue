@@ -189,6 +189,7 @@ async function testSearch() {
 <template>
   <div class="page">
     <SubHeader title="工具" />
+    <button class="list-row card" @click="router.push('/settings/musi')"><span class="grow">慕斯桥接</span><span>连接与对话 →</span></button>
 
     <!-- 中转 -->
     <div class="section-label">中转（Cloudflare Worker）</div>

@@ -56,7 +56,7 @@ export async function runGroupRound(thread, parentId) {
       const i = history.findIndex(m => m.id === parentId);
       history = i >= 0 ? history.slice(0, i + 1) : parentId === ROOT ? [] : history;
     }
-    const members = (thread.members || [MAIN, CRAB]).map(roleById).filter(Boolean);
+    const members = (thread.members || [MAIN, CRAB]).map(roleById).filter(r=>r&&!r.externalAgent);
     if (!members.length) return null;
     // 谁先：她点名了就点名的先；没点名就轮着来，每轮换一个
     const trigger = [...history].reverse().find(m => m.from === "user" && !m.poke);

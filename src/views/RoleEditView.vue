@@ -142,8 +142,7 @@ function save() {
 
 async function remove() {
   if (!confirm(`确定删除「${original.name}」？和他的所有对话都会被删除，无法恢复。`)) return;
-  await deleteRole(original.id);
-  goHome(router);
+  try{await deleteRole(original.id);goHome(router);}catch(e){toast(e.message,5000);}
 }
 </script>
 
