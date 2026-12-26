@@ -281,6 +281,9 @@ textarea.input { resize: vertical; min-height: 110px; line-height: 1.6; }
   text-align: center;
 }
 
+/* 常驻小设备打开时，提醒仍要看得见。 */
+body:has(.little-device) .toast { z-index: 861; }
+
 .fade-enter-active, .fade-leave-active { transition: opacity .2s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 

@@ -16,7 +16,8 @@ import { nowForAI, gapForAI } from "./time.js";
 import { CAL_TAG_RE, applyCalendarTags } from "./calendarTags.js";
 import { MEM_TAG_RE, memoryForAI, applyMemoryTags, suggestRule, takeSuggestions, recalledForAI, recallCards } from "./memoryTags.js";
 import { searchEnabled, relaySearch, formatResults } from "./search.js";
-import { boxPrompt, extractBox, saveBox } from "./littleBox.js";
+import { toast } from "./toast.js";
+import { boxPrompt, extractBox, hideBox, saveBox } from "./littleBox.js";
 import { deviceSpaceForAI, applyDeviceTags, transformDeviceTags } from "./deviceSpace.js";
 import { selfMemoForAI, applySelfMemoTags, stripSelfMemoTags } from "./selfMemo.js";
 import { orientationForAI } from "./roleOrientation.js";
@@ -98,7 +99,7 @@ export const following = reactive({});
 
 // 显示时去掉签名、日历这些标记（流式输出中途也要藏起来）
 export function visibleText(text) {
-  text = extractBox(text).text;
+  text = hideBox(text);
   if (text.includes("[画像素表情")) text = stripCmd(text, pixelStickerRE).replace(/^\[画像素表情[:：][^\]\n]*$/gm, "");
   return stripCmd(text, POKE_RE)
     .replace(SIG_RE, "")
@@ -510,7 +511,7 @@ export function touchThread(thread, all) {
   if (last) {
     const att = last.attachments?.length ? "[附件] " : "";
     const who = thread.group && last.from === "ai" && roleById(last.who) ? `${roleById(last.who).name}：` : "";
-    thread.preview = att + who + (last.from === "ai" ? splitBubbles(last.text).join(" ") : last.text || (last.share ? shareBrief(last.share) : ""));
+    thread.preview = att + who + (last.from === "ai" ? (splitBubbles(last.text).join(" ") || last.notes?.find(n => n.boxNotice)?.text || "") : last.text || (last.share ? shareBrief(last.share) : ""));
   }
 }
 
@@ -519,6 +520,13 @@ export { estTokens } from "./budget.js";
 // 生成一条 AI 回复，接在 parentId 那条消息后面（不传就接在当前路径最后）
 // 停顿：流进来的字先放这里，碰到 [停顿:N秒] 就等一等再往外放（只是显示慢一点，不另外请求）
 function pacer(msg, signal) {
+  // 原始流只在本轮解析时使用，避免未完成的纸条进入消息、搜索和复制。
+  const prefix = msg.text;
+  let raw = "";
+  function append(chunk) {
+    raw += chunk;
+    msg.text = prefix + (raw.includes("小匣子") ? hideBox(raw) : raw);
+  }
   let buf = "", busy = false, ended = false, stopped = false;
   let timer = null;
   let idle = null; // 放完了叫一声
@@ -528,15 +536,15 @@ function pacer(msg, signal) {
     busy = true;
     while (buf && !stopped) {
       const i = buf.indexOf("[停");
-      if (i < 0) { msg.text += buf; buf = ""; break; }
-      if (i > 0) { msg.text += buf.slice(0, i); buf = buf.slice(i); }
+      if (i < 0) { append(buf); buf = ""; break; }
+      if (i > 0) { append(buf.slice(0, i)); buf = buf.slice(i); }
       const m = buf.match(new RegExp("^" + PAUSE_RE.source));
       if (!m) {
         if (!ended && buf.length < 16 && !buf.includes("]")) break; // 还没收完，等等看是不是停顿
-        msg.text += buf[0]; buf = buf.slice(1);
+        append(buf[0]); buf = buf.slice(1);
         continue;
       }
-      msg.text += m[0];
+      append(m[0]);
       buf = buf.slice(m[0].length);
       msg.paused = true;
       await sleep(Math.min(PAUSE_MAX, Number(m[1]) || 1) * 1000, signal);
@@ -689,6 +697,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
     for (let round = 0; ; round++) {
       const thinkingBefore = msg.thinking;
       const base = msg.text.length;
+      let streamedThinking = "";
       const pace = pacer(msg, ctrl.signal);
       let received = "";
       let lastTextAt, streamEndedAt, finish, actualModel, outputTokens, streamFailed;
@@ -706,20 +715,20 @@ export async function generate(thread, parentId, { speaker = null, resume = null
           await Promise.all([flushMessages(), flushStore()]);
           const pastProgress = msg.notes.find(n => n.codexProgress)?.detail || "";
           const progress = events => {
-            const detail = [resume && !round ? "" : pastProgress, ...events.map(e => [e.text, e.detail].filter(Boolean).join("\n"))].filter(Boolean).join("\n\n").slice(-48000);
+            const detail = [resume && !round ? "" : pastProgress, ...events.map(e => hideBox([e.text, e.detail].filter(Boolean).join("\n")))].filter(Boolean).join("\n\n").slice(-48000);
             const existing = msg.notes.find(n => n.codexProgress);
             if (existing) Object.assign(existing, { detail, text: "Codex 执行记录" });
             else if (detail) msg.notes.push({ codexProgress: true, text: "Codex 执行记录", detail, before: true });
           };
           res = await codexReply(role, thread, currentId, input, ctrl.signal, progress, streamed => {
             received = streamed;
-            if (store.tools?.stream !== false) msg.text = msg.text.slice(0, base) + streamed;
+            if (store.tools?.stream !== false) msg.text = msg.text.slice(0, base) + hideBox(streamed);
           });
           msg.actualModel = res.model || thread.codexModel?.name || undefined;
           msg.codexReceipt = res.receipt;
           msg.codexSharedReply = true;
           if (res.contextLimit > 0) msg.codexContextLimit = res.contextLimit;
-          msg.text = msg.text.slice(0, base) + (res.text || "");
+          msg.text = msg.text.slice(0, base) + hideBox(res.text || "");
           for (const { name, data } of res.images || []) {
             try {
               // 截图服务已生成手机尺寸的 PNG，直接保存，避免触发相册处理的全屏提示。
@@ -736,7 +745,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
           res = await dshReply(role, thread, harnessApi, system, convo, ctrl.signal, (event, streamed) => {
             if (event.type === "text") {
               received = streamed;
-              if (store.tools?.stream !== false) msg.text = msg.text.slice(0, base) + streamed;
+              if (store.tools?.stream !== false) msg.text = msg.text.slice(0, base) + hideBox(streamed);
             }
             if (event.type === "tool") {
               let note = msg.notes.find(n => n.dshProgress);
@@ -744,10 +753,10 @@ export async function generate(thread, parentId, { speaker = null, resume = null
                 msg.notes.push({ dshProgress: true, text: "DSH 执行记录", detail: "", before: true });
                 note = msg.notes.at(-1);
               }
-              note.detail = [note.detail, event.text].filter(Boolean).join("\n").slice(-12000);
+              note.detail = [note.detail, hideBox(event.text)].filter(Boolean).join("\n").slice(-12000);
             }
           });
-          msg.text = msg.text.slice(0, base) + res.text;
+          msg.text = msg.text.slice(0, base) + hideBox(res.text);
         } else res = await streamChat({
           api: roundApi, model, system, messages: convo, signal: ctrl.signal,
           requireComplete: true,
@@ -756,7 +765,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
           webSearch: !useRelaySearch && !!store.tools?.webSearch && api?.type === "anthropic",
           onText: d => { received += d; lastTextAt = Date.now(); pace.push(d); },
           onFinish: (reason, name, tokens) => { finish = reason; actualModel = name; outputTokens = tokens; },
-          onThinking: d => { msg.thinking += d; },
+          onThinking: d => { streamedThinking += d; msg.thinking = thinkingBefore + hideBox(streamedThinking); },
         });
         streamEndedAt = Date.now();
         await pace.drain();
@@ -797,9 +806,9 @@ export async function generate(thread, parentId, { speaker = null, resume = null
         }
       }
       msg.rounds++;
-      const box = extractBox(res.text || msg.text.slice(base));
+      const box = extractBox(res.text || received || msg.text.slice(base));
       if (box.update !== undefined) boxUpdate = box.update;
-      text = box.text;
+      text = hideBox(box.text);
       msg.text = msg.text.slice(0, base) + text;
       let fixed = normalizeToolCalls(text); // DeepSeek 有时把工具调用写成 <invoke> 的样子
       // 有时工具调用写进了「思考」里，正文是空的：从思考里捞出来
@@ -808,7 +817,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
         if (fromThink) fixed = `${fixed}${fromThink[0]}`;
       }
       if (fixed !== text) { text = fixed; msg.text = msg.text.slice(0, base) + fixed; }
-      if (res.thinking) msg.thinking = thinkingBefore + res.thinking;
+      if (res.thinking) msg.thinking = thinkingBefore + hideBox(res.thinking);
       msg.ctx = res.usage.input; // 这一次 TA 看到的内容有多大
       if (round === 0) msg.ctx0 = res.usage.input; // 第一轮（没用工具时就是全部）；多出来的是用工具来回花的
       msg.usage.input += res.usage.input;
@@ -1031,8 +1040,13 @@ export async function generate(thread, parentId, { speaker = null, resume = null
     msg.text = said ? `${said}\n\n${text.trim()}`.trim() : text;
 
     if (privateChat && !ctrl.signal.aborted && boxUpdate !== undefined) {
-      try { await saveBox(roleById(role.id), boxUpdate); }
-      catch { msg.notes.push({ text: "小匣子暂时没能保存" }); }
+      try {
+        if (await saveBox(roleById(role.id), boxUpdate)) {
+          const notice = role.name + " 更新了小匣子";
+          msg.notes.push({ boxNotice: true, text: notice });
+          toast(notice);
+        }
+      } catch { msg.notes.push({ boxNotice: true, text: "小匣子暂时没能保存" }); }
     }
     const pixel = !thread.mail && !ctrl.signal.aborted && findCmd(msg.text, pixelStickerRE);
     if (pixel) {
@@ -1096,7 +1110,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
     delete msg.codexPrefix;
     delete msg.paused; delete msg.waiting; delete msg.typing;
     delete following[thread.id];
-    if (!msg.text && !msg.error && !msg.drawing && !msg.notes?.some(n => n.poke)) {
+    if (!msg.text && !msg.error && !msg.drawing && !msg.notes?.some(n => n.poke || n.boxNotice)) {
       // 什么都没生成：去掉这个空版本
       all.splice(all.indexOf(msg), 1);
       if (thread.sel[parent] === msg.id) delete thread.sel[parent];
