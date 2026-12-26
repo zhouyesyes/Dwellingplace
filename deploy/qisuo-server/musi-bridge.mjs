@@ -10,7 +10,7 @@ const ids=['yes','main','crab','musi'];
 const names={yes:'yes',main:'小章鱼',crab:'小螃蟹',musi:'慕斯'};
 const author=id=>({participant_id:id,display_name:names[id],type:id==='yes'?'human':id==='musi'?'external_agent':'model_agent'});
 const iso=t=>new Date(t).toISOString();
-export function createMusiBridge({dir=process.env.DATA_DIR||'/app/data',authorizeOwner,now=Date.now}={}) {
+export function createMusiBridge({dir=process.env.DATA_DIR||'/app/data',authorizeOwner,now=Date.now,sendDoorbell}={}) {
  const folder=join(dir,'musi-bridge'),file=join(folder,'state.json'),audit=join(folder,'audit.jsonl');let state;
  const buckets=new Map();
  const load=()=>{
@@ -25,12 +25,28 @@ export function createMusiBridge({dir=process.env.DATA_DIR||'/app/data',authoriz
   }
   return state;
  };
+ const reserveDoorbell=(draft,event)=>{
+  if(!sendDoorbell||!event)return;
+  const at=now();
+  if(draft.presence?.status==='online'&&draft.presence.until>at)return;
+  const recent=(draft.doorbells??[]).filter(entry=>at-entry.at<3600000);
+  if(recent.length>=60||recent.some(entry=>entry.room_id===event.room_id&&at-entry.at<60000))return;
+  const {type,room_id}=event;
+  draft.doorbells=[...recent,{room_id,at}];
+  return {type,room_id};
+ };
  const change=fn=>{
-  const draft=structuredClone(load()),result=fn(draft),json=JSON.stringify(draft);
+  const previous=load(),draft=structuredClone(previous),result=fn(draft);
+  const doorbell=reserveDoorbell(draft,draft.events[previous.events.length]);
+  const json=JSON.stringify(draft);
   if(Buffer.byteLength(json)>64*1024*1024)fail(507,'storage_full','桥接账本已满，请联系管理者');
   mkdirSync(folder,{recursive:true,mode:0o700});const tmp=file+'.tmp';
   try{writeFileSync(tmp,json,{mode:0o600});renameSync(tmp,file);}catch{throw Error('保存失败');}
-  state=draft;return result;
+  state=draft;
+  if(doorbell)Promise.resolve().then(()=>sendDoorbell(doorbell)).catch(()=>{
+   console.warn('[慕斯门铃] 投递请求失败，事件仍可从 inbox 拉取');
+  });
+  return result;
  };
  const limit=(name,max)=>{const t=now();for(const [k,v] of buckets)if(t-v.at>=60000)buckets.delete(k);const b=buckets.get(name)||{at:t,n:0};if(b.n>=max)fail(429,'rate_limited','请求太频繁，请稍后再试');b.n++;buckets.set(name,b);};
  const bearer=req=>/^Bearer ([^\s]+)$/.exec(req.headers.authorization||'')?.[1]||'';

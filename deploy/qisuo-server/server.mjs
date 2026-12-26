@@ -15,6 +15,7 @@ import { handleCodex } from "./codex.mjs";
 import { handleDsh } from "./dsh.mjs";
 import { handleSync } from "./sync.mjs";
 import { createMusiBridge } from "./musi-bridge.mjs";
+import { createMusiDoorbell } from "./musi-doorbell.mjs";
 import { createDeviceSync } from "./devices.mjs";
 import { handlePreview } from "./preview.mjs";
 
@@ -52,7 +53,17 @@ const sameToken = t => {
 };
 
 const deviceSync = createDeviceSync({ masterMatches: sameToken });
-const musiBridge = createMusiBridge({ authorizeOwner: req => deviceSync.authenticate(req) });
+const sendMusiDoorbell = createMusiDoorbell({
+  apiKey: process.env.MUSI_DOORBELL_RESEND_KEY,
+  from: process.env.MUSI_DOORBELL_FROM,
+  to: process.env.MUSI_DOORBELL_TO,
+});
+// 发信 Key 仅供主进程使用，避免传给模型子进程。
+delete process.env.MUSI_DOORBELL_RESEND_KEY;
+const musiBridge = createMusiBridge({
+  authorizeOwner: req => deviceSync.authenticate(req),
+  sendDoorbell: sendMusiDoorbell,
+});
 
 async function proxy(req, res, target, rest, search, extra = {}) {
   const headers = {};

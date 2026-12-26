@@ -359,8 +359,11 @@ done
 [ -n "$dsh_ready" ] || { say "DSH 没启动起来，现有栖所主容器还在运行。"; exit 1; }
 $SUDO docker rm -f qisuo-server >/dev/null 2>&1 || true
 $SUDO docker network rm codex-int >/dev/null 2>&1 || true # 旧的栖所服务器也连着它，拿掉服务器以后才删得掉
+MUSI_DOORBELL_ENV=()
+[ ! -s "$DIR/musi-doorbell.env" ] || MUSI_DOORBELL_ENV=(--env-file "$DIR/musi-doorbell.env")
 # shellcheck disable=SC2086
 $SUDO docker run -d --name qisuo-server --restart unless-stopped --network qisuo-net \
+  "${MUSI_DOORBELL_ENV[@]}" \
   -v "$DIR/codex-previews:/codex-previews" -e CODEX_WORKER_SOCKET=/codex-worker-ipc/codex.sock -v "$DIR/codex-worker-ipc:/codex-worker-ipc:ro" -v "$DIR/codex-workspaces:/codex-workspaces" \
   -e DSH_SOCKET=/dsh-ipc/dsh.sock -v qisuo-dsh-ipc:/dsh-ipc:ro \
   -p "127.0.0.1:$PORT:8080" -e PROXY_TOKEN="$TOKEN" $CHROME_ENV $CLAUDE_ENV $CODEX_ENV -v "$DIR/data:/app/data" -v "$DIR/codex-home:/codex-home" qisuo-server >/dev/null
