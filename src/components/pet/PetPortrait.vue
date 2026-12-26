@@ -1,7 +1,7 @@
 <script setup>
 // 右侧小世界：只展示当前对话的穿戴、动作和真实状态，随机小动作不改变聊天或全局桌宠。
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
-import { store, CRAB } from '../../store/index.js';
+import { store } from '../../store/index.js';
 import { petForThread } from '../../lib/pet.js';
 import { currentMoodOf } from '../../lib/meanwhile.js';
 import MoodStatusCard from '../meanwhile/MoodStatusCard.vue';
@@ -10,13 +10,12 @@ import { orientationFacts } from "../../lib/roleOrientation.js";
 import SelfMemo from "./SelfMemo.vue";
 import PixelPet from './PixelPet.vue';
 const props = defineProps({ role:Object, thread:Object, work:String, working:Boolean });
-const selected = computed(() => petForThread(props.thread, props.role?.id));
-const kind = computed(() => selected.value || (props.role?.id === CRAB ? 'crab' : 'octopus'));
-const kindName = computed(() => kind.value === 'crab' ? '小螃蟹' : '小章鱼');
+const kind = computed(() => petForThread(props.thread, props.role?.id, { requireConfigured: true }));
+const kindName = computed(() => kind.value === 'crab' ? '小螃蟹' : kind.value === 'octopus' ? '小章鱼' : '');
 const holiday = computed(() => store.settings.appearance?.theme === 'christmas');
 const now = ref(Date.now()), preview = ref(null), stage = ref(null), shown = ref(true), foreground = ref(!document.hidden);
 const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)'), reduced = ref(reducedQuery.matches);
-const animated = computed(() => shown.value && foreground.value && !reduced.value);
+const animated = computed(() => !!kind.value && shown.value && foreground.value && !reduced.value);
 const mood = computed(() => { void now.value; return currentMoodOf(props.role?.id); });
 const orientation = computed(()=>orientationFacts(props.role,props.thread));
 // 模型名称只做展示精简，完整配置仍供记忆与调用使用。
@@ -32,6 +31,7 @@ function play(action) {
 }
 function onVisibility() { foreground.value = !document.hidden; }
 function onMotion() { reduced.value = reducedQuery.matches; }
+watch(stage, element => { observer?.disconnect(); if (element) observer?.observe(element); });
 watch(() => [props.role?.id, kind.value, props.work, props.working, animated.value], clearPreview);
 function scheduleWander() {
  clearTimeout(wander);
@@ -57,8 +57,8 @@ onBeforeUnmount(() => { clearInterval(clock); clearTimeout(wander); clearTimeout
  <section class="pet-portrait" :aria-label="role.name + '的桌宠和此刻状态'">
   <header class="portrait-heading"><span>LITTLE WORLD</span><small>STATUS</small></header>
   <article class="portrait-profile">
-   <header class="profile-identity"><div><h3>{{ orientation.name }}</h3><p v-if="role.signature" class="profile-signature">{{ role.signature }}</p></div><span>{{ kindName }}</span></header>
-   <div ref="stage" class="portrait-stage" :class="{ winter:holiday }">
+   <header class="profile-identity"><div><h3>{{ orientation.name }}</h3><p v-if="role.signature" class="profile-signature">{{ role.signature }}</p></div><span v-if="kind">{{ kindName }}</span></header>
+   <div v-if="kind" ref="stage" class="portrait-stage" :class="{ winter:holiday }">
     <i class="pixel-spark spark-one" aria-hidden="true"/><i class="pixel-spark spark-two" aria-hidden="true"/>
     <div class="portrait-character" :class="{ wandering:state==='walk' && animated }" :style="{'--body-shift':kind==='crab'?'-39px':'-30px'}" role="img" :aria-label="kindName + (holiday ? '戴着圣诞帽和围巾' : '的日常形象')"><PixelPet :key="kind" :kind="kind" :state="state" :scale="6" :paused="!animated" @done="clearPreview"/></div>
    </div>

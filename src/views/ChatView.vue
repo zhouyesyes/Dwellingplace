@@ -170,7 +170,7 @@ async function recordCollapsedSnowman(reason){if(thread.value)try{await sendSnow
 const winterActive = ref(false);
 const winterEnabled = computed(() => store.settings.appearance?.theme === 'christmas');
 watch(winterEnabled,on=>{if(!on)snowRecipientOpen.value=false});
-const selectedPet = computed(() => role.value?.externalAgent ? null : petForThread(thread.value, role.value?.id));
+const selectedPet = computed(() => role.value?.externalAgent ? null : petForThread(thread.value, role.value?.id, { requireConfigured: true }));
 const bgUrl = useImage(() => thread.value?.bg);
 
 async function openThread(id) {
@@ -1262,7 +1262,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     <button v-if="win" class="latest-btn" @click="backToLatest">回到最新 ↓</button>
 
     <div ref="dock" v-show="!selecting" class="chat-dock">
-      <WinterPlayground v-if="winterEnabled" :state="thread?.snowPlay" @state="saveWinterState" @request-throw="requestSnowThrow" @assembled="recordSnowman" @collapsed="recordCollapsedSnowman" @hint="toast" :group="isGroup" :companions="groupCompanions" :work-role="groupWorkRole" :work="petWork" :thread-id="threadId" :ready="!!thread && !openingThread" :busy="busy" :messages="messages" :kind="selectedPet || (role.id === CRAB ? 'crab' : 'octopus')" @active="winterActive=$event" />
+      <WinterPlayground v-if="winterEnabled" :state="thread?.snowPlay" @state="saveWinterState" @request-throw="requestSnowThrow" @assembled="recordSnowman" @collapsed="recordCollapsedSnowman" @hint="toast" :group="isGroup" :show-user="thread?.showUserFigure === true" :companions="groupCompanions" :work-role="groupWorkRole" :work="petWork" :thread-id="threadId" :ready="!!thread && !openingThread" :busy="busy" :messages="messages" :kind="selectedPet" @active="winterActive=$event" />
       <footer class="composer">
         <div v-if="isGroup && thread?.bridgeRoomId" class="bridge-mention"><button :aria-pressed="mentionMusi" @click="mentionMusi=!mentionMusi">{{ mentionMusi ? '✓ @慕斯' : '@慕斯' }}</button></div>
         <p v-if="externalThread(thread) && bridgeState.error" class="bridge-chat-status">{{ bridgeState.error }} · 消息保留，可到慕斯桥接重试</p>
@@ -1386,6 +1386,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
         <HomeShell v-else compact controls-only :pet-work="petWork" :pet-working="busy" :role="role" :thread="thread" @threads="chatControlsOpen = false; threadsOpen = true" @summary="chatControlsOpen = false; openSummary()" />
         <ChatAppearance v-if="thread && (isGroup || role.externalAgent)" :backgrounds="backgrounds" :background="thread.bg" :bubbles="appearanceBubbles" :colors="bubblePalette" :removable="customColors"
           @background="selectBg" @add-background="changeBg" @remove-background="removeBg" @color="setAppearanceColor" @custom="saveBubbleColor" @remove-color="removeBubbleColor" />
+        <label v-if="thread" class="user-figure-toggle"><input v-model="thread.showUserFigure" type="checkbox" />显示我的形象</label>
       </template>
       <SearchPanel v-else embedded :open="chatControlsOpen" :role-id="role.id" :thread-id="isGroup ? threadId : undefined" @close="chatPanelTab = 'settings'" @go="goFound" />
       <template v-if="isGroup" #footer>
@@ -1525,6 +1526,8 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
 .who { flex: 1; text-align: center; min-width: 0; }
 .name { font-size: 1.13rem; font-weight: 700; letter-spacing: 1px; }
 .top-actions { display: contents; }
+.user-figure-toggle { display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: .86rem; }
+.user-figure-toggle input { width: 18px; height: 18px; accent-color: var(--ink); }
 .delete-group { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; padding: 10px; border: 1px solid var(--danger); border-radius: 12px; background: none; color: var(--danger); font: inherit; }
 .delete-group:disabled { opacity: .5; }
 .top.grp { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; }

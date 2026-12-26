@@ -10,13 +10,13 @@ import PetDock from './PetDock.vue';
 import PixelPet from './PixelPet.vue';
 import SnowFigure from './SnowFigure.vue';
 import playerSnow from '../../assets/winter/player-snow.svg';
-const props=defineProps({state:Object,work:String,workRole:String,group:Boolean,companions:{type:Array,default:()=>[]},threadId:String,ready:Boolean,busy:Boolean,messages:{type:Array,default:()=>[]},kind:{type:String,default:'octopus'}});
+const props=defineProps({state:Object,work:String,workRole:String,group:Boolean,showUser:Boolean,companions:{type:Array,default:()=>[]},threadId:String,ready:Boolean,busy:Boolean,messages:{type:Array,default:()=>[]},kind:{type:String,default:null}});
 const emit=defineEmits(['active','state','request-throw','assembled','collapsed','hint']);
 const snowSurface=ref(null),ground=ref({user:14,middle:14,peer:14}),stage=ref(null),mode=ref('idle'),pose=ref('idle'),peerId=ref(null),shots=ref([]),rolling=ref(null),hop=ref(false),hit=ref(null),bursts=ref([]),falls=ref([]);
 const physical=computed(()=>snowPlayState(props.state)),placed=computed(()=>Math.max(0,...physical.value.stacks.map(g=>g.balls.length)));
 const motion=matchMedia('(prefers-reduced-motion: reduce)'),gate=createSnowReplyGate();
 const buddies=computed(()=>{
- if(!props.group)return[{id:'private',name:props.kind==='crab'?'小螃蟹':'小章鱼',kind:props.kind,x:.75,scale:3}];
+ if(!props.group)return props.kind?[{id:'private',name:props.kind==='crab'?'小螃蟹':'小章鱼',kind:props.kind,x:.75,scale:3}]:[];
  let list=props.companions.slice(0,4);const active=props.companions.find(r=>r.id===peerId.value);if(active&&!list.includes(active))list=[...list.slice(0,3),active];
  return list.map((r,i)=>({...r,x:list.length===1?.75:.55+i*.36/(list.length-1),scale:2}));
 });
@@ -97,8 +97,8 @@ document.addEventListener('visibilitychange',suspend);onBeforeUnmount(()=>{clean
  <section ref="stage" class="winter-playground" :style="groundStyle" :data-winter-mode="mode" :data-snowman-balls="placed" aria-label="圣诞雪地">
   <button v-if="mode!=='idle'" class="winter-close" aria-label="结束当前雪地互动" @click="close">×</button>
   <SnowSurface ref="snowSurface" :can-roll="physical.balls.length<12" @surface="ground=$event" @rolled="newBall"/>
-  <i class="ground-contact user-contact" aria-hidden="true"/>
-  <button class="winter-user" :class="{hop,running:rolling==='user',hit:hit==='user'}" aria-label="扔一个雪球" title="轻点扔雪球" @click="interact()"><img :src="playerSnow" alt="红围巾小雪团" draggable="false"></button>
+  <i v-if="showUser" class="ground-contact user-contact" aria-hidden="true"/>
+  <button v-if="showUser" class="winter-user" :class="{hop,running:rolling==='user',hit:hit==='user'}" aria-label="扔一个雪球" title="轻点扔雪球" @click="interact()"><img :src="playerSnow" alt="红围巾小雪团" draggable="false"></button>
   <span v-for="b in buddies" :key="b.id" class="winter-peer" :class="{hit:hit==='peer'&&(!group||peerId===b.id),helping:pose==='walk'&&(!group||peerId===b.id)}" :style="buddyStyle(b)" :aria-label="b.name">
    <PixelPet v-if="pose!=='idle'&&(!group||peerId===b.id)" :kind="b.kind" :state="pose" :scale="b.scale"/>
    <PetDock v-else :kind="b.kind" :work="!group||workRole===b.id?work:null" :roam="false" :scale="b.scale"/>
