@@ -1048,16 +1048,17 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
 
     <header class="top" :class="{ grp: isGroup }">
       <button class="icon-btn" aria-label="回主页" @click="goHome(router)"><Icon name="back" /></button>
-      <GroupAvatar v-if="isGroup" :group="activeGroup" :size="34" class="g-ava" />
       <div class="who">
         <div v-if="thread?.studio" class="name">Studio</div>
         <div v-if="thread?.studio" class="sig">{{ role.name }} 的工作室 · 连着栖所的仓库</div>
         <div v-if="!thread?.studio" class="name">{{ role.name }}<span v-if="moodFace && !isGroup" class="mood" :title="moodFace.word"><PixelArt :grid="moodFace.grid" :size="20" /></span></div>
         <div v-if="role.signature && !thread?.studio" class="sig">{{ role.signature }}</div>
       </div>
-      <button v-if="!role.externalAgent" class="mode-toggle" :aria-expanded="modeOpen" @click="modeOpen = !modeOpen"><span class="mode-label">{{ replyMode === 'cli' ? 'CLI' : 'Chat' }}</span><Icon name="chevronDown" :size="12" /></button>
-      <button class="icon-btn" aria-label="聊天设置与搜索" :aria-expanded="chatControlsOpen" @click="chatControlsOpen = true"><Icon name="settings" :size="19" /></button>
-      <span v-if="role.externalAgent" class="mode-label">Muse</span>
+      <div class="top-actions">
+        <button v-if="!role.externalAgent" class="mode-toggle" :aria-expanded="modeOpen" @click="modeOpen = !modeOpen"><span class="mode-label">{{ replyMode === 'cli' ? 'CLI' : 'Chat' }}</span><Icon name="chevronDown" :size="12" /></button>
+        <button class="icon-btn" aria-label="聊天设置与搜索" :aria-expanded="chatControlsOpen" @click="chatControlsOpen = true"><Icon name="settings" :size="19" /></button>
+        <span v-if="role.externalAgent" class="mode-label">Muse</span>
+      </div>
       <div v-if="modeOpen && !role.externalAgent" class="mode-panel">
         <button v-if="ctxInfo" class="ctx" :class="ctxInfo.level" @click="ctxOpen = true">
           <span>{{ fmtTokens(ctxInfo.ctx) }}<template v-if="ctxInfo.limit"> / {{ fmtTokens(ctxInfo.limit) }}</template><template v-else> tokens</template></span>
@@ -1477,8 +1478,12 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
 }
 .who { flex: 1; text-align: center; min-width: 0; }
 .name { font-size: 1.13rem; font-weight: 700; letter-spacing: 1px; }
-.top.grp { gap: 10px; }
-.top.grp .who { text-align: left; }
+.top-actions { display: contents; }
+.top.grp { display: grid; grid-template-columns: 96px minmax(0, 1fr) 96px; gap: 8px; }
+.top.grp > .icon-btn { justify-self: start; }
+.top.grp .who { position: static; transform: none; width: auto; text-align: center; }
+.top.grp .top-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.top.grp .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .who-name { font-size: .72rem; color: var(--text-2); padding: 0 6px; margin-bottom: -2px; }
 .g-set { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 4px 0 14px; }
 .g-ava-pick { border: 0; background: none; padding: 0; }
