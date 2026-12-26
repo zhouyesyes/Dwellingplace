@@ -9,10 +9,12 @@ import SnowSurface from './SnowSurface.vue';
 import PetDock from './PetDock.vue';
 import PixelPet from './PixelPet.vue';
 import SnowFigure from './SnowFigure.vue';
-import playerSnow from '../../assets/winter/player-snow.svg';
+import UserFigure from './UserFigure.vue';
 const props=defineProps({state:Object,work:String,workRole:String,group:Boolean,showUser:Boolean,companions:{type:Array,default:()=>[]},threadId:String,ready:Boolean,busy:Boolean,messages:{type:Array,default:()=>[]},kind:{type:String,default:null}});
 const emit=defineEmits(['active','state','request-throw','assembled','collapsed','hint']);
 const snowSurface=ref(null),ground=ref({user:14,middle:14,peer:14}),stage=ref(null),mode=ref('idle'),pose=ref('idle'),peerId=ref(null),shots=ref([]),rolling=ref(null),hop=ref(false),hit=ref(null),bursts=ref([]),falls=ref([]);
+const userDirection = ref('right');
+const userAction = computed(() => rolling.value === 'user' ? 'walk' : hop.value ? 'throw' : hit.value === 'user' ? 'think' : 'idle');
 const physical=computed(()=>snowPlayState(props.state)),placed=computed(()=>Math.max(0,...physical.value.stacks.map(g=>g.balls.length)));
 const motion=matchMedia('(prefers-reduced-motion: reduce)'),gate=createSnowReplyGate();
 const buddies=computed(()=>{
@@ -47,6 +49,7 @@ function throwBall(from='user',consume=true,size=10){
 function rollBall(from){
  if(rolling.value)return;let group=physical.value.stacks.find(g=>g.id===autoGroupId);if(group?.balls.length>=3)return;
  rolling.value=from;if(from==='peer')pose.value='walk';snowSurface.value?.collect(from==='peer'?targetX():.25,4);
+ if(from==='user'){userDirection.value='right';later(()=>{userDirection.value='left'},325);}
  later(()=>{const s=physical.value;group=s.stacks.find(g=>g.id===autoGroupId);if(!group){if(s.stacks.length>=8){rolling.value=null;pose.value='idle';return;}const occupied=s.stacks.map(g=>g.x);const x=[.45,.65,.3,.85,.15].sort((a,b)=>Math.min(1,...occupied.map(v=>Math.abs(v-b)))-Math.min(1,...occupied.map(v=>Math.abs(v-a))))[0];group={id:autoGroupId,x,balls:[]};s.stacks.push(group);}
  const top=group.balls.at(-1);group.balls.push({id:uid(),x:group.x,size:top?Math.max(10,Math.round(top.size*.72)):32});savePhysical(s);rolling.value=null;pose.value='idle';},motion.matches?0:650);
 }
@@ -98,7 +101,7 @@ document.addEventListener('visibilitychange',suspend);onBeforeUnmount(()=>{clean
   <button v-if="mode!=='idle'" class="winter-close" aria-label="结束当前雪地互动" @click="close">×</button>
   <SnowSurface ref="snowSurface" :can-roll="physical.balls.length<12" @surface="ground=$event" @rolled="newBall"/>
   <i v-if="showUser" class="ground-contact user-contact" aria-hidden="true"/>
-  <button v-if="showUser" class="winter-user" :class="{hop,running:rolling==='user',hit:hit==='user'}" aria-label="扔一个雪球" title="轻点扔雪球" @click="interact()"><img :src="playerSnow" alt="红围巾小雪团" draggable="false"></button>
+  <button v-if="showUser" class="winter-user" :class="{hop,running:rolling==='user',hit:hit==='user'}" aria-label="扔一个雪球" title="轻点扔雪球" @click="interact()"><UserFigure :action="userAction" :direction="rolling==='user'?userDirection:'front'" /></button>
   <span v-for="b in buddies" :key="b.id" class="winter-peer" :class="{hit:hit==='peer'&&(!group||peerId===b.id),helping:pose==='walk'&&(!group||peerId===b.id)}" :style="buddyStyle(b)" :aria-label="b.name">
    <PixelPet v-if="pose!=='idle'&&(!group||peerId===b.id)" :kind="b.kind" :state="pose" :scale="b.scale"/>
    <PetDock v-else :kind="b.kind" :work="!group||workRole===b.id?work:null" :roam="false" :scale="b.scale"/>
@@ -116,7 +119,7 @@ document.addEventListener('visibilitychange',suspend);onBeforeUnmount(()=>{clean
 /* 角色透明画布的留白单独扣除，脚底统一在距底部20px的雪面内。 */
 .ground-contact{position:absolute;bottom:calc(var(--user-ground) - 1px);width:34px;height:4px;border-radius:50%;background:radial-gradient(ellipse,#6d87ac40,transparent 70%);pointer-events:none}.user-contact{left:calc(25% - 17px)}.peer-contact{bottom:calc(var(--peer-ground) - 1px);left:calc(75% - 17px);width:42px}
 .winter-close{position:absolute;right:3px;top:0;z-index:5;width:28px;height:26px;border:0;background:none;color:var(--shell-muted);font:20px var(--font);cursor:pointer;}
-.winter-user{z-index:3;position:absolute;bottom:calc(var(--user-ground) - 4px);left:calc(25% - 24px);width:48px;height:56px;padding:0;background:none;border:0;cursor:pointer;touch-action:manipulation;}.winter-user img{display:block;width:100%;height:100%;image-rendering:pixelated;}
+.winter-user{z-index:3;position:absolute;bottom:calc(var(--user-ground) - 10px);left:calc(25% - 40px);width:80px;height:80px;padding:0;background:none;border:0;cursor:pointer;touch-action:manipulation;}
 .winter-peer{z-index:3;position:absolute;bottom:calc(var(--peer-ground) - 12px);left:calc(75% - 63px);width:96px;height:60px;pointer-events:none;}.winter-costume{position:absolute;inset:0 auto auto 0;width:64px;height:40px;transform:scale(1.5);transform-origin:top left}.winter-peer :deep(.pet-dock){right:0!important;bottom:0!important;transform:none!important}.winter-peer-art{display:block;width:64px;height:40px;image-rendering:pixelated;background-repeat:no-repeat;animation:winter-pet-frames 3s steps(var(--frames)) infinite;}
 .winter-hat{position:absolute;top:-1px;left:30px;width:24px;height:16px;image-rendering:pixelated;}.winter-scarf{position:absolute;top:26px;left:29px;width:26px;height:4px;background:#b95049;}.winter-scarf::after{content:'';position:absolute;right:2px;top:2px;width:5px;height:8px;background:#b95049;}
 /* 原帧图身体偏右，装饰按身体而不是透明画布居中；呼吸帧同步上移两像素。 */
@@ -125,7 +128,7 @@ document.addEventListener('visibilitychange',suspend);onBeforeUnmount(()=>{clean
 @keyframes winter-accessory{0%,40%,100%{transform:translateY(0)}20%{transform:translateY(-2px)}}
 @keyframes winter-accessory-walk{0%,50%,100%{transform:translateY(0)}25%,75%{transform:translateY(-2px)}}
 @keyframes winter-accessory-happy{0%,40%,80%,100%{transform:translateY(0)}20%,60%{transform:translateY(-2px)}}
-.helping{animation:snow-help 1.05s ease-in-out;}.winter-user.running{animation:snow-user-run .65s ease-in-out;}.hop{animation:winter-hop .7s ease-in-out;}.winter-user.hop{animation:snow-user-run 1.05s ease-in-out;}.hit{animation:winter-hit .35s ease-in-out;}
+.helping{animation:snow-help 1.05s ease-in-out;}.winter-user.running{animation:snow-user-run .65s ease-in-out;}.hop{animation:winter-hop .7s ease-in-out;}.hit{animation:winter-hit .35s ease-in-out;}
 .snow-shot,.rolling-ball{position:absolute;width:9px;height:9px;top:76px;border-radius:50%;background:radial-gradient(circle at 38% 36%,#fff,#f0f5ff 55%,#adbfE0);border:0;pointer-events:none;box-shadow:0 1px 2px #6980a333;}
 .snow-shot.peer{left:75%;--dx:-50cqw;}.snow-shot.user{left:25%;--dx:50cqw;}.snow-shot{animation:snow-toss 1.05s ease-out both;}
 .snowman{position:absolute;left:calc(50% - 36px);bottom:calc(var(--middle-ground) - 5.625px);width:72px;height:92.25px;pointer-events:none;}.snowman svg{width:100%;height:100%;}.finished .snowman{animation:winter-hop .7s ease-in-out;}

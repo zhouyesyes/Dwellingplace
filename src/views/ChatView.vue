@@ -15,6 +15,7 @@ import { tailFrom, chatTokens, fmtTok, snapshotSum } from "../lib/budget.js";
 import PetDock from "../components/pet/PetDock.vue";
 import {sendSnowEvent} from '../lib/snowDelivery.js';
 import GroupPetDock from "../components/pet/GroupPetDock.vue";
+import UserFigureDock from "../components/pet/UserFigureDock.vue";
 import WinterPlayground from "../components/pet/WinterPlayground.vue";
 import { petForThread } from "../lib/pet.js";
 import SumVersions from "../components/memory/SumVersions.vue";
@@ -1264,6 +1265,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     <div ref="dock" v-show="!selecting" class="chat-dock">
       <WinterPlayground v-if="winterEnabled" :state="thread?.snowPlay" @state="saveWinterState" @request-throw="requestSnowThrow" @assembled="recordSnowman" @collapsed="recordCollapsedSnowman" @hint="toast" :group="isGroup" :show-user="thread?.showUserFigure === true" :companions="groupCompanions" :work-role="groupWorkRole" :work="petWork" :thread-id="threadId" :ready="!!thread && !openingThread" :busy="busy" :messages="messages" :kind="selectedPet" @active="winterActive=$event" />
       <footer class="composer">
+      <UserFigureDock v-if="!winterEnabled && thread?.showUserFigure === true" :key="threadId" :typing="!!draft.trim()" />
         <div v-if="isGroup && thread?.bridgeRoomId" class="bridge-mention"><button :aria-pressed="mentionMusi" @click="mentionMusi=!mentionMusi">{{ mentionMusi ? '✓ @慕斯' : '@慕斯' }}</button></div>
         <p v-if="externalThread(thread) && bridgeState.error" class="bridge-chat-status">{{ bridgeState.error }} · 消息保留，可到慕斯桥接重试</p>
         <p v-else-if="externalThread(thread)" class="bridge-chat-status">{{ bridgeState.presence?.status==='thinking' && (!bridgeState.presence.room_id || bridgeState.presence.room_id===thread?.bridgeRoomId) && bridgeState.presence.until>Date.now() ? '慕斯正在想…' : '消息会留给慕斯，收到后在这里回复' }}</p>
