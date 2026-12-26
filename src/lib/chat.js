@@ -8,7 +8,7 @@ import { codexBase, codexReply } from "./codexJobs.js";
 import { dshApi, dshReply } from "./dsh.js";
 import { chatRepoSelections, otherRepoNames, repoState, splitRepo } from "./repos.js";
 import { WHERE } from "./crabBook.js";
-import { store, uid, roleById, solo, threadsOf, apiFor, modelFor, loadMessages, saveMessages, flushMessages, flushStore, recordUsage, CRAB, MAIN, GROUP_TID } from "../store/index.js";
+import { store, uid, roleById, solo, threadsOf, replySettingsFor, apiFor, modelFor, loadMessages, saveMessages, flushMessages, flushStore, recordUsage, CRAB, MAIN, GROUP_TID } from "../store/index.js";
 import { runGroupRound, stopGroup, GROUP_TAIL, withGroupLines, groupRowsFor, GROUP_MORE_RE } from "./groupChat.js";
 import { streamChat } from "./providers.js";
 import { imageBase64 } from "./images.js";
@@ -582,10 +582,10 @@ function codexTurnInput(system, convo, workspace, previous, refreshInstructions,
 
 // speaker：群聊里这一条由谁来说（群聊的 generate 不带 speaker 就是开一整轮，见 groupChat.js）。返回这一条回复
 export async function generate(thread, parentId, { speaker = null, resume = null, continueFrom = null } = {}) {
-  if (thread.group && !speaker) return runGroupRound(thread, parentId);
+  if (thread.group && !speaker && !resume) return runGroupRound(thread, parentId);
   if (generating[thread.id]) return;
   const group = !!thread.group;
-  const role = group ? speaker : roleById(thread.roleId);
+  const role = group ? speaker || roleById(resume?.who) : roleById(thread.roleId);
   if (!role || role.externalAgent) return;
   const all = await loadMessages(thread.id);
   if (generating[thread.id]) return;
@@ -610,8 +610,9 @@ export async function generate(thread, parentId, { speaker = null, resume = null
   if (continuation && !history.length) history = [continuation];
   if (!group && !thread.mail && !thread.studio) history = await withGroupLines(role, thread, history); // 群里说的话按时间排进来（标「群聊」）
   const privateChat = !group && !thread.mail && !thread.studio;
-  const codex = !!resume || privateChat && thread.replyBackend === "codex";
-  const dsh = privateChat && !codex && thread.replyBackend === "dsh";
+  const settings = replySettingsFor(thread, role);
+  const codex = !!resume || (privateChat || group) && settings?.replyBackend === "codex";
+  const dsh = (privateChat || group) && !codex && settings?.replyBackend === "dsh";
   const harnessApi = dsh ? dshApi(role, thread) : null;
   const api = codex || dsh ? null : apiFor(thread, role);
   const model = codex ? "Codex" : dsh ? "DSH" : modelFor(thread, role);
@@ -1093,7 +1094,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
     saveMessages(thread.id);
     if (codex) queueMicrotask(() => resumeCodexChat(thread).catch(console.error));
   }
-
+  return msg;
 }
 
 async function drawInto(thread, msg, role, prompt) {

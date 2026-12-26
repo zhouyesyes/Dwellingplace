@@ -3,7 +3,7 @@ import { LETTER_RE, applyLetterTags } from "../lib/letters.js";
 import { bridgeState, bridgeThread, externalThread, syncBridge, inviteBridgeGroup, removeBridgeRoom, createBridgeTest } from "../lib/musiBridge.js";
 import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { store, MAIN, CRAB, GROUP, GROUP_TID, solo, roleById, threadsOf, createThread, deleteThread, loadMessages, messageCache, saveMessages, flushStore, apiFor, modelFor, BUBBLE_COLORS, fmtTokens } from "../store/index.js";
+import { store, MAIN, CRAB, GROUP, GROUP_TID, solo, roleById, threadsOf, createThread, deleteThread, loadMessages, messageCache, saveMessages, flushStore, replySettingsFor, apiFor, modelFor, BUBBLE_COLORS, fmtTokens } from "../store/index.js";
 import { generating, following, generate, sendMessage, resumeCodexChat, regenerate, editAndResend, deleteMessage, deleteAllVersions, selectVersion, pathOf, splitBubbles, isCodeBubble, fileToAttachment, CODEX_FILE_EXT, CODEX_FILE_LIMIT, summarizeThread, describeError, afterSummary, visibleText } from "../lib/chat.js";
 import { chatRepoSelections, loadRepos, repoState } from "../lib/repos.js";
 import { codexBase } from "../lib/codexJobs.js";
@@ -451,7 +451,14 @@ async function sendSticker(s) {
 }
 // 最后一条是自己的、他还没回：可以让他回复
 const needReply = computed(() => {
-  if (busy.value || !(dshMode.value ? dshReady.value : codexUsage.value ? canPickMode.value : currentApi.value)) return false;
+  const ready = isGroup ? groupMembers.value.some(member => {
+    if (member.externalAgent) return false;
+    const settings = replySettingsFor(thread.value, member);
+    if (settings?.replyBackend === "codex") return !!codexBase(member, settings);
+    if (settings?.replyBackend === "dsh") return !!codexBase(member, settings) && !!dshApi(member, settings);
+    return !!apiFor(settings, member);
+  }) : dshMode.value ? dshReady.value : codexUsage.value ? canPickMode.value : currentApi.value;
+  if (busy.value || !ready) return false;
   const last = messages.value[messages.value.length - 1];
   return !!last && last.from === "user";
 });
@@ -720,8 +727,8 @@ function confirmCal(ev) {
 
 // ---------- 上下文 / 累计用量 ----------
 const ctxOpen = ref(false);
-const codexUsage = computed(() => thread.value?.replyBackend === "codex");
-const dshMode = computed(() => thread.value?.replyBackend === "dsh");
+const codexUsage = computed(() => !isGroup && thread.value?.replyBackend === "codex");
+const dshMode = computed(() => !isGroup && thread.value?.replyBackend === "dsh");
 const canPickMode = computed(() => {
   const t = thread.value;
   return !!role.value && t && !t.group && !t.mail && !t.studio
@@ -1055,11 +1062,11 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
         <div v-if="role.signature && !thread?.studio" class="sig">{{ role.signature }}</div>
       </div>
       <div class="top-actions">
-        <button v-if="!role.externalAgent" class="mode-toggle" :aria-expanded="modeOpen" @click="modeOpen = !modeOpen"><span class="mode-label">{{ replyMode === 'cli' ? 'CLI' : 'Chat' }}</span><Icon name="chevronDown" :size="12" /></button>
+        <button v-if="!isGroup && !role.externalAgent" class="mode-toggle" :aria-expanded="modeOpen" @click="modeOpen = !modeOpen"><span class="mode-label">{{ replyMode === 'cli' ? 'CLI' : 'Chat' }}</span><Icon name="chevronDown" :size="12" /></button>
         <button class="icon-btn" aria-label="聊天设置与搜索" :aria-expanded="chatControlsOpen" @click="chatControlsOpen = true"><Icon name="settings" :size="19" /></button>
         <span v-if="role.externalAgent" class="mode-label">Muse</span>
       </div>
-      <div v-if="modeOpen && !role.externalAgent" class="mode-panel">
+      <div v-if="!isGroup && modeOpen && !role.externalAgent" class="mode-panel">
         <button v-if="ctxInfo" class="ctx" :class="ctxInfo.level" @click="ctxOpen = true">
           <span>{{ fmtTokens(ctxInfo.ctx) }}<template v-if="ctxInfo.limit"> / {{ fmtTokens(ctxInfo.limit) }}</template><template v-else> tokens</template></span>
           <i v-if="ctxInfo.limit" class="bar"><b :style="{ width: ctxInfo.pct + '%' }" /></i>
@@ -1321,7 +1328,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     </UsageSheet>
 
     <!-- 模型切换 -->
-    <Sheet :open="modelOpen" title="切换模型" @close="modelOpen = false">
+    <Sheet v-if="!isGroup" :open="modelOpen" title="切换模型" @close="modelOpen = false">
       <div class="list-card flat">
         <button class="list-row" :class="{ cur: !thread?.apiId }" @click="pickModel(null)">
           <span class="grow">跟随默认<span class="sub">角色设置或全局默认的 API</span></span>
@@ -1341,7 +1348,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
       <p v-else class="tip">在「设置 → API」里给模型点星标，就会出现在这里</p>
     </Sheet>
 
-    <SideDrawer :open="chatControlsOpen" title="Chat" @close="chatControlsOpen = false">
+    <SideDrawer :open="chatControlsOpen" :title="isGroup ? 'Settings' : 'Chat'" @close="chatControlsOpen = false">
       <nav class="chat-drawer-tabs" aria-label="聊天抽屉内容"><button :aria-pressed="chatPanelTab === 'settings'" @click="chatPanelTab = 'settings'">Chat settings</button><button :aria-pressed="chatPanelTab === 'search'" @click="chatPanelTab = 'search'">Search</button></nav>
       <template v-if="chatPanelTab === 'settings'">
         <button v-if="isGroup" class="chat-group-settings" @click="chatControlsOpen = false; groupSetOpen = true">Group settings <Icon name="right" :size="14" /></button>
@@ -1479,7 +1486,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
 .who { flex: 1; text-align: center; min-width: 0; }
 .name { font-size: 1.13rem; font-weight: 700; letter-spacing: 1px; }
 .top-actions { display: contents; }
-.top.grp { display: grid; grid-template-columns: 96px minmax(0, 1fr) 96px; gap: 8px; }
+.top.grp { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; }
 .top.grp > .icon-btn { justify-self: start; }
 .top.grp .who { position: static; transform: none; width: auto; text-align: center; }
 .top.grp .top-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }

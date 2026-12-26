@@ -485,13 +485,22 @@ export function mailThreadOf(roleId) {
   return t;
 }
 
+// 群聊每位成员跟随自己当前的私聊设置，群聊旧的统一模型设置不再参与选择。
+export function replySettingsFor(thread, role) {
+  if (!thread?.group) return thread;
+  const chats = threadsOf(role?.id).filter(t => !t.group);
+  return chats.find(t => t.id === role?.lastThreadId) || chats[0] || null;
+}
+
 // 对话使用的 API：对话单独指定 > 角色指定 > 全局默认 > 第一个
 export function apiFor(thread, role) {
+  thread = replySettingsFor(thread, role);
   return apiById(thread?.apiId) || apiById(role?.apiId) || apiById(store.defaultApiId) || store.apis[0] || null;
 }
 
 // 对话使用的模型：对话里单独选过的模型 > 这个 API 的默认模型
 export function modelFor(thread, role) {
+  thread = replySettingsFor(thread, role);
   const api = apiFor(thread, role);
   if (!api) return "";
   if (thread?.apiId === api.id && thread.model) return thread.model;
