@@ -2,7 +2,7 @@
 //   meta          角色、对话列表、API、个人资料、用量统计等（体积小）
 //   msgs:<id>     某个对话的全部消息
 //   img:<id>      压缩后的图片（Blob）
-import { boxKey, extractBox } from "../lib/littleBox.js";
+import { boxKey, hideBox } from "../lib/littleBox.js";
 import { reactive, watch } from "vue";
 import { get, set, del, setMany, editMany } from "../lib/kv.js";
 import { migrateFlat } from "../lib/tree.js";
@@ -559,7 +559,7 @@ function writeMessages(threadId) {
   const list = messageCache[threadId];
   if (!list) return;
   const clean = JSON.parse(JSON.stringify(list.filter(m => !m.pending || m.codexJob)));
-  for (const m of clean) if (m.pending && m.codexJob && m.text) m.text = extractBox(m.text).text;
+  for (const m of clean) if (m.pending && m.codexJob && m.text) m.text = hideBox(m.text);
   return set("msgs:" + threadId, clean);
 }
 export function saveMessages(threadId) {

@@ -1,9 +1,9 @@
 // 浏览活动只留在本次页面会话；截图不进入聊天存储，也不录屏。
 import { reactive, shallowReactive } from 'vue';
-export const deviceWindow = reactive({ open: false, roleId: '', panel: 'browser', activity: null });
+export const deviceWindow = reactive({ open: false, roleId: '', panel: 'home', activity: null });
 export const deviceActivities = reactive([]);
 export const deviceFrames = shallowReactive({});
-export function openDevice(roleId, panel = 'browser', activity = null) {
+export function openDevice(roleId, panel = 'home', activity = null) {
   Object.assign(deviceWindow, { open: true, roleId, panel, activity });
 }
 export function safePageOrigin(value) {

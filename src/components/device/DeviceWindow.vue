@@ -5,13 +5,13 @@ import { store, roleById } from '../../store/index.js';
 import { serversForMode, isMailServer } from '../../lib/mcp.js';
 import { deviceWindow, deviceActivities, deviceFrames } from '../../lib/deviceActivity.js';
 import { deviceSpaceOf, DEVICE_COLORS } from '../../lib/deviceSpace.js';
-import PixelPet from '../pet/PixelPet.vue';
+import PhoneWallpaper from './PhoneWallpaper.vue';
 import Icon from '../Icon.vue';
 const router = useRouter();
 const role = computed(() => roleById(deviceWindow.roleId));
 const space = computed(() => deviceSpaceOf(role.value));
 const apps = { browser: { name: '浏览器', icon: 'globe', en: 'BROWSER' }, mail: { name: '邮箱', icon: 'mail', en: 'MAILBOX' }, box: { name: '小匣子', icon: 'box', en: 'KEEPSAKE' } };
-const panel = computed(() => apps[deviceWindow.panel] ? deviceWindow.panel : 'browser');
+const panel = computed(() => apps[deviceWindow.panel] ? deviceWindow.panel : 'home');
 const activities = computed(() => {
   const items = deviceActivities.filter(a => a.roleId === role.value?.id);
   const selected = deviceWindow.activity;
@@ -54,7 +54,7 @@ watch(() => deviceWindow.open, async open => {
   handle.value?.focus({ preventScroll: true });
 });
 watch(() => deviceWindow.roleId, () => { drag = null; });
-onMounted(() => { window.addEventListener('resize', clamp); clock = setInterval(() => { now.value = new Date(); }, 60000); });
+onMounted(() => { window.addEventListener('resize', clamp); clock = setInterval(() => { now.value = new Date(); }, 15000); });
 onBeforeUnmount(() => { window.removeEventListener('resize', clamp); clearInterval(clock); });
 const status = a => a.status === 'running' ? '进行中' : a.status === 'error' || a.status === 'interrupted' ? '未完成' : '已完成';
 const time = at => new Date(at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
@@ -62,18 +62,41 @@ const time = at => new Date(at).toLocaleTimeString('zh-CN', { hour: '2-digit', m
 <template>
   <Teleport to="body">
     <section v-if="deviceWindow.open && role && !role.externalAgent" ref="win" class="little-device" :class="{ festive: christmas }" :style="{ left: x + 'px', top: y + 'px', '--device-tint': tint }" role="dialog" aria-modal="false" :aria-label="role.name + '的小设备'">
+      <div class="screen" :class="{ home: panel === 'home' }">
+        <PhoneWallpaper v-if="panel === 'home'" :winter="christmas"/>
       <header ref="handle" class="device-handle" tabindex="0" aria-label="拖动小设备窗口，也可以按方向键移动" @pointerdown="start" @pointermove="move" @pointerup="drag = null" @pointercancel="drag = null" @lostpointercapture="drag = null" @keydown="keyboard">
-        <span class="device-led" /><span>{{ role.name }}的小设备</span><span class="device-handle-grip" aria-hidden="true">⠿</span><button class="device-close" aria-label="关闭小设备" @click="deviceWindow.open = false"><Icon name="close" :size="17" /></button>
-      </header>
-      <div class="device-desktop">
-        <aside class="device-side">
-          <div class="device-welcome"><span>{{ now.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase() }}</span><h2>{{ space.title }}</h2><p>一点自己的时间。</p></div>
-          <div class="device-pet"><PixelPet :key="role.id" :kind="role.id === 'crab' ? 'crab' : 'octopus'" :state="latest?.status === 'running' ? 'tool' : 'idle'" :scale="4" /><span>{{ latest?.status === 'running' ? '正在忙一小会儿' : '待在自己的小空间里' }}</span></div>
-          <nav class="device-apps" aria-label="小设备应用"><button v-for="id in space.apps" :key="id" :class="{ selected: panel === id }" :aria-pressed="panel === id" @click="deviceWindow.panel = id"><i><Icon :name="apps[id].icon" :size="21" /></i><span>{{ apps[id].name }}</span><span class="app-dot" v-if="id === 'browser' && latest?.status === 'running'" /></button></nav>
-          <div class="device-sticky"><span>NOTE TO SELF</span><p>{{ space.note }}</p><small>{{ role.name }}的桌面便签</small></div>
-        </aside>
-        <main class="device-main">
-          <div class="device-panel-head"><span>{{ apps[panel].en }}</span><small>{{ panel === 'browser' ? (browser ? '工具已配置' : '尚未连接') : '自己的小抽屉' }}</small></div>
+          <time>{{ time(now) }}</time><i class="island" aria-hidden="true"></i>
+          <button class="device-close" aria-label="关闭小设备" @click="deviceWindow.open = false"><Icon name="close" :size="16"/></button>
+        </header>
+        <main v-if="panel === 'home'" class="launcher">
+          <div class="clock">
+            {{ now.toLocaleDateString('zh-CN',{ month:'long', day:'numeric', weekday:'long' }) }}
+            <strong>{{ time(now) }}</strong>
+          </div>
+          <div class="caption">
+            <h2>{{ space.title }}</h2>
+            <p v-if="role.deviceSpace?.note">{{ space.note }}</p>
+          </div>
+          <nav class="device-apps" aria-label="小设备应用">
+            <button v-for="id in space.apps" :key="id" @click="deviceWindow.panel = id">
+              <i :class="id">
+                <svg v-if="id==='browser'" viewBox="0 0 50 50" aria-hidden="true">
+                  <circle cx="25" cy="25" r="19" fill="none" stroke="white" stroke-dasharray="1 2" stroke-width="3"/>
+                  <path fill="#ff685b" d="M39 11L22 22L28 28Z"/><path fill="white" d="M11 39L22 22L28 28Z"/>
+                </svg>
+                <Icon v-else :name="apps[id].icon" :size="37"/>
+                <span v-if="id==='browser' && latest?.status==='running'" class="dot"/>
+              </i>
+              {{ apps[id].name }}
+            </button>
+          </nav>
+        </main>
+        <template v-else>
+          <div class="app-title">
+            <button aria-label="返回手机桌面" @click="deviceWindow.panel='home'"><Icon name="back" :size="18"/></button>
+            <strong>{{ apps[panel].name }}</strong>
+          </div>
+          <main :key="panel" class="device-main">
           <template v-if="panel === 'browser'">
             <div class="device-browser">
               <div class="device-address"><Icon name="globe" :size="14" /><span>{{ latest?.origin || '等待打开一个网页' }}</span><span class="address-dot" :class="{ working: latest?.status === 'running' }" /></div>
@@ -83,7 +106,7 @@ const time = at => new Date(at).toLocaleTimeString('zh-CN', { hour: '2-digit', m
             <div class="device-section-title"><h3>刚刚在做</h3><span>{{ activities.length ? '本次打开期间' : '还没有新活动' }}</span></div>
             <ol class="device-timeline" v-if="activities.length"><li v-for="activity in activities.slice(0, 8)" :key="activity.id"><i :class="activity.status" /><div><strong>{{ activity.action }}</strong><small>{{ activity.origin || '浏览器操作' }}</small></div><span>{{ status(activity) }}<time>{{ time(activity.at) }}</time></span></li></ol>
             <div v-else class="device-quiet"><span>· · ·</span><p>这里会留下他实际操作的小足迹。</p><small>聊天中也会出现同一张活动卡片。</small></div>
-            <p class="device-footnote">截图临时显示，不录屏。后台定时任务尚未接入。</p>
+            <p class="device-footnote">截图仅临时显示。</p>
           </template>
           <section v-else-if="panel === 'box'" class="device-app-detail">
             <svg viewBox="0 0 180 136" width="156" aria-hidden="true">
@@ -109,12 +132,52 @@ const time = at => new Date(at).toLocaleTimeString('zh-CN', { hour: '2-digit', m
             </div>
             <p class="device-footnote">打开应用不会关闭小设备，点右上角 × 收起。</p>
           </template>
-        </main>
+          </main>
+        </template>
+        <button class="home-bar" aria-label="回到手机主屏幕" @click="deviceWindow.panel='home'"><span/></button>
       </div>
     </section>
   </Teleport>
 </template>
 <style scoped>
-.little-device{position:fixed;z-index:860;width:min(620px,calc(100vw - 24px));height:min(654px,calc(100dvh - 32px));display:flex;flex-direction:column;border:1px solid color-mix(in srgb,var(--device-tint) 30%,var(--line));border-radius:24px;overflow:hidden;background:var(--card);color:var(--text);box-shadow:0 20px 70px #0003,0 3px 10px #0001;font-family:var(--font);isolation:isolate}.device-handle{display:flex;flex-shrink:0;align-items:center;gap:9px;height:48px;padding:0 12px 0 18px;background:color-mix(in srgb,var(--device-tint) 12%,var(--card));border-bottom:1px solid var(--line);font-size:12px;cursor:grab;touch-action:none;user-select:none}.device-handle:active{cursor:grabbing}.device-handle:focus-visible{outline:2px solid var(--device-tint);outline-offset:-3px}.device-led{width:7px;height:7px;border-radius:50%;background:var(--device-tint)}.device-handle-grip{margin-left:auto;font-size:22px;color:var(--text-3)}.device-close{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);color:var(--text);background:var(--card);cursor:pointer}.device-desktop{display:grid;grid-template-columns:178px minmax(0,1fr);min-height:0;flex:1}.device-side{padding:26px 16px;background:radial-gradient(ellipse at top left,color-mix(in srgb,var(--device-tint) 20%,transparent),transparent 80%),var(--card-2);border-right:1px solid var(--line);overflow:auto}.device-welcome>span{font-size:9px;letter-spacing:2px;color:var(--text-2)}.device-welcome h2{font-size:20px;font-weight:500;line-height:1.5;margin:12px 0 3px;overflow-wrap:anywhere}.device-welcome p{font-size:11px;color:var(--text-2);margin:0}.device-pet{display:flex;align-items:center;flex-direction:column;margin:25px 0 22px;gap:13px}.device-pet>span{font-size:9px;color:var(--text-2)}.device-apps{display:flex;flex-direction:column;gap:5px}.device-apps button{display:flex;align-items:center;gap:10px;border:none;background:transparent;color:var(--text-2);padding:9px 10px;border-radius:11px;font:inherit;font-size:12px;text-align:left;cursor:pointer}.device-apps button.selected{background:var(--card);color:var(--text);box-shadow:0 2px 12px #00000006}.device-apps i{display:grid;place-items:center;color:var(--device-tint);font-style:normal}.app-dot{width:5px;height:5px;border-radius:50%;background:var(--device-tint);margin-left:auto}.device-sticky{margin-top:25px;padding:16px 12px;border:1px solid color-mix(in srgb,var(--device-tint) 22%,var(--line));border-radius:3px 14px 14px 14px;background:color-mix(in srgb,var(--device-tint) 9%,var(--card));transform:rotate(-1.5deg)}.device-sticky>span{font-size:8px;letter-spacing:1.5px;color:var(--text-2)}.device-sticky p{font-size:12px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0}.device-sticky small{font-size:9px;color:var(--text-2)}.device-main{min-width:0;overflow-y:auto;overscroll-behavior:contain;padding:22px 22px 12px}.device-panel-head{display:flex;justify-content:space-between;gap:10px;margin-bottom:19px;align-items:center}.device-panel-head>span{font-size:10px;letter-spacing:2px}.device-panel-head small{font-size:9px;color:var(--text-2)}.device-browser{border:1px solid var(--line);border-radius:14px;overflow:hidden}.device-address{display:flex;align-items:center;gap:8px;background:var(--card-2);padding:12px;color:var(--text-2);font-size:10px}.device-address>span:first-of-type{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.address-dot{width:5px;height:5px;border-radius:50%;background:var(--text-3)}.address-dot.working{background:var(--device-tint)}.device-viewport{min-height:218px;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:20px 18px;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--device-tint) 9%,transparent),transparent 75%)}.device-viewport img{width:100%;max-height:300px;object-fit:contain}.empty-browser-art{width:72px;height:58px;display:grid;place-items:center;color:var(--device-tint);border:1px solid color-mix(in srgb,var(--device-tint) 35%,var(--line));border-radius:16px;position:relative;transform:rotate(-7deg);margin-bottom:10px;background:var(--card)}.empty-browser-art span{position:absolute;bottom:-10px;right:-9px;background:var(--device-tint);color:var(--card);width:25px;height:25px;display:grid;place-items:center;border-radius:8px;font-size:16px;transform:rotate(12deg)}.device-viewport h3{font-weight:500;font-size:14px;margin:14px 0 8px}.device-viewport p{font-size:11px;line-height:1.9;color:var(--text-2);text-align:center;max-width:240px;margin:0}.device-caption{display:flex;justify-content:space-between;align-items:center;gap:5px;padding:10px 12px;border-top:1px solid var(--line);font-size:9px;color:var(--text-2)}.device-caption button{font:inherit;border:none;background:none;color:var(--text);padding:0;cursor:pointer}.device-section-title{display:flex;align-items:center;justify-content:space-between;margin-top:24px;gap:8px}.device-section-title h3{font-size:12px;font-weight:500;margin:0}.device-section-title>span{font-size:9px;color:var(--text-2)}.device-quiet{text-align:center;padding:20px 0 25px;color:var(--text-2)}.device-quiet>span{color:var(--device-tint);letter-spacing:7px;font-size:24px}.device-quiet p{font-size:11px;margin:7px 0}.device-quiet small{font-size:9px}.device-footnote{color:var(--text-2);font-size:9px;line-height:1.8;padding-top:12px;border-top:1px dashed var(--line)}.device-timeline{list-style:none;padding:6px 0 0;margin:0}.device-timeline li{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}.device-timeline li>i{width:6px;height:6px;border-radius:50%;background:var(--device-tint);flex-shrink:0}.device-timeline li>i.error{background:var(--danger)}.device-timeline li>div{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}.device-timeline strong{font-size:11px;font-weight:500}.device-timeline small{font-size:10px;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.device-timeline li>span{font-size:9px;text-align:right;color:var(--text-2)}.device-timeline time{display:block;margin-top:4px}.device-app-detail{padding:45px 8px 70px;text-align:center}.device-app-detail>i{width:76px;height:76px;border-radius:23px;background:color-mix(in srgb,var(--device-tint) 14%,var(--card));color:var(--device-tint);display:grid;place-items:center;margin:0 auto 24px}.device-app-detail h3{font-size:16px;font-weight:500}.device-app-detail p{font-size:12px;line-height:2;color:var(--text-2);margin-bottom:25px}.device-app-detail button{padding:11px 18px;border:1px solid var(--line);border-radius:20px;background:var(--card-2);color:var(--text);font:inherit;font-size:12px;cursor:pointer}.festive .device-side{background:repeating-linear-gradient(0deg,transparent 0 40px,color-mix(in srgb,var(--device-tint) 7%,transparent) 40px 41px),repeating-linear-gradient(90deg,transparent 0 40px,color-mix(in srgb,var(--device-tint) 7%,transparent) 40px 41px),var(--card-2)}
-@media(max-width:600px){.little-device{width:calc(100vw - 24px);height:min(660px,calc(100dvh - 32px));border-radius:22px}.device-desktop{display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain}.device-side{padding:16px 18px 14px;border-right:none;border-bottom:1px solid var(--line);overflow:visible;display:grid;grid-template-columns:minmax(0,1fr) 80px;gap:12px}.device-welcome h2{font-size:21px;margin-top:5px}.device-welcome p{display:none}.device-pet{margin:0;justify-content:center;transform:scale(.8);transform-origin:center}.device-pet>span{display:none}.device-apps{grid-column:1/-1;flex-direction:row;gap:10px;justify-content:space-between}.device-apps button{flex:1;flex-direction:column;padding:10px 4px 7px;gap:5px;font-size:10px;position:relative}.app-dot{position:absolute;right:10px;top:10px}.device-sticky{display:none}.device-main{overflow:visible;padding:18px;flex-shrink:0}.device-viewport{min-height:175px}.device-panel-head{margin-bottom:14px}.device-quiet{padding:14px 0}.device-section-title{margin-top:18px}.device-footnote{margin-bottom:0}.device-app-detail{padding:25px 8px 35px}}
+.little-device{
+  position:fixed;z-index:860;width:min(302px,calc(100vw - 32px),max(242px,46dvh));
+  height:min(610px,calc(100dvh - 40px),calc((100vw - 32px)*2.04));
+  border-radius:43px;padding:7px;color:var(--text);font-family:var(--font);
+  background:#101013;border:2px solid #959393;
+  box-shadow:0 0 0 1px #373639,inset 0 0 0 1px #444,0 16px 44px #16112240;
+}
+.screen button{appearance:none;border:0;background:none;padding:0;color:inherit;cursor:pointer;font-family:inherit}
+.screen button:focus-visible{outline:2px solid currentColor;outline-offset:-2px;border-radius:12px}
+.little-device:before,.little-device:after{content:"";position:absolute;width:3px;border-radius:2px;background:linear-gradient(#6c6866,#b9b5b2,#575553)}
+.little-device:before{left:-5px;top:23%;height:6%;box-shadow:0 46px #777}
+.little-device:after{right:-5px;top:29%;height:11%}
+.screen{position:relative;isolation:isolate;overflow:hidden;border-radius:35px;background:var(--card);display:flex;flex-direction:column;height:100%}
+.home{color:white}
+.device-handle{position:relative;height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 10px 0 23px;touch-action:none;cursor:grab;user-select:none}
+.device-handle time{font-size:12px;font-weight:600}
+.island{position:absolute;left:50%;transform:translateX(-50%);background:#09090b;width:30%;height:21px;border-radius:20px}
+.island:after{content:"";position:absolute;right:8px;top:6px;border-radius:50%;width:8px;height:8px;background:radial-gradient(#353451,#0c1017)}
+.device-close,.app-title button{display:grid;place-items:center;width:36px;height:36px;color:inherit;background:transparent}
+.screen .device-close{background:radial-gradient(circle,#8883 52%,transparent 54%)}
+.launcher{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;text-align:center;padding:0 13px;overflow:auto}
+.clock{margin-top:10%;font-size:13px;text-shadow:0 1px 8px #432b4133}
+.clock strong{display:block;font:500 64px/1.1 var(--font);letter-spacing:-3px}
+.caption{margin:auto 0 15px;padding:0 10px;text-shadow:0 1px 5px #131319;overflow-wrap:anywhere}
+.caption h2{font-size:15px;font-weight:500;margin:0}
+.caption p{font-size:11px;line-height:1.6;max-height:52px;overflow:auto;margin:5px 0 0;white-space:pre-wrap}
+.device-apps{display:flex;padding:14px 0 10px;border-radius:26px;background:#ffffff26;border:1px solid #ffffff2e;backdrop-filter:blur(14px)}
+.device-apps button{flex:1;display:grid;justify-items:center;gap:6px;color:white;font:12px var(--font)}
+.device-apps i{display:grid;place-items:center;position:relative;width:49px;height:49px;border-radius:14px;box-shadow:inset 0 1px #fff7,0 3px 7px #15142433}
+.browser{background:linear-gradient(#55d9ed,#2065e0)}
+.mail{background:linear-gradient(#ffa882,#ea5555)}
+.box{background:linear-gradient(#ffe3a7,#dd9c54);color:#75401f}
+.dot{position:absolute;right:-2px;top:-2px;background:#ff5349;border:1px solid white;border-radius:50%;width:11px;height:11px}
+.screen .home-bar{position:relative;flex:none;height:30px;display:grid;place-items:center;color:inherit;width:100%}
+.home-bar span{background:currentColor;width:35%;height:4px;border-radius:4px}
+.app-title{position:relative;text-align:center;font-size:14px;line-height:36px}
+.app-title button{position:absolute;left:8px;top:0}
+.device-main{overflow:auto;overscroll-behavior:contain;padding:10px 14px}
+@media(max-height:550px){.clock{margin-top:0}.clock strong{font-size:40px}.caption{margin-bottom:6px}.device-apps{padding:6px 0}}
+.device-browser{border:1px solid var(--line);border-radius:14px;overflow:hidden}.device-address{display:flex;align-items:center;gap:8px;background:var(--card-2);padding:12px;color:var(--text-2);font-size:10px}.device-address>span:first-of-type{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.address-dot{width:5px;height:5px;border-radius:50%;background:var(--text-3)}.address-dot.working{background:var(--device-tint)}.device-viewport{min-height:218px;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:20px 18px;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--device-tint) 9%,transparent),transparent 75%)}.device-viewport img{width:100%;max-height:300px;object-fit:contain}.empty-browser-art{width:72px;height:58px;display:grid;place-items:center;color:var(--device-tint);border:1px solid color-mix(in srgb,var(--device-tint) 35%,var(--line));border-radius:16px;position:relative;transform:rotate(-7deg);margin-bottom:10px;background:var(--card)}.empty-browser-art span{position:absolute;bottom:-10px;right:-9px;background:var(--device-tint);color:var(--card);width:25px;height:25px;display:grid;place-items:center;border-radius:8px;font-size:16px;transform:rotate(12deg)}.device-viewport h3{font-weight:500;font-size:14px;margin:14px 0 8px}.device-viewport p{font-size:11px;line-height:1.9;color:var(--text-2);text-align:center;max-width:240px;margin:0}.device-caption{display:flex;justify-content:space-between;align-items:center;gap:5px;padding:10px 12px;border-top:1px solid var(--line);font-size:9px;color:var(--text-2)}.device-caption button{font:inherit;border:none;background:none;color:var(--text);padding:0;cursor:pointer}.device-section-title{display:flex;align-items:center;justify-content:space-between;margin-top:24px;gap:8px}.device-section-title h3{font-size:12px;font-weight:500;margin:0}.device-section-title>span{font-size:9px;color:var(--text-2)}.device-quiet{text-align:center;padding:20px 0 25px;color:var(--text-2)}.device-quiet>span{color:var(--device-tint);letter-spacing:7px;font-size:24px}.device-quiet p{font-size:11px;margin:7px 0}.device-quiet small{font-size:9px}.device-footnote{color:var(--text-2);font-size:9px;line-height:1.8;padding-top:12px;border-top:1px dashed var(--line)}.device-timeline{list-style:none;padding:6px 0 0;margin:0}.device-timeline li{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}.device-timeline li>i{width:6px;height:6px;border-radius:50%;background:var(--device-tint);flex-shrink:0}.device-timeline li>i.error{background:var(--danger)}.device-timeline li>div{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}.device-timeline strong{font-size:11px;font-weight:500}.device-timeline small{font-size:10px;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.device-timeline li>span{font-size:9px;text-align:right;color:var(--text-2)}.device-timeline time{display:block;margin-top:4px}.device-app-detail{padding:45px 8px 70px;text-align:center}.device-app-detail>i{width:76px;height:76px;border-radius:23px;background:color-mix(in srgb,var(--device-tint) 14%,var(--card));color:var(--device-tint);display:grid;place-items:center;margin:0 auto 24px}.device-app-detail h3{font-size:16px;font-weight:500}.device-app-detail p{font-size:12px;line-height:2;color:var(--text-2);margin-bottom:25px}.device-app-detail button{padding:11px 18px;border:1px solid var(--line);border-radius:20px;background:var(--card-2);color:var(--text);font:inherit;font-size:12px;cursor:pointer}
 </style>

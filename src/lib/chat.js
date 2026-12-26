@@ -693,7 +693,8 @@ export async function generate(thread, parentId, { speaker = null, resume = null
     let usedTool = false, nudged = false; // 用过工具后只说不做：提醒一次
     let roundApi = api, lookedRepo = false, sentJob = false; // 小螃蟹说「看仓库」以后，后面几轮换成能看仓库的接口
     const recalled = new Set(), searched = new Set(); // 这次回复里翻过的词、搜过的词：同一个词不再来一遍（防止停不下来）
-    let files, boxUpdate;
+    let files;
+    const boxUpdates = [];
     for (let round = 0; ; round++) {
       const thinkingBefore = msg.thinking;
       const base = msg.text.length;
@@ -807,7 +808,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
       }
       msg.rounds++;
       const box = extractBox(res.text || received || msg.text.slice(base));
-      if (box.update !== undefined) boxUpdate = box.update;
+      boxUpdates.push(...box.updates);
       text = hideBox(box.text);
       msg.text = msg.text.slice(0, base) + text;
       let fixed = normalizeToolCalls(text); // DeepSeek 有时把工具调用写成 <invoke> 的样子
@@ -1039,9 +1040,9 @@ export async function generate(thread, parentId, { speaker = null, resume = null
     }
     msg.text = said ? `${said}\n\n${text.trim()}`.trim() : text;
 
-    if (privateChat && !ctrl.signal.aborted && boxUpdate !== undefined) {
+    if (privateChat && !ctrl.signal.aborted && boxUpdates.length) {
       try {
-        if (await saveBox(roleById(role.id), boxUpdate)) {
+        if (await saveBox(roleById(role.id), boxUpdates)) {
           const notice = role.name + " 更新了小匣子";
           msg.notes.push({ boxNotice: true, text: notice });
           toast(notice);

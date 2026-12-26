@@ -4,6 +4,7 @@
 //   Drawers：其他的资料（聊天摘要、此刻、板块记忆、来往的信、共读共写）叠成一叠文件夹，平时合着
 //   Scenes：场景记忆，共读、共写里才带的
 // 「看看发给他的」、记忆体检、整理建议、设置、说明书都收在右边的 ⋯ 里
+import { boxCards, boxRevision } from "../lib/littleBox.js";
 import OrientationEditor from "../components/pet/OrientationEditor.vue";
 import { referenceOf } from "../lib/petReference.js";
 import { chatPreview, summarizeThread, describeError, meName } from "../lib/chat.js";
@@ -61,7 +62,16 @@ const setOpen = ref(false);
 const letterLines = computed(() => (role.value ? lettersLog(role.value, meName(role.value)) : ""));
 
 // ---------- 记忆卡片：常驻 / 普通 / 归档 / 待确认 / 已过时（+ 回收站）----------
-const all = computed(() => (tab.value ? memoriesOf(tab.value) : []));
+// 只在时间轴合并小匣子占位卡，编辑、体检等工具拿不到正文。
+const locked = ref([]);
+watch([role, boxRevision], async ([r], _, invalidate) => {
+  let current = true;
+  invalidate(() => { current = false; });
+  locked.value = [];
+  const list = await boxCards(r).catch(() => []);
+  if (current) locked.value = list;
+}, { immediate: true });
+const all = computed(() => tab.value ? [...memoriesOf(tab.value), ...locked.value] : []);
 const BUCKETS = {
   all: { label: "全部", test: m => isLive(m) && memKind(m) === "card", tip: "" },
   pinned: { label: "常驻", test: m => isLive(m) && accessOf(m) === "pinned", tip: `每次、每个房间都带着，最多 ${PIN_MAX} 张` },
@@ -91,7 +101,7 @@ const timeline = computed(() => {
   const thisYear = String(new Date().getFullYear());
   for (const m of [...cards.value].sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.ts || 0) - (a.ts || 0))) {
     const key = (m.date || "").slice(0, 7);
-    if (groups.at(-1)?.key !== key) groups.push({ key, label: `${MONTHS[Number(key.slice(5, 7)) - 1] || ""}${key.slice(0, 4) !== thisYear ? ` ${key.slice(0, 4)}` : ""}`, items: [] });
+    if (groups.at(-1)?.key !== key) groups.push({ key, label: !key ? "日期未知" : `${MONTHS[Number(key.slice(5, 7)) - 1] || ""}${key.slice(0, 4) !== thisYear ? ` ${key.slice(0, 4)}` : ""}`, items: [] });
     groups.at(-1).items.push(m);
   }
   return groups;
@@ -339,6 +349,11 @@ function remove() {
     <!-- 时间轴：记忆卡片按日期排成一条线，每个点是一只小章鱼（样子看这条记忆从哪来） -->
     <template v-if="view === 'timeline'">
     <button v-if="xinchao && localPortrait" class="local-portrait" @click="viewing=localPortrait"><img v-if="imgOf(localPortrait)" :src="imgOf(localPortrait)" alt=""/><span>我的形象参考<small>栖所保存的图片 · 需要时再看</small></span></button>
+    <template v-if="xinchao">
+      <div v-for="card in locked" :key="card.id" class="locked-row">
+        <Icon name="box" :size="17"/> 小匣子 · 仅{{ role.name }}可见 · {{ card.cat }} {{ card.date }}
+      </div>
+    </template>
     <XinchaoDrawer v-if="xinchao" :key="role.id" :role="role" :open-id="openId" @opened="openId = null" />
     <template v-else-if="role">
     <div class="buckets">
@@ -361,7 +376,14 @@ function remove() {
     <div class="tl">
       <template v-for="g in timeline" :key="g.key">
         <div class="mon">{{ g.label }}</div>
-        <article v-for="m in g.items" :key="m.id" class="it" :class="{ off: !isLive(m) || accessOf(m) === 'archived' }" @click="viewing = m">
+        <template v-for="m in g.items" :key="m.id">
+        <article v-if="m.lockedBox" class="it sealed">
+          <img class="oct" :class="{ crab: solo(role) }" :src="mark(octOf(m), role)" alt="" />
+          <div class="d">{{ m.date ? md(m.date) : "日期未知" }}</div>
+          <b>小匣子 <Icon name="box" :size="15" /></b>
+          <div class="tg"><span>{{ m.cat }}</span><span>仅{{ role.name }}可见</span></div>
+        </article>
+        <article v-else class="it" :class="{ off: !isLive(m) || accessOf(m) === 'archived' }" @click="viewing = m">
           <img class="oct" :class="{ crab: solo(role) }" :src="mark(octOf(m), role)" alt="" />
           <div class="d">{{ md(m.date) }}</div>
           <img v-if="imgOf(m)" :src="imgOf(m)" alt="" class="pic" />
@@ -374,6 +396,7 @@ function remove() {
             <span>{{ whoOf(m) }}</span>
           </div>
         </article>
+        </template>
       </template>
     </div>
 
@@ -593,6 +616,9 @@ function remove() {
 .tl::before { content: ""; position: absolute; left: 28px; top: 14px; bottom: 6px; width: 1px; background: var(--line); }
 .mon { position: relative; z-index: 1; width: fit-content; background: var(--bg); padding: 2px 6px; margin: 8px 0 6px -46px; font-family: var(--font); font-size: .68rem; letter-spacing: 2px; color: var(--text-3); }
 .it { position: relative; margin-bottom: 14px; cursor: pointer; }
+.it.sealed { cursor: default; }
+.sealed b svg { vertical-align: middle; }
+.locked-row { padding: 12px; font-size: 13px; color: var(--text-2); }
 .it .dot { position: absolute; left: -36px; top: 4px; width: 11px; height: 11px; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 2px var(--text-3); }
 .it .oct { position: absolute; left: -62px; top: -5px; width: 48px; height: auto; image-rendering: pixelated; background: var(--bg); padding: 1px 0; }
 .it .oct.crab { left: -54px; }   /* 两张图都是 32 宽，章鱼画在偏右，螃蟹画在正中：各自挪一下，让身子正好压在竖线上 */
