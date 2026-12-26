@@ -11,6 +11,7 @@ const props = defineProps({
   dur: Number,
   transcript: String, // 你的录音转出来的文字
   mine: Boolean,
+  role: Object,
 });
 const playing = ref(false);
 const loading = ref(false);
@@ -55,8 +56,8 @@ async function toggle() {
         if (!blob) throw new Error("这段录音还没同步过来");
         url = URL.createObjectURL(blob);
       } else {
-        if (!ttsReady()) { showText.value = true; return toast("还没设置「他的声音」，先看文字吧（设置 → 语音和画画）", 3500); }
-        url = await speak(props.text);
+        if (!ttsReady(props.role)) { showText.value = true; return toast("这位成员还没设置声音，先看文字吧", 3500); }
+        url = await speak(props.text, props.role);
       }
       audio = new Audio(url);
       audio.onended = () => (playing.value = false);

@@ -2,7 +2,7 @@
 //   语音转文字：POST {地址}/audio/transcriptions（你的语音消息 → 文字，他才听得懂）
 //   他的声音：  POST {地址}/audio/speech（他的 [语音:…] 和「朗读」）
 //   画画：      POST {地址}/images/generations（他的 [画:…]）
-import { store, uid } from "../store/index.js";
+import { store, uid, MAIN } from "../store/index.js";
 import { get, set } from "./kv.js";
 import { get as idbGet, set as idbSet } from "idb-keyval";
 
@@ -11,12 +11,13 @@ export const defaultMedia = () => ({
   tts: { enabled: false, baseUrl: "https://api.openai.com/v1", key: "", model: "gpt-4o-mini-tts", voice: "alloy" },
   image: { enabled: false, baseUrl: "https://api.openai.com/v1", key: "", model: "gpt-image-1", size: "1024x1024" },
 });
-const cfg = k => store.media?.[k] || {};
+export const mediaFor = role => role?.media || (!role || role.id === MAIN ? store.media : null) || {};
+const cfg = (k, role) => (k === "stt" ? store.media : mediaFor(role))?.[k] || {};
 const trim = u => String(u || "").trim().replace(/\/+$/, "");
 const auth = c => (c.key ? { Authorization: `Bearer ${c.key.trim()}` } : {});
 export const sttReady = () => !!(cfg("stt").enabled && cfg("stt").baseUrl);
-export const ttsReady = () => !!(cfg("tts").enabled && cfg("tts").baseUrl);
-export const imageReady = () => !!(cfg("image").enabled && cfg("image").baseUrl);
+export const ttsReady = role => !!(cfg("tts", role).enabled && cfg("tts", role).baseUrl);
+export const imageReady = role => !!(cfg("image", role).enabled && cfg("image", role).baseUrl);
 
 async function fail(r, what) {
   const t = await r.text().catch(() => "");
@@ -45,9 +46,10 @@ function hash(s) {
   return (h >>> 0).toString(36) + s.length;
 }
 const ttsUrls = new Map();
-export async function speak(text) {
-  const c = cfg("tts");
-  const key = `sync:tts:${hash(`${c.model}|${c.voice}|${text}`)}`; // sync: 开头的只在这台设备上
+export async function speak(text, role) {
+  const c = cfg("tts", role);
+  if (!ttsReady(role)) throw new Error("这位成员还没有设置声音");
+  const key = `sync:tts:${hash(`${role?.id || MAIN}|${trim(c.baseUrl)}|${c.model}|${c.voice}|${text}`)}`; // sync: 开头的只在这台设备上
   if (ttsUrls.has(key)) return ttsUrls.get(key);
   let blob = await idbGet(key).catch(() => null);
   if (!blob) {
@@ -66,8 +68,9 @@ export async function speak(text) {
 }
 
 // ---------- 画画 ----------
-export async function drawImage(prompt) {
-  const c = cfg("image");
+export async function drawImage(prompt, role) {
+  const c = cfg("image", role);
+  if (!imageReady(role)) throw new Error("这位成员还没有设置画画");
   const r = await fetch(`${trim(c.baseUrl)}/images/generations`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...auth(c) },

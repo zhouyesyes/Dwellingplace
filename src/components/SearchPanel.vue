@@ -7,9 +7,10 @@ import { meName } from "../lib/chat.js";
 import HtmlBlock from "./HtmlBlock.vue";
 import Icon from "./Icon.vue";
 
-const props = defineProps({ open: Boolean, roleId: String, embedded: Boolean });
+const props = defineProps({ open: Boolean, roleId: String, threadId: String, embedded: Boolean });
 const emit = defineEmits(["close", "go"]);
 const role = computed(() => roleById(props.roleId));
+const groupThread = computed(() => store.threads.find(t => t.id === props.threadId && t.group));
 const me = computed(() => (role.value ? meName(role.value) : "我"));
 
 const view = ref("chats"); // chats：搜聊天；favs：收藏
@@ -18,15 +19,21 @@ const hits = ref([]);
 const searching = ref(false);
 const openHit = ref({});
 let timer = 0;
-watch([q, () => props.roleId], () => {
+watch([q, () => props.roleId, () => props.threadId], (_, __, onCleanup) => {
+  let active = true;
   clearTimeout(timer);
+  onCleanup(() => { active = false; clearTimeout(timer); });
+  const query = q.value, roleId = props.roleId, threadId = props.threadId;
   timer = setTimeout(async () => {
-    if (!q.value.trim() || !props.roleId) { hits.value = []; return; }
+    if (!query.trim() || !roleId && !threadId) { hits.value = []; searching.value = false; return; }
     searching.value = true;
-    try { hits.value = await searchChats(props.roleId, q.value, { limit: 100 }); } finally { searching.value = false; }
+    try {
+      const results = await searchChats(roleId, query, { limit: 100, threadId });
+      if (active) hits.value = results;
+    } finally { if (active) searching.value = false; }
   }, 300);
 });
-const favs = computed(() => (store.favorites || []).filter(f => f.roleId === props.roleId));
+const favs = computed(() => (store.favorites || []).filter(f => props.threadId ? f.threadId === props.threadId : f.roleId === props.roleId));
 const unfav = f => store.favorites.splice(store.favorites.indexOf(f), 1);
 const when = ts => new Date(ts).toLocaleString("zh-CN", { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 </script>
@@ -34,7 +41,7 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { year: "numeric", month
 <template>
   <Teleport to="body" :disabled="embedded">
     <Transition name="sp">
-      <div v-if="open && role" class="sp-mask" :class="{ embedded }" @click.self="!embedded && emit('close')">
+      <div v-if="open && (role || groupThread)" class="sp-mask" :class="{ embedded }" @click.self="!embedded && emit('close')">
         <aside class="sp" @click.stop>
           <div class="sp-head">
             <div class="tabs">
@@ -47,11 +54,11 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { year: "numeric", month
           <template v-if="view === 'chats'">
             <div class="search">
               <Icon name="search" :size="17" />
-              <input v-model="q" aria-label="搜索聊天记录" placeholder="搜你们说过的话（空格隔开：都要有）" />
+              <input v-model="q" aria-label="搜索聊天记录" :placeholder="groupThread ? '搜索本群聊记录' : '搜你们说过的话（空格隔开：都要有）'" />
             </div>
             <div class="hits">
               <article v-for="h in hits" :key="h.m.id" class="hit" :class="{ mine: h.m.from === 'user' }" @click="openHit[h.m.id] = !openHit[h.m.id]">
-                <div class="meta"><span>{{ when(h.m.ts) }} · {{ h.m.from === "user" ? me : role.name }}</span>
+                <div class="meta"><span>{{ when(h.m.ts) }} · {{ h.m.from === "user" ? me : roleById(h.m.who)?.name || role?.name || "成员" }}</span>
                   <button class="star" :class="{ on: isFav(h.m) }" :aria-label="isFav(h.m) ? '取消收藏' : '收藏'" @click.stop="toggleFav(h.thread, h.m)"><Icon name="star" :size="17" /></button></div>
                 <p>{{ openHit[h.m.id] ? h.text : snippet(h.text, q) }}</p>
                 <button v-if="openHit[h.m.id]" class="btn soft small" @click.stop="emit('go', h.thread.id, h.m.id)">去这段对话</button>
@@ -59,7 +66,7 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { year: "numeric", month
             </div>
             <p v-if="searching" class="hint">在找……</p>
             <p v-else-if="q.trim() && !hits.length" class="hint">没有找到，换个词试试</p>
-            <p v-else-if="!q.trim()" class="hint">输入一个词，在你们所有的聊天里找。点一条看全文，点 ☆ 收藏。</p>
+            <p v-else-if="!q.trim()" class="hint">{{ groupThread ? '输入关键词，查找本群聊记录。' : '输入一个词，在你们所有的聊天里找。' }}点一条看全文，点 ☆ 收藏。</p>
           </template>
 
           <template v-else>

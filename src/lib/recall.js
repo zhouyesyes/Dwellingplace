@@ -25,11 +25,12 @@ export function snippet(text, q, around = 60) {
 }
 
 // 搜聊天：这个 AI 的所有对话（只看现在显示的那条线），新的在前
-export async function searchChats(roleId, q, { limit = 50 } = {}) {
+export async function searchChats(roleId, q, { limit = 50, threadId } = {}) {
   const ts = terms(q);
   if (!ts.length) return [];
   const out = [];
-  for (const t of threadsOf(roleId)) {
+  const threads = threadId ? store.threads.filter(t => t.id === threadId && t.group) : threadsOf(roleId);
+  for (const t of threads) {
     for (const m of activePath(await loadMessages(t.id), t.sel || {})) {
       if (m.pending || m.error || (m.from !== "user" && m.from !== "ai")) continue;
       const text = plainOf(m);

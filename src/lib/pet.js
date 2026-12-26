@@ -29,11 +29,11 @@ export function petAfterReply(msg) {
 }
 
 // 每个对话可以选自己的桌宠；旧对话继续沿用原来的全局开关。
-export function petForThread(thread, roleId) {
+export function petForThread(thread, roleId, { requireConfigured = false } = {}) {
   if (thread?.petKind === "none") return null;
   if (["octopus", "crab"].includes(thread?.petKind)) return thread.petKind;
   if (thread?.mail) return null;
-  if (roleId === MAIN && petOn()) return "octopus";
-  if (roleId === CRAB && petOn("crab")) return "crab";
+  if (roleId === MAIN && petOn() && (!requireConfigured || store.settings.pet === true)) return "octopus";
+  if (roleId === CRAB && petOn("crab") && (!requireConfigured || store.settings.petCrab === true)) return "crab";
   return null;
 }

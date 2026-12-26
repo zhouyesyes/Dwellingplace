@@ -16,7 +16,7 @@ import PetDock from "../components/pet/PetDock.vue";
 import {sendSnowEvent} from '../lib/snowDelivery.js';
 import GroupPetDock from "../components/pet/GroupPetDock.vue";
 import WinterPlayground from "../components/pet/WinterPlayground.vue";
-import { petForThread,petOn } from "../lib/pet.js";
+import { petForThread } from "../lib/pet.js";
 import SumVersions from "../components/memory/SumVersions.vue";
 import { hasXinchao, dashToken, refreshMind, snapOf } from "../lib/xinchao.js";
 import { faceGrid } from "../lib/pixel.js";
@@ -66,8 +66,7 @@ import ImageViewer from "../components/ImageViewer.vue";
 import VideoViewer from "../components/VideoViewer.vue";
 import { isVideoFile, videoAttachment } from "../lib/video.js";
 import { del } from "../lib/kv.js";
-import BackgroundThumb from "../components/BackgroundThumb.vue";
-import ColorSwatches from "../components/ColorSwatches.vue";
+import ChatAppearance from "../components/ChatAppearance.vue";
 import BigTextarea from "../components/BigTextarea.vue";
 import { openEditor } from "../lib/editor.js";
 import { runCalendarOp, opButton } from "../lib/calendarTags.js";
@@ -89,10 +88,12 @@ const nameOfQuote = q => (q.from === "ai" ? (isGroup && q.who ? roleById(q.who)?
 const aiBubble = who => {
  if(!isGroup)return null;
  const r=speakerOf(who);
+ const chosen = groupBubbleColor(who);
+ if (chosen) return bubbleVars(chosen, 'their');
  return winterEnabled.value ? (r.christmasBubbleColor ? bubbleVars(r.christmasBubbleColor,'their') : {'--their':'var(--holiday-bubble-ai)','--their-text':'var(--holiday-bubble-ai-ink)'}) : bubbleVars(r.bubbleColor||'#fffaf6','their');
 };
-// 假角色在好几处只当「查询用的角色」：能不能回复、表情包、整理摘要，都落到真正的小章鱼身上
-const realRole = computed(() => (isGroup ? roleById(MAIN) || roleById(CRAB) : role.value));
+// 群聊需要模型辅助整理时，从本群成员中选择。
+const realRole = computed(() => isGroup ? groupMembers.value.find(member => !member.externalAgent) || groupMembers.value[0] : role.value);
 // 他正被叫醒、在中转那边行动（比如花园说游戏轮到他了）
 const wakeBusy = computed(() => role.value && wakeStatus.busy?.[role.value.id]);
 
@@ -147,7 +148,10 @@ const petWork = computed(() => {
 });
 const snowRecipientOpen=ref(false),snowSending=ref(false),snowBallId=ref(null);
 const groupMembers=computed(()=>(thread.value?.members||activeGroup.value?.members||[MAIN,CRAB]).map(roleById).filter(Boolean));
-const groupCompanions=computed(()=>thread.value?.petKind==='none'?[]:groupMembers.value.filter(r=>!r.externalAgent).map(r=>({id:r.id,name:r.name,kind:petForThread(thread.value,r.id)||(r.id!==CRAB&&r.id!==MAIN&&petOn()?'octopus':null)})).filter(r=>r.kind));
+const groupCompanions = computed(() => groupMembers.value.filter(member => !member.externalAgent).map(member => ({
+  id: member.id, name: member.name,
+  kind: petForThread(replySettingsFor(thread.value, member), member.id, { requireConfigured: true }),
+})).filter(member => member.kind));
 const groupWorkRole=computed(()=>{const last=messages.value.findLast(m=>m.from==='ai');return last?.who||null});
 function requestSnowThrow(payload={}){if(snowSending.value)return;snowBallId.value=payload.ballId||null;if(!isGroup)return chooseSnowRecipient(role.value);const recipient=groupMembers.value.find(r=>r.id===payload.targetId);if(recipient)return chooseSnowRecipient(recipient);snowRecipientOpen.value=true;}
 const snowRecipients=groupMembers;
@@ -526,9 +530,10 @@ async function sendRec() {
 async function readAloud() {
   const m = actionMsg.value;
   actionMsg.value = null;
-  if (!ttsReady()) return toast("先在「设置 → 语音和画画」里设置他的声音", 3500);
+  const speaker = speakerOf(m.who);
+  if (!ttsReady(speaker)) return toast("先在「设置 → 语音和画画」里设置他的声音", 3500);
   try {
-    const a = new Audio(await speak(splitBubbles(m.text).map(b => voiceText(b) || b).join("\n")));
+    const a = new Audio(await speak(splitBubbles(m.text).map(b => voiceText(b) || b).join("\n"), speaker));
     await a.play();
   } catch (e) { toast((e?.message || String(e)).slice(0, 100), 4000); }
 }
@@ -649,7 +654,7 @@ function removeBg(id) {
 const currentApi = computed(() => apiFor(thread.value, realRole.value));
 const currentModel = computed(() => modelFor(thread.value, realRole.value));
 // 表情包：群里用小章鱼和小螃蟹的合在一起（同名的只留一张）
-const stickerList = computed(() => (isGroup ? [...new Map([...stickersOf(MAIN), ...stickersOf(CRAB)].map(s => [s.id, s])).values()] : stickersOf(role.value.id)));
+const stickerList = computed(() => (isGroup ? [...new Map(groupMembers.value.flatMap(member => stickersOf(member.id)).map(s => [s.id, s])).values()] : stickersOf(role.value.id)));
 
 // ---------- 模型切换（只列出每个 API 的默认模型 + 星标模型） ----------
 const modelOpen = ref(false);
@@ -683,10 +688,31 @@ const customColors = computed(() => [...new Set([
   ...store.roles.flatMap(r => [r.bubbleColor,r.christmasBubbleColor]),
   store.profile.christmasBubbleColor,
   store.profile.bubbleColor,
+  ...store.threads.flatMap(t => [...Object.values(t.bubbleColors || {}), ...Object.values(t.christmasBubbleColors || {})]),
 ].map(normalizeBubbleColor).filter(color => color && !BUBBLE_COLORS.includes(color)))]);
 const bubblePalette = computed(() => [...BUBBLE_COLORS, ...customColors.value]);
 const theirColor = computed(() => (winterEnabled.value ? normalizeBubbleColor(role.value?.christmasBubbleColor)||'#fff8eb' : normalizeBubbleColor(role.value?.bubbleColor)) || (customColors.value.includes(defaultTheirColor) ? defaultTheirColor : BUBBLE_COLORS[3]));
-const mineColor = computed(() => (winterEnabled.value ? normalizeBubbleColor(store.profile.christmasBubbleColor)||'#b64d45' : normalizeBubbleColor(store.profile.bubbleColor)) || (customColors.value.includes(defaultMineColor) ? defaultMineColor : BUBBLE_COLORS[6]));
+const mineColor = computed(() => (isGroup && groupBubbleColor("mine")) || (winterEnabled.value ? normalizeBubbleColor(store.profile.christmasBubbleColor)||'#b64d45' : normalizeBubbleColor(store.profile.bubbleColor)) || (customColors.value.includes(defaultMineColor) ? defaultMineColor : BUBBLE_COLORS[6]));
+function groupBubbleColor(id) {
+  return normalizeBubbleColor(thread.value?.[winterEnabled.value ? "christmasBubbleColors" : "bubbleColors"]?.[id]);
+}
+const appearanceBubbles = computed(() => [
+  ...(isGroup ? groupMembers.value : [role.value]).filter(Boolean).map(member => ({
+    id: member.id, roleId: member.id, label: member.name + " 的气泡颜色",
+    color: isGroup ? groupBubbleColor(member.id) || (winterEnabled.value ? member.christmasBubbleColor || '#fff8eb' : member.bubbleColor || defaultTheirColor) : theirColor.value,
+  })),
+  { id: "mine", roleId: null, label: "我的气泡颜色", color: mineColor.value },
+]);
+function setAppearanceColor(roleId, color) {
+  if (isGroup) {
+    if (!thread.value) return;
+    const key = winterEnabled.value ? "christmasBubbleColors" : "bubbleColors";
+    (thread.value[key] ??= {})[roleId || "mine"] = color;
+    return;
+  }
+  const target = roleId ? role.value : store.profile;
+  target[winterEnabled.value ? "christmasBubbleColor" : "bubbleColor"] = color;
+}
 function saveBubbleColor(color) {
   color = normalizeBubbleColor(color);
   if (color && !BUBBLE_COLORS.includes(color)) store.settings.chatBubbleColors = [...new Set([...customColors.value, color])];
@@ -700,6 +726,11 @@ function removeBubbleColor(color) {
     if (normalizeBubbleColor(r.christmasBubbleColor) === color) r.christmasBubbleColor = null;
     if (normalizeBubbleColor(r.bubbleColor) === color) r.bubbleColor = r.id === MAIN ? BUBBLE_COLORS[3] : BUBBLE_COLORS[6];
   }
+  for (const t of store.threads) {
+    for (const key of ["bubbleColors", "christmasBubbleColors"]) {
+      for (const id of Object.keys(t[key] || {})) if (normalizeBubbleColor(t[key][id]) === color) delete t[key][id];
+    }
+  }
   if (normalizeBubbleColor(store.profile.christmasBubbleColor) === color) store.profile.christmasBubbleColor = null;
   if (normalizeBubbleColor(store.profile.bubbleColor) === color) store.profile.bubbleColor = BUBBLE_COLORS[6];
 }
@@ -712,7 +743,7 @@ const bubbleColors = computed(() => ({
   ...bubbleVars(theirColor.value, "their"),
   ...(winterEnabled.value && !normalizeBubbleColor(role.value?.christmasBubbleColor) ? {"--their":"var(--holiday-bubble-ai)","--their-text":"var(--holiday-bubble-ai-ink)"}:{}),
   ...bubbleVars(mineColor.value, "mine"),
-  ...(winterEnabled.value && !normalizeBubbleColor(store.profile.christmasBubbleColor) ? {"--mine":"var(--holiday-bubble-me)","--mine-text":"var(--holiday-bubble-me-ink)"}:{}),
+  ...(winterEnabled.value && !(isGroup && groupBubbleColor("mine")) && !normalizeBubbleColor(store.profile.christmasBubbleColor) ? {"--mine":"var(--holiday-bubble-me)","--mine-text":"var(--holiday-bubble-me-ink)"}:{}),
 }));
 
 const openSources = reactive({});
@@ -1064,7 +1095,6 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
       <div class="top-actions">
         <button v-if="!isGroup && !role.externalAgent" class="mode-toggle" :aria-expanded="modeOpen" @click="modeOpen = !modeOpen"><span class="mode-label">{{ replyMode === 'cli' ? 'CLI' : 'Chat' }}</span><Icon name="chevronDown" :size="12" /></button>
         <button class="icon-btn" aria-label="聊天设置与搜索" :aria-expanded="chatControlsOpen" @click="chatControlsOpen = true"><Icon name="settings" :size="19" /></button>
-        <span v-if="role.externalAgent" class="mode-label">Muse</span>
       </div>
       <div v-if="!isGroup && modeOpen && !role.externalAgent" class="mode-panel">
         <button v-if="ctxInfo" class="ctx" :class="ctxInfo.level" @click="ctxOpen = true">
@@ -1104,31 +1134,8 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
         <button v-if="thread && replyMode === 'chat'" class="ctx mode-setting" @click="modeOpen = false; modelOpen = true">
           <span>聊天模型</span><span>{{ currentModel || "选择模型" }}</span><Icon name="right" :size="14" />
         </button>
-        <details v-if="thread" class="shell-section mode-fold">
-          <summary><svg class="star" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2.8 5l10.4 6m0-6L2.8 11" /></svg><span>换背景</span></summary>
-          <div class="mode-fold-body">
-            <div v-for="(id, index) in backgrounds" :key="id" class="mode-row background-row">
-              <button type="button" :aria-pressed="thread.bg === id" @click="selectBg(id)"><BackgroundThumb :id="id" />背景 {{ index + 1 }}</button>
-              <Icon v-if="thread.bg === id" name="check" :size="12" />
-              <button class="background-delete" type="button" :aria-label="'删除背景 ' + (index + 1)" @click="removeBg(id)">×</button>
-            </div>
-            <button class="mode-row" type="button" :aria-pressed="!thread.bg" @click="selectBg(null)">无背景<Icon v-if="!thread.bg" name="check" :size="12" /></button>
-            <button class="mode-row" type="button" @click="changeBg">添加背景</button>
-          </div>
-        </details>
-        <details class="shell-section mode-fold">
-          <summary><svg class="star" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2.8 5l10.4 6m0-6L2.8 11" /></svg><span>换气泡</span></summary>
-          <div class="mode-fold-body">
-            <div v-if="!isGroup" class="mode-colors" @selectstart.prevent @contextmenu.prevent>
-              <span>{{ role.name }} 的气泡颜色</span>
-              <ColorSwatches :model-value="theirColor" :colors="bubblePalette" :removable="customColors" compact manage @update:model-value="winterEnabled ? role.christmasBubbleColor = $event : role.bubbleColor = $event" @custom="saveBubbleColor" @remove="removeBubbleColor" />
-            </div>
-            <div class="mode-colors" @selectstart.prevent @contextmenu.prevent>
-              <span>我的气泡颜色</span>
-              <ColorSwatches :model-value="mineColor" :colors="bubblePalette" :removable="customColors" compact manage @update:model-value="winterEnabled ? store.profile.christmasBubbleColor = $event : store.profile.bubbleColor = $event" @custom="saveBubbleColor" @remove="removeBubbleColor" />
-            </div>
-          </div>
-        </details>
+        <ChatAppearance v-if="thread" :backgrounds="backgrounds" :background="thread.bg" :bubbles="appearanceBubbles" :colors="bubblePalette" :removable="customColors"
+          @background="selectBg" @add-background="changeBg" @remove-background="removeBg" @color="setAppearanceColor" @custom="saveBubbleColor" @remove-color="removeBubbleColor" />
       </div>
     </header>
 
@@ -1210,7 +1217,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
                   <div v-if="m.error" class="bubble error" @click="openActions(m)">{{ m.text }}</div>
                   <DailySpecialReceipt v-else-if="m.dailySpecial" :card="m.dailySpecial" compact/>
                   <div v-else-if="m.pending && !splitBubbles(m.text).length" class="bubble typing"><i /><i /><i /></div>
-                  <template v-for="(b, i) in splitBubbles(m.text)" v-else :key="i"><HtmlBlock v-if="isCodeBubble(b)" :block="b" :can-save="!src(m).pending" :favorite="isFav(src(m))" @save="saveCard(src(m))" @click="openActions(src(m))" /><img v-else-if="onlySticker(b)" :src="stickerUrl(onlySticker(b))" :alt="onlySticker(b).name" class="sticker" @click="openActions(src(m))" /><VoiceBubble v-else-if="voiceText(b)" :text="voiceText(b)" /><LinkCard v-else-if="cardOf(b)" v-bind="cardOf(b)" /><template v-else><div v-if="!onlyUrl(b)" class="bubble" :data-mid="src(m).id" @click="openActions(src(m), b)" v-html="withStickers(blockMd(b))" /><LinkCard v-for="u in urlsIn(b)" :key="u" :url="u" /></template></template>
+                  <template v-for="(b, i) in splitBubbles(m.text)" v-else :key="i"><HtmlBlock v-if="isCodeBubble(b)" :block="b" :can-save="!src(m).pending" :favorite="isFav(src(m))" @save="saveCard(src(m))" @click="openActions(src(m))" /><img v-else-if="onlySticker(b)" :src="stickerUrl(onlySticker(b))" :alt="onlySticker(b).name" class="sticker" @click="openActions(src(m))" /><VoiceBubble v-else-if="voiceText(b) && ttsReady(speakerOf(src(m).who))" :text="voiceText(b)" :role="speakerOf(src(m).who)" /><div v-else-if="voiceText(b)" class="bubble" @click="openActions(src(m))">{{ voiceText(b) }}</div><LinkCard v-else-if="cardOf(b)" v-bind="cardOf(b)" /><template v-else><div v-if="!onlyUrl(b)" class="bubble" :data-mid="src(m).id" @click="openActions(src(m), b)" v-html="withStickers(blockMd(b))" /><LinkCard v-for="u in urlsIn(b)" :key="u" :url="u" /></template></template>
                   <template v-if="!m._src || m._last">
                     <div v-if="src(m).pending && (src(m).paused || src(m).typing) && splitBubbles(m.text).length" class="bubble typing"><i /><i /><i /></div>
                     <div v-if="src(m).incomplete" class="reply-incomplete">
@@ -1244,7 +1251,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
         <div v-if="isGroup && thread?.bridgeRoomId" class="bridge-mention"><button :aria-pressed="mentionMusi" @click="mentionMusi=!mentionMusi">{{ mentionMusi ? '✓ @慕斯' : '@慕斯' }}</button></div>
         <p v-if="externalThread(thread) && bridgeState.error" class="bridge-chat-status">{{ bridgeState.error }} · 消息保留，可到慕斯桥接重试</p>
         <p v-else-if="externalThread(thread)" class="bridge-chat-status">{{ bridgeState.presence?.status==='thinking' && (!bridgeState.presence.room_id || bridgeState.presence.room_id===thread?.bridgeRoomId) && bridgeState.presence.until>Date.now() ? '慕斯正在想…' : '消息会留给慕斯，收到后在这里回复' }}</p>
-      <GroupPetDock v-if="isGroup && !winterActive" :members="groupCompanions" :work="petWork" :work-role="groupWorkRole"/>
+      <GroupPetDock v-if="isGroup && !winterActive && groupCompanions.length" :members="groupCompanions" :work="petWork" :work-role="groupWorkRole"/>
       <PetDock v-else-if="selectedPet && !winterActive" :key="selectedPet" :kind="selectedPet" :role-id="role.id" :work="petWork" />
       <div v-if="attachments.length" class="pending-atts">
         <div v-for="(a, i) in attachments" :key="i" class="patt">
@@ -1303,7 +1310,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
         <button v-for="s in stickerList" :key="s.id" @click="sendSticker(s)"><img v-if="stickerUrl(s)" :src="stickerUrl(s)" :alt="s.name" /><span>{{ s.name }}</span></button>
       </div>
       <p v-else class="tip">还没有表情包。去「设置 → 表情包」上传几张。</p>
-      <button class="btn soft small st-manage" @click="stickerOpen = false; router.push(`/settings/stickers?owner=${isGroup ? MAIN : role.id}`)">管理表情包</button>
+      <button class="btn soft small st-manage" @click="stickerOpen = false; router.push(`/settings/stickers?owner=${isGroup ? 'both' : role.id}`)">管理表情包</button>
     </Sheet>
 
     <!-- 对话切换 -->
@@ -1352,9 +1359,19 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
       <nav class="chat-drawer-tabs" aria-label="聊天抽屉内容"><button :aria-pressed="chatPanelTab === 'settings'" @click="chatPanelTab = 'settings'">Chat settings</button><button :aria-pressed="chatPanelTab === 'search'" @click="chatPanelTab = 'search'">Search</button></nav>
       <template v-if="chatPanelTab === 'settings'">
         <button v-if="isGroup" class="chat-group-settings" @click="chatControlsOpen = false; groupSetOpen = true">Group settings <Icon name="right" :size="14" /></button>
-        <HomeShell compact controls-only :pet-work="isGroup && groupWorkRole !== realRole?.id ? null : petWork" :pet-working="busy && (!isGroup || groupWorkRole === realRole?.id)" :role="isGroup ? realRole : role" :thread="thread" @threads="chatControlsOpen = false; threadsOpen = true" @summary="chatControlsOpen = false; openSummary()" />
+        <div v-if="isGroup" class="list-card flat">
+          <button class="list-row" @click="chatControlsOpen = false; openSummary()">
+            <Icon name="book" :size="20" /><span class="grow">群聊摘要</span><Icon name="right" :size="16" />
+          </button>
+          <button class="list-row" @click="chatControlsOpen = false; stickerOpen = true">
+            <Icon name="smile" :size="20" /><span class="grow">表情包</span><Icon name="right" :size="16" />
+          </button>
+        </div>
+        <HomeShell v-else compact controls-only :pet-work="petWork" :pet-working="busy" :role="role" :thread="thread" @threads="chatControlsOpen = false; threadsOpen = true" @summary="chatControlsOpen = false; openSummary()" />
+        <ChatAppearance v-if="thread && (isGroup || role.externalAgent)" :backgrounds="backgrounds" :background="thread.bg" :bubbles="appearanceBubbles" :colors="bubblePalette" :removable="customColors"
+          @background="selectBg" @add-background="changeBg" @remove-background="removeBg" @color="setAppearanceColor" @custom="saveBubbleColor" @remove-color="removeBubbleColor" />
       </template>
-      <SearchPanel v-else embedded :open="chatControlsOpen" :role-id="role.id" @close="chatPanelTab = 'settings'" @go="goFound" />
+      <SearchPanel v-else embedded :open="chatControlsOpen" :role-id="role.id" :thread-id="isGroup ? threadId : undefined" @close="chatPanelTab = 'settings'" @go="goFound" />
     </SideDrawer>
 
     <!-- 群设置：群名、群头像、背景、摘要记忆 -->
@@ -1379,11 +1396,12 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     </Sheet>
 
     <!-- 摘要记忆：这个对话前面的聊天整理成的，一段一段接在后面（以前的不重写） -->
-    <Sheet :open="!!sumEdit" title="摘要记忆" @close="sumEdit = null">
+    <Sheet :open="!!sumEdit" :title="isGroup ? '群聊摘要' : '摘要记忆'" @close="sumEdit = null">
       <template v-if="sumEdit">
         <SummaryInfo :thread="thread" />
-        <BigTextarea v-model="sumEdit.text" rows="10" title="摘要记忆" placeholder="还没有摘要：点下面「现在整理」，或者聊久了会自己整理" />
-        <p class="sum-tip">用「设置 → API」里的整理模型。看到错的可以直接改。换到新对话时，这份摘要会跟着过去。</p>
+        <BigTextarea v-model="sumEdit.text" rows="10" :title="isGroup ? '群聊摘要' : '摘要记忆'" placeholder="还没有摘要：点下面「现在整理」，或者聊久了会自己整理" />
+        <p v-if="isGroup" class="sum-tip">只整理本群聊记录，保存后供本群成员回复时参考。</p>
+        <p v-else class="sum-tip">用「设置 → API」里的整理模型。看到错的可以直接改。换到新对话时，这份摘要会跟着过去。</p>
         <div class="edit-actions">
           <button class="btn soft" :disabled="sumBusy" @click="compressNow">{{ sumBusy ? "在整理……" : "现在整理" }}</button>
           <button class="btn" @click="saveSummary">保存</button>
@@ -1400,7 +1418,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
           <button v-if="!actionMsg.error && !actionMsg.share" @click="quoteMsg"><Icon name="chat" :size="17" />引用</button>
           <button v-if="canSaveLetter(actionMsg)" @click="saveLetter"><Icon name="mail" :size="17" />存入信箱</button>
           <button @click="enterSelect(actionMsg)"><Icon name="check" :size="17" />多选</button>
-          <button v-if="actionMsg.from === 'ai' && !actionMsg.error" @click="readAloud"><Icon name="volume" :size="17" />朗读</button>
+          <button v-if="actionMsg.from === 'ai' && !actionMsg.error && ttsReady(speakerOf(actionMsg.who))" @click="readAloud"><Icon name="volume" :size="17" />朗读</button>
           <button v-if="!actionMsg.error && !actionMsg.share" @click="favMsg"><Icon name="star" :size="17" />{{ isFav(actionMsg) ? "取消收藏" : "收藏" }}</button>
           <button v-if="!bridgeThread(thread) && !actionMsg.error && !actionMsg.share" @click="startEdit"><Icon name="edit" :size="17" />修改</button>
           <button v-if="!bridgeThread(thread) && actionMsg.from === 'ai'" :disabled="busy" @click="regen"><Icon name="refresh" :size="17" />重新生成</button>

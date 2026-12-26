@@ -56,7 +56,7 @@ const settings = computed(() => [
   ["Persona", () => go("/settings/role/" + (props.role?.id || MAIN))],
   ["Summary", () => emit("summary")],
   ["Stickers", () => go("/settings/stickers?owner=" + (props.role?.id || MAIN))],
-  ["Voice & drawing", () => go("/settings/media")],
+  ["Voice & drawing", () => go("/settings/media?owner=" + (props.role?.id || MAIN))],
   ["Wake-up", () => go("/settings/wake/" + (props.role?.id || MAIN))],
   ["Switch conversation", () => emit("threads")],
 ]);
