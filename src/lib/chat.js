@@ -16,6 +16,7 @@ import { nowForAI, gapForAI } from "./time.js";
 import { CAL_TAG_RE, applyCalendarTags } from "./calendarTags.js";
 import { MEM_TAG_RE, memoryForAI, applyMemoryTags, suggestRule, takeSuggestions, recalledForAI, recallCards } from "./memoryTags.js";
 import { searchEnabled, relaySearch, formatResults } from "./search.js";
+import { boxPrompt, extractBox, saveBox } from "./littleBox.js";
 import { deviceSpaceForAI, applyDeviceTags, transformDeviceTags } from "./deviceSpace.js";
 import { selfMemoForAI, applySelfMemoTags, stripSelfMemoTags } from "./selfMemo.js";
 import { orientationForAI } from "./roleOrientation.js";
@@ -97,6 +98,7 @@ export const following = reactive({});
 
 // 显示时去掉签名、日历这些标记（流式输出中途也要藏起来）
 export function visibleText(text) {
+  text = extractBox(text).text;
   if (text.includes("[画像素表情")) text = stripCmd(text, pixelStickerRE).replace(/^\[画像素表情[:：][^\]\n]*$/gm, "");
   return stripCmd(text, POKE_RE)
     .replace(SIG_RE, "")
@@ -638,7 +640,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
       if (!xcCache[role.id]?.snap) await Promise.race([m, new Promise(r => setTimeout(r, 3000))]);
     }
     const mode = thread.mail ? "mail" : "chat"; // 邮箱页：只有邮箱和记忆的工具；平时聊天：没有邮箱
-    const system = buildSystem(role, history, { mail: !!thread.mail, group, codex: codex || dsh, thread });
+    const system = buildSystem(role, history, { mail: !!thread.mail, group, codex: codex || dsh, thread }) + (privateChat ? await boxPrompt(role) : "");
     // 粗略记一下系统提示里各块有多大，用量页里「都花在哪」要用
     msg.est = { system: estTokens(system), tools: estTokens(toolsForAI(serversForMode(role.id, mode).filter(s => s.tools?.length))) };
     const messages = await buildMessages(history, group ? role.id : null, role, codex || dsh);
@@ -683,7 +685,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
     let usedTool = false, nudged = false; // 用过工具后只说不做：提醒一次
     let roundApi = api, lookedRepo = false, sentJob = false; // 小螃蟹说「看仓库」以后，后面几轮换成能看仓库的接口
     const recalled = new Set(), searched = new Set(); // 这次回复里翻过的词、搜过的词：同一个词不再来一遍（防止停不下来）
-    let files;
+    let files, boxUpdate;
     for (let round = 0; ; round++) {
       const thinkingBefore = msg.thinking;
       const base = msg.text.length;
@@ -795,7 +797,10 @@ export async function generate(thread, parentId, { speaker = null, resume = null
         }
       }
       msg.rounds++;
-      text = res.text || msg.text.slice(base);
+      const box = extractBox(res.text || msg.text.slice(base));
+      if (box.update !== undefined) boxUpdate = box.update;
+      text = box.text;
+      msg.text = msg.text.slice(0, base) + text;
       let fixed = normalizeToolCalls(text); // DeepSeek 有时把工具调用写成 <invoke> 的样子
       // 有时工具调用写进了「思考」里，正文是空的：从思考里捞出来
       if (servers.length && !TOOL_CALL_RE.test(fixed) && !visibleText(fixed).trim() && res.thinking) {
@@ -1025,6 +1030,10 @@ export async function generate(thread, parentId, { speaker = null, resume = null
     }
     msg.text = said ? `${said}\n\n${text.trim()}`.trim() : text;
 
+    if (privateChat && !ctrl.signal.aborted && boxUpdate !== undefined) {
+      try { await saveBox(roleById(role.id), boxUpdate); }
+      catch { msg.notes.push({ text: "小匣子暂时没能保存" }); }
+    }
     const pixel = !thread.mail && !ctrl.signal.aborted && findCmd(msg.text, pixelStickerRE);
     if (pixel) {
       const art = parsePixels(pixel[1]);

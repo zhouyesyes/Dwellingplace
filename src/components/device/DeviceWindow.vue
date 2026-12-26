@@ -10,7 +10,7 @@ import Icon from '../Icon.vue';
 const router = useRouter();
 const role = computed(() => roleById(deviceWindow.roleId));
 const space = computed(() => deviceSpaceOf(role.value));
-const apps = { browser: { name: '浏览器', icon: 'globe', en: 'BROWSER' }, mail: { name: '信箱', icon: 'mail', en: 'MAILBOX' }, notes: { name: '笔记', icon: 'file', en: 'NOTES' }, memory: { name: '记忆', icon: 'memory', en: 'MEMORY' } };
+const apps = { browser: { name: '浏览器', icon: 'globe', en: 'BROWSER' }, mail: { name: '邮箱', icon: 'mail', en: 'MAILBOX' }, box: { name: '小匣子', icon: 'box', en: 'KEEPSAKE' } };
 const panel = computed(() => apps[deviceWindow.panel] ? deviceWindow.panel : 'browser');
 const activities = computed(() => {
   const items = deviceActivities.filter(a => a.roleId === role.value?.id);
@@ -85,8 +85,28 @@ const time = at => new Date(at).toLocaleTimeString('zh-CN', { hour: '2-digit', m
             <div v-else class="device-quiet"><span>· · ·</span><p>这里会留下他实际操作的小足迹。</p><small>聊天中也会出现同一张活动卡片。</small></div>
             <p class="device-footnote">截图临时显示，不录屏。后台定时任务尚未接入。</p>
           </template>
+          <section v-else-if="panel === 'box'" class="device-app-detail">
+            <svg viewBox="0 0 180 136" width="156" aria-hidden="true">
+              <ellipse cx="90" cy="117" rx="65" ry="6" fill="currentColor" opacity=".08"/>
+              <g fill="var(--device-tint)" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round">
+                <rect x="36" y="57" width="108" height="57" rx="9"/>
+                <path d="M31 64V48Q31 30 49 30H131Q149 30 149 48V64Z"/>
+                <path d="M38 56H142M46 73V103H134V73" fill="none" stroke-dasharray="3 4"/>
+                <rect x="79" y="54" width="22" height="27" rx="6" fill="#f6d694"/>
+                <path d="M90 65v6" stroke="#745035" stroke-width="4" stroke-linecap="round"/>
+              </g>
+              <path d="M17 25v14m-7-7h14m116-21v10m-5-5h10m16 59v12m-6-6h12" stroke="var(--device-tint)" stroke-width="2"/>
+            </svg>
+            <h3>{{ role.name }}的小匣子</h3>
+            <p>留给自己的一点小心思。</p>
+          </section>
           <template v-else>
-            <div class="device-app-detail"><i><Icon :name="apps[panel].icon" :size="34" /></i><h3>{{ panel === 'mail' ? '信，放在这里。' : panel === 'notes' ? '想到的，随手记下来。' : '记得那些小事。' }}</h3><p>{{ panel === 'mail' ? (mail ? '已找到这个小机配置的邮箱工具，打开后查看笔友和来信。' : '还没有为这个小机连接邮箱。连接后在原来的信箱里收信、回信。') : panel === 'notes' ? '打开已有的笔记本，继续整理想法。' : '打开栖所的记忆库，查看已有的记忆。' }}</p><button @click="go(panel === 'mail' ? (mail ? '/mail/' + role.id : '/settings/tools') : panel === 'notes' ? '/bench' : '/memory')">{{ panel === 'mail' ? (mail ? '打开完整信箱' : '配置邮箱') : panel === 'notes' ? '打开笔记本' : '打开记忆库' }} ↗</button></div>
+            <div class="device-app-detail">
+              <i><Icon name="mail" :size="34" /></i>
+              <h3>{{ role.name }}的邮箱</h3>
+              <p>{{ mail ? '打开邮箱，看看笔友和来信。' : '还没有为这个小机连接邮箱。' }}</p>
+              <button @click="go(mail ? '/mail/' + role.id : '/settings/tools')">{{ mail ? '打开邮箱' : '配置邮箱' }} ↗</button>
+            </div>
             <p class="device-footnote">打开应用不会关闭小设备，点右上角 × 收起。</p>
           </template>
         </main>
