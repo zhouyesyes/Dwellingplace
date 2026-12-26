@@ -2,6 +2,7 @@
 // 简单的线条图标
 defineProps({ name: String, size: { type: [Number, String], default: 22 } });
 const P = {
+  phone: '<rect x="6.5" y="3" width="11" height="18" rx="2.5"/><path d="M10 6h4M11.5 18h1"/>',
   segments: '<path d="M5 7h14M5 12h10M5 17h14"/>',
   chevronDown: '<path d="m6 9 6 6 6-6"/>',
   menu: '<path d="M5 7h14M5 12h14M5 17h14"/>',

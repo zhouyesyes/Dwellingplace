@@ -6,6 +6,9 @@ import { store, uid } from "../store/index.js";
 import { relayFetch } from "./search.js";
 import { BUILTIN_BENCH, benchTool } from "./notes.js";
 
+import { BUILTIN_DEVICE, deviceTool } from "./deviceSpace.js";
+import { beginDeviceActivity, finishDeviceActivity } from "./deviceActivity.js";
+
 const PROTOCOL = "2025-06-18";
 const sessions = new Map(); // serverId -> { sessionId, protocolVersion }
 let rpcId = 1;
@@ -41,7 +44,7 @@ export const isMemoryServer = s => (s.tools || []).some(t => /^(xinchao_|breath$
 export function serversForMode(roleId, mode = "chat", { garden = false } = {}) {
   const all = serversFor(roleId);
   if (mode === "mail") return all.filter(s => isMailServer(s) || isMemoryServer(s));
-  if (mode === "chat") return [...all.filter(s => !isMailServer(s)), ...(garden ? [] : [BUILTIN_BENCH])];
+  if (mode === "chat") return [...all.filter(s => !isMailServer(s)), ...(garden ? [] : [BUILTIN_BENCH, BUILTIN_DEVICE])];
   return all;
 }
 
@@ -182,7 +185,8 @@ async function takeLease(server, who, release = false) {
 }
 
 // 调用一个工具，返回给 AI 看的文字
-export async function callTool(server, name, args, who = "") {
+export async function callTool(server, name, args, who = "", options = {}) {
+  if (server.id === BUILTIN_DEVICE.id) return deviceTool(name, args, who);
   if (server.id === BUILTIN_BENCH.id) return benchTool(name, args, who);
   if (server.builtin) {
     const url = String(args?.url || "").trim();
@@ -193,10 +197,15 @@ export async function callTool(server, name, args, who = "") {
   }
   await takeLease(server, who);
   let result;
-  try { result = await callToolRaw(server, name, args); } finally { await takeLease(server, who, true); }
+  const activity = server.browser && who ? beginDeviceActivity(who, name, args) : null;
+  if (activity) options.onActivity?.(activity);
+  try { result = await callToolRaw(server, name, args); }
+  catch (e) { if (activity) finishDeviceActivity(activity, true); throw e; }
+  finally { await takeLease(server, who, true); }
   // 工具返回的图片（比如浏览器截图、网页里的图）：原样交给他看（最多 12 张）
   const images = (result?.content || []).filter(c => c.type === "image" && c.data).slice(0, 12).map(c => ({ data: c.data, mime: c.mimeType || "image/jpeg" }));
-  return { text: resultText(result), isError: !!result?.isError, images };
+  if (activity) finishDeviceActivity(activity, !!result?.isError, images);
+  return { text: resultText(result), isError: !!result?.isError, images, activity };
 }
 
 export function resultText(result) {

@@ -16,6 +16,7 @@ import { nowForAI, gapForAI } from "./time.js";
 import { CAL_TAG_RE, applyCalendarTags } from "./calendarTags.js";
 import { MEM_TAG_RE, memoryForAI, applyMemoryTags, suggestRule, takeSuggestions, recalledForAI, recallCards } from "./memoryTags.js";
 import { searchEnabled, relaySearch, formatResults } from "./search.js";
+import { deviceSpaceForAI, applyDeviceTags, transformDeviceTags } from "./deviceSpace.js";
 import { selfMemoForAI, applySelfMemoTags, stripSelfMemoTags } from "./selfMemo.js";
 import { orientationForAI } from "./roleOrientation.js";
 import { externalThread, sendBridgeText, publishBridgeMessage } from "./musiBridge.js";
@@ -114,6 +115,7 @@ export function visibleText(text) {
     .replace(QUOTE_RE, "")
     .replace(MOMENT_RE, "")
     .replace(/[\s\S]*/, stripSelfMemoTags)
+    .replace(/[\s\S]*/, transformDeviceTags)
     .replace(BOARD_RE, "")
     .replace(/[\s\S]*/, stripTideTags)
     .replace(ALARM_RE, "")
@@ -241,6 +243,7 @@ export function buildSystem(role, messages, { wake = false, mail = false, group 
     hasXinchao(role) ? xinchaoMemoryForAI(role, who) : memoryForAI(role, who, { wake }),
     orientationForAI(role, thread, { apiOnly: wake }),
     selfMemoForAI(role),
+    !mail && !wake ? deviceSpaceForAI(role) : "",
     wake ? "" : petReferenceHint(role),
     wake ? "" : avatarReferenceHint(role),
     `\n# 记在此刻\n最新消息前面的【此刻】里有最近 24 小时的事（来往的信、读过的书、你自己记的小事），时间写的是「多久以前」。\n${momentRule(who)}`,
@@ -863,10 +866,10 @@ export async function generate(thread, parentId, { speaker = null, resume = null
           try { args = JSON.parse(argsRaw); } catch { result = `参数不是有效的 JSON，请重新调用。这个工具的说明：\n${toolDoc(found.server, found.tool)}`; note.text = `${role.name} 调用 ${name} 时参数写错了`; }
           if (args) {
             try {
-              const r = await callTool(found.server, found.tool.name, args, role.id);
+              const r = await callTool(found.server, found.tool.name, args, role.id, { onActivity: activity => { note.deviceActivity = activity; } });
               result = r.text;
               images = r.images || [];
-              if (images.length) {
+              if (images.length && !found.server.browser) {
                 // 他看到的图也存一份，点开小记能看到
                 note.imgs = [];
                 for (const im of images) {
@@ -1234,7 +1237,8 @@ export function pickQuote(msg, history) {
 
 // 回复里的记忆、日历、签名标记：执行，并从文字里去掉。返回要显示的提示
 export function applyReplyTags(role, msg, { room = "" } = {}) {
-  const memo = applySelfMemoTags(role, msg.text);
+  const device = applyDeviceTags(role, msg.text);
+  const memo = applySelfMemoTags(role, device.text);
   const mem = applyMemoryTags(role, memo.text);
   const cal = applyCalendarTags(role, mem.text);
   const let_ = applyLetterTags(role, cal.text);
@@ -1247,7 +1251,7 @@ export function applyReplyTags(role, msg, { room = "" } = {}) {
   msg.text = applyPokeTags(role, tide.text.replace(/\[心得[:：][^\]]{0,700}\]/g, "")).text;
   applyAskTags(msg);
   applyRoomCardTags(msg);
-  const notes = [...memo.notes, ...mem.notes, ...cal.notes, ...let_.notes, ...stick.notes, ...rmem.notes, ...mom.notes, ...brd.notes, ...dia.notes, ...tide.notes];
+  const notes = [...device.notes, ...memo.notes, ...mem.notes, ...cal.notes, ...let_.notes, ...stick.notes, ...rmem.notes, ...mom.notes, ...brd.notes, ...dia.notes, ...tide.notes];
   const sigs = [...msg.text.matchAll(SIG_RE)];
   if (sigs.length) {
     const newSig = sigs.at(-1)[1].trim();

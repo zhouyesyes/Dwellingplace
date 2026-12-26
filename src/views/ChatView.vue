@@ -1,4 +1,6 @@
 <script setup>
+import DeviceActivityCard from "../components/device/DeviceActivityCard.vue";
+import { openDevice } from "../lib/deviceActivity.js";
 import { LETTER_RE, applyLetterTags } from "../lib/letters.js";
 import { bridgeState, bridgeThread, externalThread, syncBridge, inviteBridgeGroup, removeBridgeRoom, createBridgeTest } from "../lib/musiBridge.js";
 import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from "vue";
@@ -1175,6 +1177,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
             <span :class="{ link: it.m.sources?.length || it.m.detail }" @click="(it.m.sources?.length || it.m.detail) && (openSources[it.key] = !openSources[it.key])">
               {{ it.m.text }}<template v-if="it.m.sources?.length || it.m.detail"> {{ openSources[it.key] ? "▴" : "▾" }}</template>
             </span>
+            <DeviceActivityCard v-if="it.m.deviceActivity" :activity="it.m.deviceActivity" />
             <JobCard v-if="it.m.job" :id="it.m.job" />
             <JobCard v-else-if="it.m.cloud" :cloud="{ url: it.m.cloud.url, done: cloudDone(it.m.cloud) }" />
             <button v-if="it.m.href" class="cal-btn" @click="router.push(it.m.href)">去看 ›</button>
@@ -1290,6 +1293,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
       <div v-else class="row">
         <button class="tool" aria-label="添加图片或文件" @click="plusOpen = true"><Icon name="plus" :size="26" /></button>
         <button class="tool" aria-label="发语音" @click="startRec"><Icon name="mic" :size="22" /></button>
+        <button v-if="!role.externalAgent" class="tool" aria-label="打开小设备" @click="openDevice(role.id)"><Icon name="phone" :size="21" /></button>
         <textarea ref="inputEl" v-model="draft" :readonly="selecting" :inputmode="selecting ? 'none' : null" rows="1" placeholder="What do you want to share?"
           :enterkeyhint="coarse ? 'enter' : 'send'" @input="autoGrow" @keydown="onKeydown" />
         <div class="sends">

@@ -12,6 +12,7 @@ import Avatar from "./Avatar.vue";
 import GroupAvatar from "./GroupAvatar.vue";
 import Icon from "./Icon.vue";
 import SeasonMarker from "./SeasonMarker.vue";
+import { openDevice } from "../lib/deviceActivity.js";
 import PetPortrait from "./pet/PetPortrait.vue";
 import { petForThread } from "../lib/pet.js";
 import MusicPlayer from "./MusicPlayer.vue";
@@ -55,6 +56,7 @@ async function saveNew() {
   }
 }
 const settings = computed(() => [
+  ...(props.role?.externalAgent ? [] : [["My device", () => openDevice(props.role?.id || MAIN)]]),
   ["Persona", () => go("/settings/role/" + (props.role?.id || MAIN))],
   ["Summary", () => emit("summary")],
   ["Stickers", () => go("/settings/stickers?owner=" + (props.role?.id || MAIN))],
