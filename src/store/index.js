@@ -450,7 +450,10 @@ function migrate() {
   // 群聊：设置和对话都补上（对话 id 固定，两台设备各补一份内容一样的）
   store.group ??= defaultGroup();
   for (const [k, v] of Object.entries(defaultGroup())) store.group[k] ??= v;
-  if (!store.threads.some(t => t.id === GROUP_TID)) {
+  if (store.group.deleted) {
+    const index = store.threads.findIndex(t => t.id === GROUP_TID);
+    if (index >= 0) { store.threads.splice(index, 1); migratedDirty = true; }
+  } else if (!store.threads.some(t => t.id === GROUP_TID)) {
     store.threads.push({ id: GROUP_TID, roleId: null, group: true, title: "群聊", createdAt: 1, updatedAt: 0, bg: null, apiId: null, model: null, preview: "", sel: {} });
     migratedDirty = true;
   }
@@ -522,9 +525,10 @@ export function createThread(roleId, carry = null) {
 export async function deleteThread(id) {
   const thread=store.threads.find(t=>t.id===id);
   if(thread?.bridgeRoomId)await(await import('../lib/musiBridge.js')).removeBridgeRoom({room_id:thread.bridgeRoomId});
+  await del("msgs:" + id);
+  if (id === GROUP_TID) store.group.deleted = true;
   const index=store.threads.findIndex(t=>t.id===id);if(index>=0)store.threads.splice(index,1);
   delete messageCache[id];
-  await del("msgs:" + id);
 }
 
 export async function deleteRole(id) {

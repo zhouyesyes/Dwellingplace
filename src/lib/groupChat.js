@@ -24,10 +24,9 @@ export const groupRuns = reactive({});
 
 export async function stopGroup(thread) {
   const run = groupRuns[thread.id];
-  if (!run) return;
-  run.stop = true;
+  if (run) run.stop = true;
   generating[thread.id]?.abort();
-  while (groupRuns[thread.id]) await new Promise(r => setTimeout(r, 50));
+  while (groupRuns[thread.id] || generating[thread.id]) await new Promise(r => setTimeout(r, 50));
 }
 
 // 她这句话里点名了谁：谁的名字先出现，谁先说（名字、常见叫法都认；cc 要单独成词，免得认进别的单词）

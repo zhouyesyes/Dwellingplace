@@ -87,7 +87,7 @@ onBeforeUnmount(() => clearInterval(timer));
     <button v-if="compact" class="open-home" @click="go('/')"><span>Open home</span><Icon name="home" :size="16" /></button>
     <div v-if="compact" class="quick-roles">
       <button v-for="r in roles" :key="r.id" :class="{ selected: r.id === role?.id }" :aria-label="'和' + r.name + '聊天'" @click="openRole(r)"><Avatar :img="r.avatar" :name="r.name" :color="r.color" :size="r.id === role?.id ? 50 : 32" /></button>
-      <button aria-label="打开客厅" @click="go('/group')"><GroupAvatar :size="32" /></button>
+      <button v-if="groupThreads.some(t => t.id === GROUP_TID)" aria-label="打开客厅" @click="go('/group')"><GroupAvatar :size="32" /></button>
     </div>
     <div v-else class="shell-inbox">
       <button v-for="r in store.roles" :key="r.id" class="shell-thread" @click="openRole(r)">

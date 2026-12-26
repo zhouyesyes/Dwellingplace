@@ -613,15 +613,31 @@ function renameThread(t) {
   const name = prompt("给这个对话起个名字", t.title);
   if (name?.trim()) t.title = name.trim().slice(0, 30);
 }
+const deletingGroup = ref(false);
 async function removeThread(t) {
-  if (!confirm(`删除对话「${t.title}」？里面的消息会全部删除。`)) return;
+  if (!t || deletingGroup.value) return;
+  const name = t.group ? (t.id === GROUP_TID ? store.group.name : t.name || t.title) : t.title;
+  if (!confirm(`删除${t.group ? "群聊" : "对话"}「${name}」？里面的消息会全部删除。`)) return;
   const wasCurrent = t.id === threadId.value;
-  try{await deleteThread(t.id);}catch(e){return toast(e.message,5000);}
-  for (const id of backgroundsOf(t)) deleteImage(id);
-  if (wasCurrent) {
-    if(role.value?.externalAgent&&!threadsOf(role.value.id).length)return router.replace("/settings/musi");
-    const next = threadsOf(role.value.id)[0] || createThread(role.value.id);
-    await openThread(next.id);
+  if (t.group) deletingGroup.value = true;
+  try {
+    if (t.group) await stopGroup(t);
+    await deleteThread(t.id);
+    for (const id of backgroundsOf(t)) deleteImage(id);
+    if (wasCurrent) {
+      if (t.group) {
+        chatControlsOpen.value = false;
+        await flushStore();
+        return goHome(router);
+      }
+      if(role.value?.externalAgent&&!threadsOf(role.value.id).length)return router.replace("/settings/musi");
+      const next = threadsOf(role.value.id)[0] || createThread(role.value.id);
+      await openThread(next.id);
+    }
+  } catch (e) {
+    toast(e.message, 5000);
+  } finally {
+    deletingGroup.value = false;
   }
 }
 function backgroundsOf(t) {
@@ -1372,6 +1388,11 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
           @background="selectBg" @add-background="changeBg" @remove-background="removeBg" @color="setAppearanceColor" @custom="saveBubbleColor" @remove-color="removeBubbleColor" />
       </template>
       <SearchPanel v-else embedded :open="chatControlsOpen" :role-id="role.id" :thread-id="isGroup ? threadId : undefined" @close="chatPanelTab = 'settings'" @go="goFound" />
+      <template v-if="isGroup" #footer>
+        <button class="delete-group" :disabled="deletingGroup || !thread" @click="removeThread(thread)">
+          <Icon name="trash" :size="18" />{{ deletingGroup ? "正在删除…" : "删除群聊" }}
+        </button>
+      </template>
     </SideDrawer>
 
     <!-- 群设置：群名、群头像、背景、摘要记忆 -->
@@ -1504,6 +1525,8 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
 .who { flex: 1; text-align: center; min-width: 0; }
 .name { font-size: 1.13rem; font-weight: 700; letter-spacing: 1px; }
 .top-actions { display: contents; }
+.delete-group { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; padding: 10px; border: 1px solid var(--danger); border-radius: 12px; background: none; color: var(--danger); font: inherit; }
+.delete-group:disabled { opacity: .5; }
 .top.grp { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; }
 .top.grp > .icon-btn { justify-self: start; }
 .top.grp .who { position: static; transform: none; width: auto; text-align: center; }
