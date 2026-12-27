@@ -170,9 +170,6 @@ const time = at => new Date(at).toLocaleTimeString('zh-CN', { hour: '2-digit', m
         aria-valuemin="45" aria-valuemax="100" :aria-valuenow="Math.round(scale * 100)"
         @pointerdown.prevent="resizeStart" @pointermove="resizeMove" @pointerup="resizeEnd"
         @pointercancel="resizeEnd" @lostpointercapture="resizeEnd" @keydown="resizeKey">
-        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-          <path d="M5 15Q13 13 15 5M10 18Q16 16 18 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        </svg>
       </div>
     </section>
   </Teleport>
@@ -180,8 +177,8 @@ const time = at => new Date(at).toLocaleTimeString('zh-CN', { hour: '2-digit', m
 <style scoped>
 .resize-grip{
   position:absolute;bottom:-5px;right:-5px;z-index:5;width:42px;height:42px;
-  display:grid;place-items:center;touch-action:none;cursor:nwse-resize;user-select:none;
-  color:#fff;filter:drop-shadow(0 1px 2px #111);transform-origin:bottom right;
+  touch-action:none;cursor:nwse-resize;user-select:none;
+  transform-origin:bottom right;
   transform:scale(calc(1 / var(--scale)));border-radius:50%;
 }
 .resize-grip:focus-visible{outline:2px solid var(--accent)}
