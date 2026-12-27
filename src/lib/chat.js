@@ -1,3 +1,4 @@
+import { mirrorOf, mirrorPrompt, readMirror, startMirror } from "./mirrorDraft.js";
 import {describeSnowScene} from './snowPlayState.mjs';
 import { POKE_RE, POKE_EDIT_RE, pokeText, applyPokeTags } from "./poke.js";
 // 聊天逻辑：组装提示词、发送、流式接收、重新生成、签名更新。
@@ -518,13 +519,14 @@ export { estTokens } from "./budget.js";
 
 // 生成一条 AI 回复，接在 parentId 那条消息后面（不传就接在当前路径最后）
 // 停顿：流进来的字先放这里，碰到 [停顿:N秒] 就等一等再往外放（只是显示慢一点，不另外请求）
-function pacer(msg, signal) {
+function pacer(msg, signal, trace) {
   // 原始流只在本轮解析时使用，避免未完成的纸条进入消息、搜索和复制。
   const prefix = msg.text;
   let raw = "";
   function append(chunk) {
     raw += chunk;
-    msg.text = prefix + (raw.includes("小匣子") ? hideBox(raw) : raw);
+    const body = readMirror(raw, trace);
+    msg.text = prefix + (body.includes("小匣子") ? hideBox(body) : body);
   }
   let buf = "", busy = false, ended = false, stopped = false;
   let timer = null;
@@ -632,6 +634,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
   generating[thread.id] = ctrl;
 
   const msg = resume || reactive({ id: uid(), parentId: parent, from: "ai", ...(group ? { who: role.id } : {}), text: "", thinking: "", notes: [], ts: Date.now(), pending: true, apiId: api?.id ?? null, model, usage: { input: 0, output: 0 }, rounds: 0, sends: 0 });
+  const mirror = privateChat ? startMirror(msg) : null;
   // 续发：信箱里不用；上下文太长、会员额度快用完、上一条出错了，这次就一次回完（不多花请求）
   const lastAi = [...history].reverse().find(m => m.from === "ai");
   const noFollow = thread.mail || group ? "mail"
@@ -647,13 +650,20 @@ export async function generate(thread, parentId, { speaker = null, resume = null
       if (!xcCache[role.id]?.snap) await Promise.race([m, new Promise(r => setTimeout(r, 3000))]);
     }
     const mode = thread.mail ? "mail" : "chat"; // 邮箱页：只有邮箱和记忆的工具；平时聊天：没有邮箱
-    const system = buildSystem(role, history, { mail: !!thread.mail, group, codex: codex || dsh, thread }) + (privateChat ? await boxPrompt(role) : "");
+    const system = buildSystem(role, history, { mail: !!thread.mail, group, codex: codex || dsh, thread }) + (privateChat ? await boxPrompt(role) + "\n" + mirrorPrompt : "");
     // 粗略记一下系统提示里各块有多大，用量页里「都花在哪」要用
     msg.est = { system: estTokens(system), tools: estTokens(toolsForAI(serversForMode(role.id, mode).filter(s => s.tools?.length))) };
     const messages = await buildMessages(history, group ? role.id : null, role, codex || dsh);
     if (continueFrom) messages.push({ role: "user", parts: [{ type: "text", text: "请从上一条回复断掉的地方接着写，补完剩下的内容。直接接下去，避免重述已经写过的部分。" }] });
     const note = contextNote(role, history);
     messages[messages.length - 1].parts.unshift({ type: "text", text: note.text });
+    if (mirror && thread.shareMirrorView) {
+      const lastTrace = mirrorOf(lastAi);
+      if (lastTrace?.viewed) {
+        messages.at(-1).parts.unshift({ type: "text", text: "（对方上次主动打开了你的公开草稿。）" });
+        lastTrace.viewed = false;
+      }
+    }
     const tideImgs = await tideImageParts(role).catch(() => []);
     if (tideImgs.length) messages[messages.length - 1].parts.splice(1, 0, ...tideImgs);
     const recent = recentToolResults(history);
@@ -702,7 +712,9 @@ export async function generate(thread, parentId, { speaker = null, resume = null
       const thinkingBefore = msg.thinking;
       const base = msg.text.length;
       let streamedThinking = "";
-      const pace = pacer(msg, ctrl.signal);
+      // 工具返回后或续发仍要分离公开标记，每条消息只留第一组草稿。
+      const trace = mirror?.lines.length ? { lines: [] } : mirror;
+      const pace = pacer(msg, ctrl.signal, trace);
       let received = "";
       let lastTextAt, streamEndedAt, finish, actualModel, outputTokens, streamFailed;
       let res;
@@ -726,13 +738,13 @@ export async function generate(thread, parentId, { speaker = null, resume = null
           };
           res = await codexReply(role, thread, currentId, input, ctrl.signal, progress, streamed => {
             received = streamed;
-            if (store.tools?.stream !== false) msg.text = msg.text.slice(0, base) + hideBox(streamed);
+            if (store.tools?.stream !== false) msg.text = msg.text.slice(0, base) + hideBox(readMirror(streamed, trace));
           });
           msg.actualModel = res.model || thread.codexModel?.name || undefined;
           msg.codexReceipt = res.receipt;
           msg.codexSharedReply = true;
           if (res.contextLimit > 0) msg.codexContextLimit = res.contextLimit;
-          msg.text = msg.text.slice(0, base) + hideBox(res.text || "");
+          msg.text = msg.text.slice(0, base) + hideBox(readMirror(res.text || "", trace, true));
           for (const { name, data } of res.images || []) {
             try {
               // 截图服务已生成手机尺寸的 PNG，直接保存，避免触发相册处理的全屏提示。
@@ -749,7 +761,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
           res = await dshReply(role, thread, harnessApi, system, convo, ctrl.signal, (event, streamed) => {
             if (event.type === "text") {
               received = streamed;
-              if (store.tools?.stream !== false) msg.text = msg.text.slice(0, base) + hideBox(streamed);
+              if (store.tools?.stream !== false) msg.text = msg.text.slice(0, base) + hideBox(readMirror(streamed, trace));
             }
             if (event.type === "tool") {
               let note = msg.notes.find(n => n.dshProgress);
@@ -760,7 +772,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
               note.detail = [note.detail, hideBox(event.text)].filter(Boolean).join("\n").slice(-12000);
             }
           });
-          msg.text = msg.text.slice(0, base) + hideBox(res.text);
+          msg.text = msg.text.slice(0, base) + hideBox(readMirror(res.text, trace, true));
         } else res = await streamChat({
           api: roundApi, model, system, messages: convo, signal: ctrl.signal,
           requireComplete: true,
@@ -777,6 +789,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
       } catch (e) {
         streamFailed = true;
         pace.stop();
+        received = readMirror(received, trace);
         if (privateChat && ctrl.signal.aborted && !msg.sends && received) {
           msg.text = visibleText(msg.text.slice(0, base) + received).trim();
           if (msg.text) msg.incomplete = "生成已停止";
@@ -810,7 +823,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
         }
       }
       msg.rounds++;
-      const box = extractBox(res.text || received || msg.text.slice(base));
+      const box = extractBox(readMirror(res.text || received || msg.text.slice(base), trace, true));
       boxUpdates.push(...box.updates);
       text = hideBox(box.text);
       msg.text = msg.text.slice(0, base) + text;
@@ -1123,6 +1136,10 @@ export async function generate(thread, parentId, { speaker = null, resume = null
         text: "回复诊断",
         detail: [...replyChecks, `最终保存 ${msg.error ? 0 : msg.text.length} 字符 · 气泡正文 ${msg.error ? 0 : splitBubbles(msg.text).join("").length} 字符`].join("\n\n"),
       });
+    }
+    if (mirror) {
+      if (msg.error || ctrl.signal.aborted || msg.incomplete) mirror.lines.length = 0;
+      mirror.done = true;
     }
     delete msg.pending;
     delete msg.codexJob;
