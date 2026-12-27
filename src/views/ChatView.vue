@@ -2,7 +2,7 @@
 import MirrorDraft from "../components/MirrorDraft.vue";
 import { mirrorOf } from "../lib/mirrorDraft.js";
 import DeviceActivityCard from "../components/device/DeviceActivityCard.vue";
-import { openDevice, browserForChat } from "../lib/deviceActivity.js";
+import { openDevice, deviceWindow } from "../lib/deviceActivity.js";
 import { LETTER_RE, applyLetterTags } from "../lib/letters.js";
 import { bridgeState, bridgeThread, externalThread, syncBridge, inviteBridgeGroup, removeBridgeRoom, createBridgeTest } from "../lib/musiBridge.js";
 import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from "vue";
@@ -411,14 +411,8 @@ function onKeydown(e) {
   }
 }
 
-const browserPanel = computed(() => privateChatTools.value ? browserForChat(role.value.id) : null);
-function currentScreen() {
-  const panel = browserPanel.value;
-  if (!panel?.sharing) return null;
-  const screen = panel.snapshot();
-  if (!screen) toast("画面尚未就绪，本次只发聊天内容");
-  return screen;
-}
+const browserPanel = computed(() => privateChatTools.value && deviceWindow.open &&
+  deviceWindow.panel === "browser" && deviceWindow.roleId === role.value.id);
 async function send(reply = true) {
   const enqueue = busy.value && !following[threadId.value] && (thread.value?.replyBackend === "codex" || browserPanel.value) && !isGroup;
   if (busy.value && !following[threadId.value] && !enqueue) return; // 他在续发的时候可以插话
@@ -444,7 +438,6 @@ async function send(reply = true) {
     toast(`${role.value.name} 正在行动，话先放在这儿；等他做完，需要的话再让他回你`, 4000);
   }
   if((externalThread(thread.value)||mentionMusi.value)&&attachments.value.length)return toast("慕斯桥接一期仅支持文字，请先移除附件或取消@慕斯");
-  const screen = reply ? currentScreen() : null;
   const atts = attachments.value;
   const quote = quoting.value;
   draft.value = "";
@@ -452,7 +445,7 @@ async function send(reply = true) {
   quoting.value = null;
   nextTick(autoGrow);
   scrollToBottom(true);
-  try{await sendMessage(thread.value, text, atts, { reply, quote, screen, mentions: mentionMusi.value ? ["musi"] : [] });mentionMusi.value=false;}catch(e){toast(e.message,5000);}
+  try{await sendMessage(thread.value, text, atts, { reply, quote, mentions: mentionMusi.value ? ["musi"] : [] });mentionMusi.value=false;}catch(e){toast(e.message,5000);}
 }
 // 提问卡答完点「好了」：卡片记下选了什么（变淡、不能再点），答案作为她的一条消息发出去，他接着回
 async function answerAsk(msg, { picks, others }) {
@@ -490,7 +483,7 @@ async function askReply() {
   if (draft.value.trim() || attachments.value.length) return send(true);
   if (!needReply.value) return;
   scrollToBottom(true);
-  await generate(thread.value, undefined, { screen:currentScreen() });
+  await generate(thread.value);
 }
 
 // 心潮：名字旁边显示他此刻的心情小脸
