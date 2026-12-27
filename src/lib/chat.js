@@ -87,7 +87,6 @@ function stripCmd(text, re) {
 }
 const AVATAR_RE = /\[头像[:：]\s*([^\]\n]{1,30})\]/g;
 const DRAW_RE = /\[画[:：]\s*([^\]]{1,1000})\]/g; // 他想画一张图
-const MAX_ROUNDS = 6; // 一次回复里最多搜索 / 调用工具几次
 // 停顿：一次生成里，气泡之间他想停一下（单独一行 [停顿:2秒]），前端照着慢慢放出来，不另外请求
 export const PAUSE_RE = /\[停顿[:：]\s*(\d+(?:\.\d+)?)\s*秒?\s*\]/;
 const PAUSE_MAX = 6; // 一次最多停几秒
@@ -688,7 +687,10 @@ export async function generate(thread, parentId, { speaker = null, resume = null
       msg.text = said ? said + "\n\n" : "";
       return said.length;
     };
-    const done = new Set(); // 这次回复里已经调用过的工具 + 参数
+    const done = new Set(); // 保留写操作去重，避免重复发信等副作用
+    // 不按工具总轮数截断。只在反复失败、重复跳过或轮询结果不变时停止空转。
+    const stalled = new Map(), docsSeen = new Set();
+    let lastPoll = null;
     let fixAsked = false; // 格式写错只提醒一次
     let usedTool = false, nudged = false; // 用过工具后只说不做：提醒一次
     let roundApi = api, lookedRepo = false, sentJob = false; // 小螃蟹说「看仓库」以后，后面几轮换成能看仓库的接口
@@ -696,6 +698,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
     let files;
     const boxUpdates = [];
     for (let round = 0; ; round++) {
+      if (ctrl.signal.aborted) { text = ""; break; }
       const thinkingBefore = msg.thinking;
       const base = msg.text.length;
       let streamedThinking = "";
@@ -826,11 +829,6 @@ export async function generate(thread, parentId, { speaker = null, resume = null
       msg.usage.cached = (msg.usage.cached || 0) + (res.usage.cached || 0);
       if (api) recordUsage(api.id, model, res.usage.input, res.usage.output);
 
-      if (round >= MAX_ROUNDS) {
-        if (servers.length && TOOL_CALL_RE.test(text)) msg.notes.push({ text: `${role.name} 用工具来回了太多次，先停下了` });
-        break;
-      }
-
       // AI 要用 MCP 工具：网页去调用，再把结果交回给 AI
       const tc = servers.length ? text.match(TOOL_CALL_RE) : null;
       // 看着像要用工具、但格式没写对（认不出来）：提醒 TA 照格式重写一次，别就这么空着
@@ -863,13 +861,18 @@ export async function generate(thread, parentId, { speaker = null, resume = null
         const dupKey = name + "|" + argsRaw.replace(/\s+/g, "");
         const showArgs = showRequest(servers, name, argsRaw);
         const found = showArgs ? null : resolveToolCall(servers, name);
+        const polling = /status|state|poll|wait/i.test(name);
+        const observe = found?.server.browser && /view|screenshot|scroll|get_web_content|list_tabs/i.test(found.tool.name);
+        let progressed = false;
         if (showArgs) {
+          progressed = !docsSeen.has(dupKey);
+          docsSeen.add(dupKey);
           // 查说明：不用真的调用，网页这边就有完整说明
           const r = showTool(servers, showArgs);
           result = r.text;
           note.text = `${role.name} 看了看工具说明${r.label ? "：" + r.label : ""}`;
           note.detail = result;
-        } else if (done.has(dupKey) && !/status|state|poll|wait/i.test(name)) { // 看状态的会变，可以再看
+        } else if (done.has(dupKey) && !polling && !observe) { // 看状态的会变，可以再看
           // 同一个工具、同样的参数，这次回复里已经调用过：不再真的去调用（比如同一封邮件读了两遍）
           result = `（这个工具刚才已经用同样的参数调用过了，结果就在上面，不用再调用。直接接着做下一步，或者回复对方。）`;
           note.text = `${role.name} 又想用一次 ${name}（同样的参数），没再调用`;
@@ -884,6 +887,13 @@ export async function generate(thread, parentId, { speaker = null, resume = null
               const r = await callTool(found.server, found.tool.name, args, role.id, { onActivity: activity => { note.deviceActivity = activity; } });
               result = r.text;
               images = r.images || [];
+              progressed = !r.isError;
+              if (polling || (observe && !/scroll/i.test(found.tool.name))) {
+                // 相同参数的截图也可能已经变了，只比较最近一次，避免囤积图片。
+                const sample = images[0]?.data || result;
+                if (lastPoll?.key === dupKey && lastPoll.sample === sample) progressed = false;
+                lastPoll = { key: dupKey, sample };
+              } else lastPoll = null;
               if (images.length && !found.server.browser) {
                 // 他看到的图也存一份，点开小记能看到
                 note.imgs = [];
@@ -904,7 +914,16 @@ export async function generate(thread, parentId, { speaker = null, resume = null
             done.add(dupKey);
           }
         }
-        if (ctrl.signal.aborted) break;
+        if (ctrl.signal.aborted) { text = ""; break; }
+        if (progressed) stalled.clear();
+        else {
+          const retries = (stalled.get(dupKey) || 0) + 1;
+          stalled.set(dupKey, retries);
+          if (retries >= 3) {
+            text = "同一步反复尝试没有进展，已暂停。";
+            break;
+          }
+        }
         convo = [
           ...convo,
           { role: "assistant", parts: [{ type: "text", text: `${text.slice(0, tc.index)}<tool_call name="${name}">${argsRaw}</tool_call>` }] },
@@ -990,8 +1009,8 @@ export async function generate(thread, parentId, { speaker = null, resume = null
       const recallMatch = findCmd(text, RECALL_RE);
       const rm = !hasXinchao(role) || avatarReferenceQuery(recallMatch?.[1],role) || petReferenceQuery(recallMatch?.[1]) ? recallMatch : null;
       const rq = rm?.[1]?.trim();
-      if (rq && (recalled.has(rq) || recalled.size >= 3)) {
-        msg.notes.push({ text: recalled.has(rq) ? `${role.name} 又想翻一次「${rq}」，刚翻过，没再翻` : `${role.name} 这次已经翻了 ${recalled.size} 次记忆，先停下了` });
+      if (rq && recalled.has(rq)) {
+        msg.notes.push({ text: role.name + " 刚翻过同一条记忆，没再翻" });
         break;
       }
       if (rq) {
@@ -1014,8 +1033,8 @@ export async function generate(thread, parentId, { speaker = null, resume = null
       const sm = useRelaySearch ? findCmd(text, SEARCH_RE) : null;
       const q = sm?.[1]?.trim();
       if (!q) break;
-      if (searched.has(q) || searched.size >= 3) {
-        msg.notes.push({ text: searched.has(q) ? `${role.name} 又想搜一次「${q}」，刚搜过，没再搜` : `${role.name} 这次已经搜了 ${searched.size} 次，先停下了` });
+      if (searched.has(q)) {
+        msg.notes.push({ text: role.name + " 刚搜过同一个词，没再搜" });
         break;
       }
       searched.add(q);
