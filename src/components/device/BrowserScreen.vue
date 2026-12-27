@@ -5,7 +5,7 @@ import { deviceFrames, safePageOrigin } from '../../lib/deviceActivity.js';
 import Icon from '../Icon.vue';
 
 const props = defineProps({ roleId: String });
-defineEmits(['settings']);
+defineEmits(['settings', 'together']);
 // 与工具页共用已授权的服务器 Chrome，只取视口，不向网页发送操作。
 const endpoint = computed(() => {
   const server = serversForMode(props.roleId).find(s => s.browser && !s.viaRelay);
@@ -38,7 +38,7 @@ async function refresh() {
     const data = await res.json();
     if (request !== current) return;
     if (typeof data.image !== 'string' || !data.image || data.image.length > 6000000) throw Error();
-    shot.value = { src: 'data:image/jpeg;base64,' + data.image, origin: safePageOrigin(data.url), at: Date.now() };
+    shot.value = { pageId:data.page_id, src: 'data:image/jpeg;base64,' + data.image, origin: safePageOrigin(data.url), at: Date.now() };
     error.value = false;
   } catch {
     if (request === current) {
@@ -81,6 +81,7 @@ watch(frame, value => { if (!value) expanded.value = false; });
     <header>
       <Icon v-if="!expanded" name="globe" :size="16"/>
       <span v-if="!expanded">{{ shot ? shot.origin || '共享浏览器' : frame ? '工具截图' : '共享浏览器' }}</span>
+      <button v-if="endpoint" class="together" @click="$emit('together', shot?.pageId)">一起看</button>
       <button v-if="expanded" aria-label="退出放大" @click="expanded=false"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 7H7V2M16 11H11V16" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
     </header>
     <button v-if="frame" class="picture" :aria-label="expanded ? '缩回预览' : '铺满小手机屏幕'" @click="expanded=!expanded">
@@ -115,4 +116,6 @@ footer button[aria-pressed=true]{color:var(--accent)}
 .expanded header button{width:34px;height:34px;border-radius:50%;background:#15151baa;color:white}
 .expanded .picture{display:block;position:absolute;inset:0;height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;touch-action:pan-x pan-y}
 .expanded img{width:auto;height:100%;max-height:none;max-width:none;min-width:100%;object-fit:cover;object-position:top left}
+.viewer .together { flex:none; border-radius:16px; padding:0 12px; min-height:30px; color:var(--accent); background:color-mix(in srgb,var(--accent) 12%,var(--card)); font-weight:600; }
+.expanded header .together { width:auto; color:white; background:#15151bbd; }
 </style>

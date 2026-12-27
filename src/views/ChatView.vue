@@ -1,8 +1,9 @@
 <script setup>
+import CoBrowse from "../components/device/CoBrowse.vue";
 import MirrorDraft from "../components/MirrorDraft.vue";
 import { mirrorOf } from "../lib/mirrorDraft.js";
 import DeviceActivityCard from "../components/device/DeviceActivityCard.vue";
-import { openDevice } from "../lib/deviceActivity.js";
+import { openDevice, sharedTab } from "../lib/deviceActivity.js";
 import { LETTER_RE, applyLetterTags } from "../lib/letters.js";
 import { bridgeState, bridgeThread, externalThread, syncBridge, inviteBridgeGroup, removeBridgeRoom, createBridgeTest } from "../lib/musiBridge.js";
 import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from "vue";
@@ -139,7 +140,7 @@ function switchVersion(m, step) {
   if (next && !busy.value) selectVersion(thread.value, next);
 }
 const draftMessage = ref(null);
-const mirrorEnabled = computed(() => !isGroup && thread.value && !thread.value.mail && !thread.value.studio && !role.value?.externalAgent);
+const privateChatTools = computed(() => !isGroup && thread.value && !thread.value.mail && !thread.value.studio && !role.value?.externalAgent);
 
 const busy = computed(() => !!generating[threadId.value]);
 // 桌宠现在在干什么：还没开口在想；在用工具；回复短的两条敲、长的四条敲；最后一条出错了就着急
@@ -356,6 +357,7 @@ function settleAtBottom() {
   if (!el) return;
   const stick = () => { el.scrollTop = el.scrollHeight; };
   const ro = new ResizeObserver(stick);
+  ro.observe(el);
   for (const c of el.children) ro.observe(c);
   const onImg = e => e.target.tagName === "IMG" && stick();
   el.addEventListener("load", onImg, true);
@@ -410,6 +412,20 @@ function onKeydown(e) {
   }
 }
 
+const browserPanel = ref(null);
+const coBrowsing = computed(() => privateChatTools.value && sharedTab.value?.roleId === role.value?.id);
+watch(threadId, (_, previous) => { if (previous) sharedTab.value = null; });
+onBeforeUnmount(() => { sharedTab.value = null; });
+watch(coBrowsing, open => {
+  if (open) nextTick(() => { scrollToBottom(true); settleAtBottom(); });
+});
+function currentScreen() {
+  const panel = browserPanel.value;
+  if (!panel?.sharing) return null;
+  const screen = panel.snapshot();
+  if (!screen) toast("画面尚未就绪，本次只发聊天内容");
+  return screen;
+}
 async function send(reply = true) {
   const enqueue = busy.value && !following[threadId.value] && thread.value?.replyBackend === "codex" && !isGroup;
   if (busy.value && !following[threadId.value] && !enqueue) return; // 他在续发的时候可以插话
@@ -420,6 +436,7 @@ async function send(reply = true) {
   if (enqueue) {
     if (!text && !attachments.value.length) return;
     if ((thread.value.codexQueue?.length || 0) >= 8) return toast("这条聊天的 Codex 队列已满");
+    if (browserPanel.value?.sharing) return toast("请等当前回复结束再分享画面，或取消勾选后排队发文字");
     (thread.value.codexQueue ??= []).push({ text, attachments: attachments.value, quote: quoting.value });
     attachments.value = [];
     draft.value = "";
@@ -435,6 +452,7 @@ async function send(reply = true) {
     toast(`${role.value.name} 正在行动，话先放在这儿；等他做完，需要的话再让他回你`, 4000);
   }
   if((externalThread(thread.value)||mentionMusi.value)&&attachments.value.length)return toast("慕斯桥接一期仅支持文字，请先移除附件或取消@慕斯");
+  const screen = reply ? currentScreen() : null;
   const atts = attachments.value;
   const quote = quoting.value;
   draft.value = "";
@@ -442,7 +460,7 @@ async function send(reply = true) {
   quoting.value = null;
   nextTick(autoGrow);
   scrollToBottom(true);
-  try{await sendMessage(thread.value, text, atts, { reply, quote, mentions: mentionMusi.value ? ["musi"] : [] });mentionMusi.value=false;}catch(e){toast(e.message,5000);}
+  try{await sendMessage(thread.value, text, atts, { reply, quote, screen, mentions: mentionMusi.value ? ["musi"] : [] });mentionMusi.value=false;}catch(e){toast(e.message,5000);}
 }
 // 提问卡答完点「好了」：卡片记下选了什么（变淡、不能再点），答案作为她的一条消息发出去，他接着回
 async function answerAsk(msg, { picks, others }) {
@@ -480,7 +498,7 @@ async function askReply() {
   if (draft.value.trim() || attachments.value.length) return send(true);
   if (!needReply.value) return;
   scrollToBottom(true);
-  await generate(thread.value);
+  await generate(thread.value, undefined, { screen:currentScreen() });
 }
 
 // 心潮：名字旁边显示他此刻的心情小脸
@@ -834,7 +852,7 @@ function tokensOf(group) {
 
 // ---------- 消息操作 ----------
 const actionMsg = ref(null);
-const actionTrace = computed(() => mirrorEnabled.value && mirrorOf(actionMsg.value));
+const actionTrace = computed(() => privateChatTools.value && mirrorOf(actionMsg.value));
 watch(threadId, () => { actionMsg.value = draftMessage.value = null; });
 watch(messages, list => {
   if (draftMessage.value && !list.includes(draftMessage.value)) draftMessage.value = null;
@@ -913,7 +931,7 @@ function onBubbleContext(event) {
 onBeforeUnmount(stopMessageHold);
 function openActions(m, bubble = "") {
   if (actionMsg.value || String(getSelection?.() || "").trim()) return;
-  if (m.pending && (!mirrorEnabled.value || !mirrorOf(m))) return;
+  if (m.pending && (!privateChatTools.value || !mirrorOf(m))) return;
   if (m.pending) return showDraft(m);
   actionBubble.value = bubble;
   const w = 188, x = Math.min(Math.max(lastPt.x - w / 2, 12), innerWidth - w - 12);
@@ -1174,6 +1192,8 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
       </div>
     </header>
 
+    <CoBrowse v-if="coBrowsing" :initial-page="sharedTab.pageId" ref="browserPanel" :role-id="role.id"
+      @close="sharedTab=null" @settings="router.push('/settings/tools')" />
     <main ref="scroller" class="scroll" @scroll.passive="onScroll">
       <div class="inner">
         <div v-if="!messages.length && isGroup" class="hello">
@@ -1282,7 +1302,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     <button v-if="win" class="latest-btn" @click="backToLatest">回到最新 ↓</button>
 
     <div ref="dock" v-show="!selecting" class="chat-dock">
-      <MirrorDraft v-if="draftMessage && mirrorEnabled" :key="draftMessage.id" :trace="mirrorOf(draftMessage)" :role="role"
+      <MirrorDraft v-if="draftMessage && privateChatTools" :key="draftMessage.id" :trace="mirrorOf(draftMessage)" :role="role"
         :class="{ 'above-pets': !winterEnabled && (selectedPet || thread.showUserFigure) }" @close="draftMessage = null" />
       <WinterPlayground v-if="winterEnabled" :state="thread?.snowPlay" @state="saveWinterState" @request-throw="requestSnowThrow" @assembled="recordSnowman" @collapsed="recordCollapsedSnowman" @hint="toast" :group="isGroup" :show-user="thread?.showUserFigure === true" :companions="groupCompanions" :work-role="groupWorkRole" :work="petWork" :thread-id="threadId" :ready="!!thread && !openingThread" :busy="busy" :messages="messages" :kind="selectedPet" @active="winterActive=$event" />
       <footer class="composer">
@@ -1469,7 +1489,6 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
           <button v-if="!actionMsg.error && !actionMsg.share" @click="favMsg"><Icon name="star" :size="17" />{{ isFav(actionMsg) ? "取消收藏" : "收藏" }}</button>
           <button v-if="!bridgeThread(thread) && !actionMsg.error && !actionMsg.share" @click="startEdit"><Icon name="edit" :size="17" />修改</button>
           <button v-if="!bridgeThread(thread) && actionMsg.from === 'ai'" :disabled="busy" @click="regen"><Icon name="refresh" :size="17" />重新生成</button>
-          <button v-if="canContinue(actionMsg)" :disabled="busy" @click="continueReply(actionMsg)"><Icon name="chat" :size="17" />接着写</button>
           <button v-if="!bridgeThread(thread)" class="danger" @click="removeMsg"><Icon name="trash" :size="17" />{{ vers(actionMsg).list.length > 1 ? "删除这个版本" : "删除" }}</button>
           <button v-if="!bridgeThread(thread) && vers(actionMsg).list.length > 1" class="danger" @click="removeAll"><Icon name="trash" :size="17" />删除全部 {{ vers(actionMsg).list.length }} 个</button>
         </div>

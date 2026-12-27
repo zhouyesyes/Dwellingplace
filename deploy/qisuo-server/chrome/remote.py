@@ -5,6 +5,7 @@ POST /  {"action": ...}
   open        {url}              打开一个新页面，返回 page_id
   pages       {}                 现在开着的页面
   screenshot  {page_id?}         截图（不传 page_id 就截最新的那个页面）
+  scroll      {page_id, x, y, delta}  在指定位置滚动
   click       {page_id, x, y}    在网页上点一下（坐标是截图上的像素）
   type        {page_id, text}    往当前光标的地方打字
   key         {page_id, key}     按键：Enter / Backspace / Tab
@@ -80,6 +81,11 @@ def handle(body):
         if a == "screenshot":
             shot = s.call("Page.captureScreenshot", {"format": "jpeg", "quality": 80})
             return {"page_id": p["id"], "title": p.get("title", ""), "url": p.get("url", ""), "image": shot["data"]}
+        if a == "scroll":
+            delta = max(-2400, min(2400, float(body["delta"])))
+            s.call("Input.dispatchMouseEvent", {"type": "mouseWheel", "x": float(body["x"]),
+                    "y": float(body["y"]), "deltaX": 0, "deltaY": delta})
+            return {"ok": True}
         if a == "click":
             x, y = float(body["x"]), float(body["y"])
             for t in ("mouseMoved", "mousePressed", "mouseReleased"):

@@ -1,3 +1,4 @@
+import { pruneMirrors } from "../lib/mirrorDraft.js";
 // 全部数据存在浏览器的 IndexedDB 里：
 //   meta          角色、对话列表、API、个人资料、用量统计等（体积小）
 //   msgs:<id>     某个对话的全部消息
@@ -256,7 +257,7 @@ export function wipeOldHome() {
   store.archive = emptyArchive();
   store.groups = [];
   store.memories = (store.memories || []).filter(m => !ids.has(m.roleId));
-  for (const id of tids) { delete messageCache[id]; del("msgs:" + id).catch(() => {}); }
+  for (const id of tids) { pruneMirrors(id); delete messageCache[id]; del("msgs:" + id).catch(() => {}); }
   migratedDirty = true;
 }
 
@@ -529,7 +530,7 @@ export async function deleteThread(id) {
   await del("msgs:" + id);
   if (id === GROUP_TID) store.group.deleted = true;
   const index=store.threads.findIndex(t=>t.id===id);if(index>=0)store.threads.splice(index,1);
-  delete messageCache[id];
+  pruneMirrors(id); delete messageCache[id];
 }
 
 export async function deleteRole(id) {
@@ -558,6 +559,7 @@ function writeMessages(threadId) {
   delete msgTimers[threadId];
   const list = messageCache[threadId];
   if (!list) return;
+  pruneMirrors(threadId, list);
   const clean = JSON.parse(JSON.stringify(list.filter(m => !m.pending || m.codexJob)));
   for (const m of clean) if (m.pending && m.codexJob && m.text) m.text = hideBox(m.text);
   return set("msgs:" + threadId, clean);
