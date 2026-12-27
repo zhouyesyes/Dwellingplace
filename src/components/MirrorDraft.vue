@@ -44,6 +44,8 @@ onBeforeUnmount(() => clearTimeout(timer));
       <Avatar :img="role.avatar" :name="role.name" :color="role.color" :size="24"/>
       <strong>{{ role.name }}</strong>
       <small>公开草稿</small>
+      <span class="spacer" />
+      <button v-if="trace.done && trace.lines.length" class="again" @click="replay">↺ 再看一次</button>
       <button aria-label="关闭草稿" @click="$emit('close')">×</button>
     </header>
     <div class="paper">
@@ -51,19 +53,33 @@ onBeforeUnmount(() => clearTimeout(timer));
       <small v-else>{{ trace.lines.length ? "擦掉了…" : trace.done ? "这次没有公开草稿" : "等一等，看看会写些什么…" }}</small>
       <i v-if="playing || !trace.done"/>
     </div>
-    <button v-if="trace.done && trace.lines.length" class="again" @click="replay">↺ 再看一次</button>
   </section>
 </template>
 
 <style scoped>
-.mirror { position:fixed; width:288px; max-width:calc(100vw - 24px); box-sizing:border-box; padding:10px 14px; border-radius:18px; color:var(--text); background:var(--card); box-shadow:0 10px 34px #24233328; overflow:auto; }
+.mirror {
+  width:100%; max-width:520px; margin:0 auto 10px; box-sizing:border-box;
+  padding:9px 15px 13px; border-radius:23px; color:var(--text);
+  background:rgba(var(--glass-rgb),.92);
+  border:1px solid rgba(255,255,255,.32);
+  box-shadow:inset 0 1px 0 #ffffff30, 0 6px 22px #28203812;
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  .mirror {
+    background:linear-gradient(120deg,#ffffff12,transparent 70%),rgba(var(--glass-rgb),.61);
+    -webkit-backdrop-filter:blur(22px) saturate(145%);
+    backdrop-filter:blur(22px) saturate(145%);
+  }
+}
+@media (prefers-reduced-transparency:reduce) { .mirror { background:var(--card); } }
+.above-pets { margin-bottom:72px; }
 header { display:flex; align-items:center; gap:7px; }
-strong { font-size:13px; font-weight:600; max-width:42%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-button { border:0; padding:0; background:transparent; color:var(--text-2); }
-header button { margin-left:auto; width:30px; height:30px; font-size:20px; }
-.paper { margin:8px 0; min-height:3.2em; font-size:15px; line-height:1.6; overflow-wrap:anywhere; }
-small,.again { color:var(--text-2); font-size:12px; }
-.again { padding:5px 0; color:var(--accent); }
+.spacer { flex:1; }
+strong { font-size:13px; font-weight:600; min-width:0; max-width:42%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+button { border:0; padding:0; background:transparent; color:inherit; }
+header button { flex:none; min-width:30px; height:32px; font-size:20px; }
+.paper { margin-top:4px; min-height:1.6em; max-height:18dvh; overflow:auto; font-size:15px; line-height:1.6; overflow-wrap:anywhere; }
+small,.again { color:inherit; opacity:.8; font-size:12px; white-space:nowrap; }
 i { display:inline-block; width:2px; height:1em; margin-left:3px; vertical-align:-2px; background:var(--accent); }
 @media (prefers-reduced-motion:no-preference) { i { animation:blink 1s infinite; } }
 @keyframes blink { 50% { opacity:.2; } }

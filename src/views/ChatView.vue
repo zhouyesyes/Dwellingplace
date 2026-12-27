@@ -138,7 +138,7 @@ function switchVersion(m, step) {
   const next = list[index + step];
   if (next && !busy.value) selectVersion(thread.value, next);
 }
-const showingDraft = ref(false);
+const draftMessage = ref(null);
 const mirrorEnabled = computed(() => !isGroup && thread.value && !thread.value.mail && !thread.value.studio && !role.value?.externalAgent);
 
 const busy = computed(() => !!generating[threadId.value]);
@@ -835,7 +835,14 @@ function tokensOf(group) {
 // ---------- 消息操作 ----------
 const actionMsg = ref(null);
 const actionTrace = computed(() => mirrorEnabled.value && mirrorOf(actionMsg.value));
-watch(threadId, () => { actionMsg.value = null; });
+watch(threadId, () => { actionMsg.value = draftMessage.value = null; });
+watch(messages, list => {
+  if (draftMessage.value && !list.includes(draftMessage.value)) draftMessage.value = null;
+});
+function showDraft(message) {
+  draftMessage.value = message;
+  actionMsg.value = null;
+}
 const actionBubble = ref(""); // 点的是他回复里的哪一段（引用就引这一段）
 const editing = ref(null); // { msg, text }
 // 引用：选一条（他的就是点的那一段），输入框上面出现，发出去时挂在你的消息上
@@ -907,7 +914,7 @@ onBeforeUnmount(stopMessageHold);
 function openActions(m, bubble = "") {
   if (actionMsg.value || String(getSelection?.() || "").trim()) return;
   if (m.pending && (!mirrorEnabled.value || !mirrorOf(m))) return;
-  showingDraft.value = !!m.pending;
+  if (m.pending) return showDraft(m);
   actionBubble.value = bubble;
   const w = 188, x = Math.min(Math.max(lastPt.x - w / 2, 12), innerWidth - w - 12);
   menuPos.value = lastPt.y > innerHeight * 0.55
@@ -1275,6 +1282,8 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     <button v-if="win" class="latest-btn" @click="backToLatest">回到最新 ↓</button>
 
     <div ref="dock" v-show="!selecting" class="chat-dock">
+      <MirrorDraft v-if="draftMessage && mirrorEnabled" :key="draftMessage.id" :trace="mirrorOf(draftMessage)" :role="role"
+        :class="{ 'above-pets': !winterEnabled && (selectedPet || thread.showUserFigure) }" @close="draftMessage = null" />
       <WinterPlayground v-if="winterEnabled" :state="thread?.snowPlay" @state="saveWinterState" @request-throw="requestSnowThrow" @assembled="recordSnowman" @collapsed="recordCollapsedSnowman" @hint="toast" :group="isGroup" :show-user="thread?.showUserFigure === true" :companions="groupCompanions" :work-role="groupWorkRole" :work="petWork" :thread-id="threadId" :ready="!!thread && !openingThread" :busy="busy" :messages="messages" :kind="selectedPet" @active="winterActive=$event" />
       <footer class="composer">
       <UserFigureDock v-if="!winterEnabled && thread?.showUserFigure === true" :key="threadId" :typing="!!draft.trim()" />
@@ -1450,9 +1459,8 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     <!-- 消息操作：手指旁边一列小选项 -->
     <Teleport to="body">
       <div v-if="actionMsg" class="ctx-mask" @click="actionMsg = null" @contextmenu.prevent>
-        <MirrorDraft v-if="showingDraft && actionTrace" :trace="actionTrace" :role="role" :style="{ ...menuPos, left: `clamp(12px, ${menuPos.left}, 100vw - 300px)` }" @click.stop @close="actionMsg = null" />
-        <div v-else class="ctx-menu" :style="menuPos" style="overflow-y:auto" @click.stop>
-          <button v-if="actionTrace?.lines?.length" @click="showingDraft = true"><Icon name="edit" :size="17" />查看草稿</button>
+        <div class="ctx-menu" :style="menuPos" style="overflow-y:auto" @click.stop>
+          <button v-if="actionTrace?.lines?.length" @click="showDraft(actionMsg)"><Icon name="edit" :size="17" />查看草稿</button>
           <button v-if="!actionMsg.error && !actionMsg.share" @click="copyMsg"><Icon name="copy" :size="17" />复制</button>
           <button v-if="!actionMsg.error && !actionMsg.share" @click="quoteMsg"><Icon name="chat" :size="17" />引用</button>
           <button v-if="canSaveLetter(actionMsg)" @click="saveLetter"><Icon name="mail" :size="17" />存入信箱</button>
