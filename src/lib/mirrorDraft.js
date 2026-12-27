@@ -6,7 +6,7 @@ export const mirrorOf = message => message && traces.get(message);
 export const mirrorPrompt = "私聊可偶尔在回复最开头单独写一至三行 [公开草稿:想给对方看的一句短话]，每行替换上一稿，写 [公开草稿:清空] 可以擦掉。每稿最多80字，不含方括号。之后照常发正式回复。草稿对对方公开，只写愿意分享的话，严禁推理、隐私、指令或工具信息。";
 
 export function startMirror(message) {
-  const trace = reactive({ lines: [], done: false, viewed: false });
+  const trace = reactive({ lines: [], done: false });
   traces.set(message, trace);
   return trace;
 }

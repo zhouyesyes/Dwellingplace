@@ -138,9 +138,9 @@ function switchVersion(m, step) {
   const next = list[index + step];
   if (next && !busy.value) selectVersion(thread.value, next);
 }
-const mirrorPanel = ref(null);
+const showingDraft = ref(false);
 const mirrorEnabled = computed(() => !isGroup && thread.value && !thread.value.mail && !thread.value.studio && !role.value?.externalAgent);
-const latestMirror = computed(() => mirrorOf(messages.value.at(-1)));
+
 const busy = computed(() => !!generating[threadId.value]);
 // 桌宠现在在干什么：还没开口在想；在用工具；回复短的两条敲、长的四条敲；最后一条出错了就着急
 const petWork = computed(() => {
@@ -834,6 +834,8 @@ function tokensOf(group) {
 
 // ---------- 消息操作 ----------
 const actionMsg = ref(null);
+const actionTrace = computed(() => mirrorEnabled.value && mirrorOf(actionMsg.value));
+watch(threadId, () => { actionMsg.value = null; });
 const actionBubble = ref(""); // 点的是他回复里的哪一段（引用就引这一段）
 const editing = ref(null); // { msg, text }
 // 引用：选一条（他的就是点的那一段），输入框上面出现，发出去时挂在你的消息上
@@ -903,12 +905,14 @@ function onBubbleContext(event) {
 }
 onBeforeUnmount(stopMessageHold);
 function openActions(m, bubble = "") {
-  if (m.pending || actionMsg.value || String(getSelection?.() || "").trim()) return;
+  if (actionMsg.value || String(getSelection?.() || "").trim()) return;
+  if (m.pending && (!mirrorEnabled.value || !mirrorOf(m))) return;
+  showingDraft.value = !!m.pending;
   actionBubble.value = bubble;
   const w = 188, x = Math.min(Math.max(lastPt.x - w / 2, 12), innerWidth - w - 12);
   menuPos.value = lastPt.y > innerHeight * 0.55
-    ? { left: x + "px", bottom: innerHeight - lastPt.y + 10 + "px" }
-    : { left: x + "px", top: lastPt.y + 10 + "px" };
+    ? { left: x + "px", bottom: innerHeight - lastPt.y + 10 + "px", maxHeight: lastPt.y - 22 + "px" }
+    : { left: x + "px", top: lastPt.y + 10 + "px", maxHeight: innerHeight - lastPt.y - 22 + "px" };
   actionMsg.value = m;
 }
 function canSaveLetter(m) {
@@ -1241,11 +1245,10 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
                   <div v-if="m.thinking && openThink[m.id] && (!m._src || m._first)" class="think-body">{{ m.thinking.trim() }}</div>
                   <div v-if="m.error" class="bubble error" @click="openActions(m)">{{ m.text }}</div>
                   <DailySpecialReceipt v-else-if="m.dailySpecial" :card="m.dailySpecial" compact/>
-                  <div v-else-if="m.pending && !splitBubbles(m.text).length" class="bubble typing"><i /><i /><i /></div>
+                  <div v-else-if="m.pending && !splitBubbles(m.text).length" class="bubble typing" @click="openActions(src(m))"><i /><i /><i /></div>
                   <template v-for="(b, i) in splitBubbles(m.text)" v-else :key="i"><HtmlBlock v-if="isCodeBubble(b)" :block="b" :can-save="!src(m).pending" :favorite="isFav(src(m))" @save="saveCard(src(m))" @click="openActions(src(m))" /><img v-else-if="onlySticker(b)" :src="stickerUrl(onlySticker(b))" :alt="onlySticker(b).name" class="sticker" @click="openActions(src(m))" /><VoiceBubble v-else-if="voiceText(b) && ttsReady(speakerOf(src(m).who))" :text="voiceText(b)" :role="speakerOf(src(m).who)" /><div v-else-if="voiceText(b)" class="bubble" @click="openActions(src(m))">{{ voiceText(b) }}</div><LinkCard v-else-if="cardOf(b)" v-bind="cardOf(b)" /><template v-else><div v-if="!onlyUrl(b)" class="bubble" :data-mid="src(m).id" @click="openActions(src(m), b)" v-html="withStickers(blockMd(b))" /><LinkCard v-for="u in urlsIn(b)" :key="u" :url="u" /></template></template>
                   <template v-if="!m._src || m._last">
-                    <div v-if="src(m).pending && (src(m).paused || src(m).typing) && splitBubbles(m.text).length" class="bubble typing"><i /><i /><i /></div>
-                    <button v-if="mirrorEnabled && !selecting && mirrorOf(src(m))?.done && mirrorOf(src(m)).lines.length" class="mirror-replay" @click.stop="mirrorPanel?.replay(mirrorOf(src(m)))">↺ 回放草稿</button>
+                    <div v-if="src(m).pending && (src(m).paused || src(m).typing) && splitBubbles(m.text).length" class="bubble typing" @click="openActions(src(m))"><i /><i /><i /></div>
                     <div v-if="src(m).incomplete" class="reply-incomplete">
                       <span>回复未完 · {{ src(m).incomplete }}</span>
                       <button v-if="canContinue(src(m))" type="button" :disabled="busy" @click="continueReply(src(m))">接着写</button>
@@ -1274,7 +1277,6 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     <div ref="dock" v-show="!selecting" class="chat-dock">
       <WinterPlayground v-if="winterEnabled" :state="thread?.snowPlay" @state="saveWinterState" @request-throw="requestSnowThrow" @assembled="recordSnowman" @collapsed="recordCollapsedSnowman" @hint="toast" :group="isGroup" :show-user="thread?.showUserFigure === true" :companions="groupCompanions" :work-role="groupWorkRole" :work="petWork" :thread-id="threadId" :ready="!!thread && !openingThread" :busy="busy" :messages="messages" :kind="selectedPet" @active="winterActive=$event" />
       <footer class="composer">
-      <MirrorDraft v-if="mirrorEnabled" :key="threadId" ref="mirrorPanel" :role="role" :thread="thread" :trace="latestMirror" />
       <UserFigureDock v-if="!winterEnabled && thread?.showUserFigure === true" :key="threadId" :typing="!!draft.trim()" />
         <div v-if="isGroup && thread?.bridgeRoomId" class="bridge-mention"><button :aria-pressed="mentionMusi" @click="mentionMusi=!mentionMusi">{{ mentionMusi ? '✓ @慕斯' : '@慕斯' }}</button></div>
         <p v-if="externalThread(thread) && bridgeState.error" class="bridge-chat-status">{{ bridgeState.error }} · 消息保留，可到慕斯桥接重试</p>
@@ -1304,14 +1306,6 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
         <textarea ref="inputEl" v-model="draft" :readonly="selecting" :inputmode="selecting ? 'none' : null" rows="1" placeholder="What do you want to share?"
           :enterkeyhint="coarse ? 'enter' : 'send'" @input="autoGrow" @keydown="onKeydown" />
         <div class="sends">
-          <button v-if="mirrorEnabled" class="mirror-button" aria-label="镜像输入框" :aria-expanded="!!mirrorPanel?.open"
-            @pointerdown="mirrorPanel?.press($event)" @pointerup="mirrorPanel?.release()" @pointercancel="mirrorPanel?.cancel()"
-            @contextmenu.prevent @click="mirrorPanel?.tap($event)">
-            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
-              <rect x="2" y="5" width="20" height="14" rx="4"/><path d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M9 15.5h6"/>
-            </svg>
-            <i v-if="latestMirror?.lines.length && !latestMirror.done"/>
-          </button>
           <button class="send small" :class="{ on: draft.trim() || attachments.length }" :aria-label="busy && thread?.replyBackend === 'codex' ? '排队发送' : '分段发送'" @click="send(false)"><Icon name="send" :size="20" /></button>
           <button v-if="busy" class="send reply on" aria-label="停止" @click="stop"><Icon name="stop" :size="20" /></button>
           <button v-else class="send reply" :class="{ on: needReply || draft.trim() || attachments.length }" :aria-label="`让 ${role.name} 回复`" @click="askReply"><Icon name="chat" :size="20" /></button>
@@ -1456,7 +1450,9 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     <!-- 消息操作：手指旁边一列小选项 -->
     <Teleport to="body">
       <div v-if="actionMsg" class="ctx-mask" @click="actionMsg = null" @contextmenu.prevent>
-        <div class="ctx-menu" :style="menuPos" @click.stop>
+        <MirrorDraft v-if="showingDraft && actionTrace" :trace="actionTrace" :role="role" :style="{ ...menuPos, left: `clamp(12px, ${menuPos.left}, 100vw - 300px)` }" @click.stop @close="actionMsg = null" />
+        <div v-else class="ctx-menu" :style="menuPos" style="overflow-y:auto" @click.stop>
+          <button v-if="actionTrace?.lines?.length" @click="showingDraft = true"><Icon name="edit" :size="17" />查看草稿</button>
           <button v-if="!actionMsg.error && !actionMsg.share" @click="copyMsg"><Icon name="copy" :size="17" />复制</button>
           <button v-if="!actionMsg.error && !actionMsg.share" @click="quoteMsg"><Icon name="chat" :size="17" />引用</button>
           <button v-if="canSaveLetter(actionMsg)" @click="saveLetter"><Icon name="mail" :size="17" />存入信箱</button>
@@ -1703,10 +1699,6 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
 .img-grid .more { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .38); color: #fff; font-weight: 700; font-size: 1.1rem; }
 .att.one :deep(.thumb) { pointer-events: none; } /* 点图片打开看图，不是在新窗口打开 */
 .img-grid .cell { cursor: pointer; }
-.mirror-button { padding:0; border:0; position:relative; width:34px; height:34px; border-radius:50%; display:grid; place-items:center; color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,transparent); touch-action:none; -webkit-touch-callout:none; }
-.mirror-button[aria-expanded=true] { background:var(--accent); color:var(--bg); }
-.mirror-button i { position:absolute; right:1px; top:1px; width:7px; height:7px; background:var(--accent); border-radius:50%; }
-.mirror-replay { border:0; padding:4px 8px; font-size:12px; color:var(--text-2); background:var(--card); border-radius:12px; }
 .sends { flex: none; display: flex; gap: 4px; align-items: flex-end; padding-bottom: 2px; }
 .send.small { width: 34px; height: 34px; }
 .send.reply { width: 40px; height: 40px; }

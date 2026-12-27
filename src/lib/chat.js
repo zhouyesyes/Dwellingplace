@@ -1,4 +1,4 @@
-import { mirrorOf, mirrorPrompt, readMirror, startMirror } from "./mirrorDraft.js";
+import { mirrorPrompt, readMirror, startMirror } from "./mirrorDraft.js";
 import {describeSnowScene} from './snowPlayState.mjs';
 import { POKE_RE, POKE_EDIT_RE, pokeText, applyPokeTags } from "./poke.js";
 // 聊天逻辑：组装提示词、发送、流式接收、重新生成、签名更新。
@@ -657,13 +657,6 @@ export async function generate(thread, parentId, { speaker = null, resume = null
     if (continueFrom) messages.push({ role: "user", parts: [{ type: "text", text: "请从上一条回复断掉的地方接着写，补完剩下的内容。直接接下去，避免重述已经写过的部分。" }] });
     const note = contextNote(role, history);
     messages[messages.length - 1].parts.unshift({ type: "text", text: note.text });
-    if (mirror && thread.shareMirrorView) {
-      const lastTrace = mirrorOf(lastAi);
-      if (lastTrace?.viewed) {
-        messages.at(-1).parts.unshift({ type: "text", text: "（对方上次主动打开了你的公开草稿。）" });
-        lastTrace.viewed = false;
-      }
-    }
     const tideImgs = await tideImageParts(role).catch(() => []);
     if (tideImgs.length) messages[messages.length - 1].parts.splice(1, 0, ...tideImgs);
     const recent = recentToolResults(history);
