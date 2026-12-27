@@ -1,8 +1,12 @@
 // 浏览活动只留在本次页面会话；截图不进入聊天存储，也不录屏。
 import { reactive, shallowReactive, shallowRef } from 'vue';
 export const deviceWindow = reactive({ open: false, roleId: '', panel: 'home', activity: null });
-// 小手机只把当前标签页的标识交给私聊，不传网址、截图或凭据。
-export const sharedTab = shallowRef(null);
+// 只在浏览器组件挂载期间向对应私聊提供取图入口。
+export const phoneBrowser = shallowRef(null);
+export function browserForChat(roleId) {
+  return deviceWindow.open && deviceWindow.panel === 'browser' && deviceWindow.roleId === roleId &&
+    phoneBrowser.value?.roleId === roleId ? phoneBrowser.value : null;
+}
 export const deviceActivities = reactive([]);
 export const deviceFrames = shallowReactive({});
 export function openDevice(roleId, panel = 'home', activity = null) {

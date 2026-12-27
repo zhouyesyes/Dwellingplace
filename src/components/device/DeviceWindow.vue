@@ -3,7 +3,7 @@ import { computed, ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRouter } from 'vue-router';
 import { store, roleById } from '../../store/index.js';
 import { serversForMode, isMailServer } from '../../lib/mcp.js';
-import { deviceWindow, deviceActivities, sharedTab } from '../../lib/deviceActivity.js';
+import { deviceWindow, deviceActivities, phoneBrowser } from '../../lib/deviceActivity.js';
 import { deviceSpaceOf, DEVICE_COLORS } from '../../lib/deviceSpace.js';
 import BrowserScreen from "./BrowserScreen.vue";
 import PhoneWallpaper from './PhoneWallpaper.vue';
@@ -79,15 +79,6 @@ function keyboard(e) {
   if (!offsets[e.key]) return;
   e.preventDefault(); x.value += offsets[e.key][0]; y.value += offsets[e.key][1]; clamp();
 }
-async function together(pageId) {
-  const roleId = role.value.id;
-  const route = router.currentRoute.value;
-  if (!route.path.startsWith('/chat/') || route.params.roleId !== roleId) {
-    if (await router.push('/chat/' + encodeURIComponent(roleId))) return;
-  }
-  sharedTab.value = { roleId, pageId };
-  deviceWindow.open = false;
-}
 function go(path) { router.push(path); }
 watch(() => deviceWindow.open, async open => {
   if (!open) { drag = resize = null; return; }
@@ -141,7 +132,7 @@ const time = at => new Date(at).toLocaleTimeString('zh-CN', { hour: '2-digit', m
           </div>
           <main :key="panel" class="device-main">
           <template v-if="panel === 'browser'">
-            <BrowserScreen @together="together" :key="role.id" :role-id="role.id" @settings="go('/settings/tools')"/>
+            <BrowserScreen ref="phoneBrowser" :key="role.id" :role-id="role.id" @settings="go('/settings/tools')"/>
             <div class="device-section-title"><h3>刚刚在做</h3><span>{{ activities.length ? '本次打开期间' : '还没有新活动' }}</span></div>
             <ol class="device-timeline" v-if="activities.length"><li v-for="activity in activities.slice(0, 8)" :key="activity.id"><i :class="activity.status" /><div><strong>{{ activity.action }}</strong><small>{{ activity.origin || '浏览器操作' }}</small></div><span>{{ status(activity) }}<time>{{ time(activity.at) }}</time></span></li></ol>
             <div v-else class="device-quiet"><span>· · ·</span><p>这里会留下他实际操作的小足迹。</p><small>聊天中也会出现同一张活动卡片。</small></div>

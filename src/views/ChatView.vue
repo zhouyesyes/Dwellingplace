@@ -1,9 +1,8 @@
 <script setup>
-import CoBrowse from "../components/device/CoBrowse.vue";
 import MirrorDraft from "../components/MirrorDraft.vue";
 import { mirrorOf } from "../lib/mirrorDraft.js";
 import DeviceActivityCard from "../components/device/DeviceActivityCard.vue";
-import { openDevice, sharedTab } from "../lib/deviceActivity.js";
+import { openDevice, browserForChat } from "../lib/deviceActivity.js";
 import { LETTER_RE, applyLetterTags } from "../lib/letters.js";
 import { bridgeState, bridgeThread, externalThread, syncBridge, inviteBridgeGroup, removeBridgeRoom, createBridgeTest } from "../lib/musiBridge.js";
 import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from "vue";
@@ -412,13 +411,7 @@ function onKeydown(e) {
   }
 }
 
-const browserPanel = ref(null);
-const coBrowsing = computed(() => privateChatTools.value && sharedTab.value?.roleId === role.value?.id);
-watch(threadId, (_, previous) => { if (previous) sharedTab.value = null; });
-onBeforeUnmount(() => { sharedTab.value = null; });
-watch(coBrowsing, open => {
-  if (open) nextTick(() => { scrollToBottom(true); settleAtBottom(); });
-});
+const browserPanel = computed(() => privateChatTools.value ? browserForChat(role.value.id) : null);
 function currentScreen() {
   const panel = browserPanel.value;
   if (!panel?.sharing) return null;
@@ -427,7 +420,7 @@ function currentScreen() {
   return screen;
 }
 async function send(reply = true) {
-  const enqueue = busy.value && !following[threadId.value] && thread.value?.replyBackend === "codex" && !isGroup;
+  const enqueue = busy.value && !following[threadId.value] && (thread.value?.replyBackend === "codex" || browserPanel.value) && !isGroup;
   if (busy.value && !following[threadId.value] && !enqueue) return; // 他在续发的时候可以插话
   const text = draft.value.trim();
   if (attachments.value.some(a => a.kind === "binary") && !canAttachArchive.value) {
@@ -435,9 +428,8 @@ async function send(reply = true) {
   }
   if (enqueue) {
     if (!text && !attachments.value.length) return;
-    if ((thread.value.codexQueue?.length || 0) >= 8) return toast("这条聊天的 Codex 队列已满");
-    if (browserPanel.value?.sharing) return toast("请等当前回复结束再分享画面，或取消勾选后排队发文字");
-    (thread.value.codexQueue ??= []).push({ text, attachments: attachments.value, quote: quoting.value });
+    if ((thread.value.codexQueue?.length || 0) >= 8) return toast("这条聊天的发送队列已满");
+    (thread.value.codexQueue ??= []).push({ ...(browserPanel.value ? { browsing:true } : {}), text, attachments: attachments.value, quote: quoting.value });
     attachments.value = [];
     draft.value = "";
     quoting.value = null;
@@ -1192,8 +1184,6 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
       </div>
     </header>
 
-    <CoBrowse v-if="coBrowsing" :initial-page="sharedTab.pageId" ref="browserPanel" :role-id="role.id"
-      @close="sharedTab=null" @settings="router.push('/settings/tools')" />
     <main ref="scroller" class="scroll" @scroll.passive="onScroll">
       <div class="inner">
         <div v-if="!messages.length && isGroup" class="hello">
@@ -1321,7 +1311,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
         </div>
       </div>
       <div v-if="quoting" class="quoting"><span><b>引用{{ nameOfQuote(quoting) }}：</b>{{ quoting.text }}</span><button aria-label="不引用了" @click="quoting = null"><Icon name="close" :size="14" /></button></div>
-      <div v-if="thread?.codexQueue?.length" class="ctx">有 {{ thread.codexQueue.length }} 条消息等待 Codex 回复</div>
+      <div v-if="thread?.codexQueue?.length" class="ctx">有 {{ thread.codexQueue.length }} 条消息等待回复</div>
       <div v-if="recording" class="rec-bar">
         <span class="rec-dot" /> 录音中 {{ Math.floor(recording.secs / 60) }}:{{ String(recording.secs % 60).padStart(2, "0") }}
         <span class="grow" />
@@ -1335,7 +1325,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
         <textarea ref="inputEl" v-model="draft" :readonly="selecting" :inputmode="selecting ? 'none' : null" rows="1" placeholder="What do you want to share?"
           :enterkeyhint="coarse ? 'enter' : 'send'" @input="autoGrow" @keydown="onKeydown" />
         <div class="sends">
-          <button class="send small" :class="{ on: draft.trim() || attachments.length }" :aria-label="busy && thread?.replyBackend === 'codex' ? '排队发送' : '分段发送'" @click="send(false)"><Icon name="send" :size="20" /></button>
+          <button class="send small" :class="{ on: draft.trim() || attachments.length }" :aria-label="busy && (thread?.replyBackend === 'codex' || browserPanel) ? '排队发送' : '分段发送'" @click="send(false)"><Icon name="send" :size="20" /></button>
           <button v-if="busy" class="send reply on" aria-label="停止" @click="stop"><Icon name="stop" :size="20" /></button>
           <button v-else class="send reply" :class="{ on: needReply || draft.trim() || attachments.length }" :aria-label="`让 ${role.name} 回复`" @click="askReply"><Icon name="chat" :size="20" /></button>
         </div>
