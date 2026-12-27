@@ -43,7 +43,6 @@ onBeforeUnmount(() => clearTimeout(timer));
     <header>
       <Avatar :img="role.avatar" :name="role.name" :color="role.color" :size="24"/>
       <strong>{{ role.name }}</strong>
-      <small>公开草稿</small>
       <span class="spacer" />
       <button v-if="trace.done && trace.lines.length" class="again" @click="replay">↺ 再看一次</button>
       <button aria-label="关闭草稿" @click="$emit('close')">×</button>
