@@ -24,14 +24,49 @@ const christmas = computed(() => store.settings.appearance?.theme === 'christmas
 const tint = computed(() => christmas.value && !role.value?.deviceSpace ? DEVICE_COLORS.christmas : DEVICE_COLORS[space.value.color]);
 const win = ref(null), handle = ref(null), x = ref(0), y = ref(0);
 const now = ref(new Date());
-let drag = null, clock;
+const sizeKey = 'little-device-scale';
+const scale = ref(1);
+try {
+  const saved = Number(localStorage.getItem(sizeKey));
+  if (saved >= .45 && saved <= 1) scale.value = saved;
+} catch { /* 本机禁用存储时只在本次会话记住 */ }
+let drag = null, resize = null, clock;
+function resizeStart(e) {
+  if (e.button !== 0 || resize || drag) return;
+  resize = { id: e.pointerId, x: e.clientX, y: e.clientY, initial: scale.value };
+  e.currentTarget.setPointerCapture(e.pointerId);
+}
+function resizeMove(e) {
+  if (resize?.id !== e.pointerId) return;
+  const dx = (e.clientX - resize.x) / win.value.offsetWidth;
+  const dy = (e.clientY - resize.y) / win.value.offsetHeight;
+  // 横向或纵向单独拖也能调整，始终按机身比例缩放。
+  scale.value = Math.max(.45, Math.min(1, resize.initial + (Math.abs(dx) > Math.abs(dy) ? dx : dy)));
+  clamp();
+}
+function rememberSize() {
+  try { localStorage.setItem(sizeKey, String(scale.value)); } catch { /* 仅记住本次 */ }
+}
+function resizeEnd(e) {
+  if (resize?.id !== e.pointerId) return;
+  resize = null;
+  rememberSize();
+}
+function resizeKey(e) {
+  const delta = { ArrowLeft: -.05, ArrowUp: -.05, ArrowRight: .05, ArrowDown: .05 }[e.key];
+  if (!delta) return;
+  e.preventDefault();
+  scale.value = Math.max(.45, Math.min(1, scale.value + delta));
+  clamp();
+  rememberSize();
+}
 function clamp() {
   if (!win.value) return;
-  x.value = Math.max(8, Math.min(x.value, window.innerWidth - win.value.offsetWidth - 8));
-  y.value = Math.max(8, Math.min(y.value, window.innerHeight - win.value.offsetHeight - 8));
+  x.value = Math.max(8, Math.min(x.value, window.innerWidth - win.value.offsetWidth * scale.value - 8));
+  y.value = Math.max(8, Math.min(y.value, window.innerHeight - win.value.offsetHeight * scale.value - 8));
 }
 function start(e) {
-  if (e.target.closest('button') || e.button !== 0) return;
+  if (resize || e.target.closest('button') || e.button !== 0) return;
   drag = { px: e.clientX, py: e.clientY, x: x.value, y: y.value };
   e.currentTarget.setPointerCapture(e.pointerId);
 }
@@ -46,9 +81,9 @@ function keyboard(e) {
 }
 function go(path) { router.push(path); }
 watch(() => deviceWindow.open, async open => {
-  if (!open) return;
+  if (!open) { drag = resize = null; return; }
   await nextTick();
-  x.value = window.innerWidth - (win.value?.offsetWidth || 560) - 20;
+  x.value = window.innerWidth - (win.value?.offsetWidth || 302) * scale.value - 20;
   y.value = Math.min(90, window.innerHeight * .1); clamp();
   handle.value?.focus({ preventScroll: true });
 });
@@ -60,7 +95,7 @@ const time = at => new Date(at).toLocaleTimeString('zh-CN', { hour: '2-digit', m
 </script>
 <template>
   <Teleport to="body">
-    <section v-if="deviceWindow.open && role && !role.externalAgent" ref="win" class="little-device" :class="{ festive: christmas }" :style="{ left: x + 'px', top: y + 'px', '--device-tint': tint }" role="dialog" aria-modal="false" :aria-label="role.name + '的小设备'">
+    <section v-if="deviceWindow.open && role && !role.externalAgent" ref="win" class="little-device" :class="{ festive: christmas }" :style="{ left: x + 'px', top: y + 'px', '--device-tint': tint, '--scale': scale }" role="dialog" aria-modal="false" :aria-label="role.name + '的小设备'">
       <div class="screen" :class="{ home: panel === 'home' }">
         <PhoneWallpaper v-if="panel === 'home'" :winter="christmas"/>
       <header ref="handle" class="device-handle" tabindex="0" aria-label="拖动小设备窗口，也可以按方向键移动" @pointerdown="start" @pointermove="move" @pointerup="drag = null" @pointercancel="drag = null" @lostpointercapture="drag = null" @keydown="keyboard">
@@ -131,11 +166,27 @@ const time = at => new Date(at).toLocaleTimeString('zh-CN', { hour: '2-digit', m
         </template>
         <button class="home-bar" aria-label="回到手机主屏幕" @click="deviceWindow.panel='home'"><span/></button>
       </div>
+      <div class="resize-grip" role="slider" tabindex="0" aria-label="调整小手机大小"
+        aria-valuemin="45" aria-valuemax="100" :aria-valuenow="Math.round(scale * 100)"
+        @pointerdown.prevent="resizeStart" @pointermove="resizeMove" @pointerup="resizeEnd"
+        @pointercancel="resizeEnd" @lostpointercapture="resizeEnd" @keydown="resizeKey">
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M5 15Q13 13 15 5M10 18Q16 16 18 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
     </section>
   </Teleport>
 </template>
 <style scoped>
+.resize-grip{
+  position:absolute;bottom:-5px;right:-5px;z-index:5;width:42px;height:42px;
+  display:grid;place-items:center;touch-action:none;cursor:nwse-resize;user-select:none;
+  color:#fff;filter:drop-shadow(0 1px 2px #111);transform-origin:bottom right;
+  transform:scale(calc(1 / var(--scale)));border-radius:50%;
+}
+.resize-grip:focus-visible{outline:2px solid var(--accent)}
 .little-device{
+  transform:scale(var(--scale));transform-origin:top left;
   position:fixed;z-index:860;width:min(302px,calc(100vw - 32px),max(242px,46dvh));
   height:min(610px,calc(100dvh - 40px),calc((100vw - 32px)*2.04));
   border-radius:43px;padding:7px;color:var(--text);font-family:var(--font);
@@ -144,7 +195,9 @@ const time = at => new Date(at).toLocaleTimeString('zh-CN', { hour: '2-digit', m
 }
 .screen button{appearance:none;border:0;background:none;padding:0;color:inherit;cursor:pointer;font-family:inherit}
 .screen button:focus-visible{outline:2px solid currentColor;outline-offset:-2px;border-radius:12px}
-.little-device:has(.expanded):before,.little-device:has(.expanded):after{display:none}
+.screen:has(.expanded) .device-handle{z-index:3;background:linear-gradient(#10101588,transparent);color:white}
+.screen:has(.expanded) .home-bar{position:absolute;bottom:0;left:0;z-index:3;color:white;filter:drop-shadow(0 1px 2px #333)}
+.screen:has(.expanded) .device-main{overflow:hidden}
 .little-device:before,.little-device:after{content:"";position:absolute;width:3px;border-radius:2px;background:linear-gradient(#6c6866,#b9b5b2,#575553)}
 .little-device:before{left:-5px;top:23%;height:6%;box-shadow:0 46px #777}
 .little-device:after{right:-5px;top:29%;height:11%}

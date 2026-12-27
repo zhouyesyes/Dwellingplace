@@ -79,23 +79,23 @@ watch(frame, value => { if (!value) expanded.value = false; });
 <template>
   <section class="viewer" :class="{ expanded }" @keydown.esc="expanded=false">
     <header>
-      <Icon name="globe" :size="16"/>
-      <span>{{ shot ? shot.origin || '共享浏览器' : frame ? '工具截图' : '共享浏览器' }}</span>
-      <button v-if="expanded" aria-label="退出全屏" @click="expanded=false"><Icon name="close"/></button>
+      <Icon v-if="!expanded" name="globe" :size="16"/>
+      <span v-if="!expanded">{{ shot ? shot.origin || '共享浏览器' : frame ? '工具截图' : '共享浏览器' }}</span>
+      <button v-if="expanded" aria-label="退出放大" @click="expanded=false"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 7H7V2M16 11H11V16" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
     </header>
-    <button v-if="frame" class="picture" :aria-label="expanded ? '缩回小手机' : '全屏查看浏览器'" @click="expanded=!expanded">
-      <img :src="frame.src" alt="浏览器画面" @error="stop(); auto=false; error=true; shot=null"/>
+    <button v-if="frame" class="picture" :aria-label="expanded ? '缩回预览' : '铺满小手机屏幕'" @click="expanded=!expanded">
+      <img :src="frame.src" alt="浏览器画面" draggable="false" @error="stop(); auto=false; error=true; shot=null"/>
     </button>
     <div v-else class="empty">
       <Icon name="globe" :size="42"/>
       <p>{{ busy ? '正在获取画面…' : error ? '暂时没取到画面' : endpoint ? '暂无画面' : '尚未连接共享浏览器' }}</p>
     </div>
-    <small v-if="frame">{{ error ? '刷新失败 · ' : '' }}{{ shot ? '共享标签页' : '最近工具截图' }} · {{ new Date(frame.at).toLocaleTimeString('zh-CN') }} · {{ expanded ? '点图缩小' : '点图放大' }}</small>
-    <footer v-if="endpoint">
+    <small v-if="frame && !expanded">{{ error ? '刷新失败 · ' : '' }}{{ shot ? '共享标签页' : '最近工具截图' }} · {{ new Date(frame.at).toLocaleTimeString('zh-CN') }} · 点图放大</small>
+    <footer v-if="endpoint && !expanded">
       <button :disabled="busy" @click="refresh">{{ busy ? '刷新中…' : '刷新画面' }}</button>
       <button :aria-pressed="auto" @click="toggleAuto">{{ auto ? '暂停跟看' : '连续跟看' }}</button>
     </footer>
-    <footer v-else><button @click="$emit('settings')">浏览器设置 ↗</button></footer>
+    <footer v-else-if="!expanded"><button @click="$emit('settings')">浏览器设置 ↗</button></footer>
   </section>
 </template>
 
@@ -110,9 +110,9 @@ header span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 small{display:block;text-align:center;padding-top:10px}
 footer button{flex:1;min-height:36px;background:var(--card)!important;border-radius:10px}
 footer button[aria-pressed=true]{color:var(--accent)}
-.viewer.expanded{position:fixed;inset:0;background:#111;color:white;z-index:2;border:none;border-radius:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-.expanded .picture{flex:1 1 0;background:#111;position:relative}
-.expanded img{position:absolute;inset:0;height:100%;max-height:none}
-.expanded footer button{color:var(--text)}
-.expanded header button{width:44px;height:44px}
+.viewer.expanded{position:absolute;inset:0;z-index:2;border:none;border-radius:0}
+.expanded header{position:absolute;top:44px;right:8px;z-index:1;padding:0}
+.expanded header button{width:34px;height:34px;border-radius:50%;background:#15151baa;color:white}
+.expanded .picture{display:block;position:absolute;inset:0;height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;touch-action:pan-x pan-y}
+.expanded img{width:auto;height:100%;max-height:none;max-width:none;min-width:100%;object-fit:cover;object-position:top left}
 </style>
