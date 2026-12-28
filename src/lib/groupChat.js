@@ -1,3 +1,4 @@
+import { summaryProgress } from "./chatSummary.js";
 // 群聊：小续、小章鱼（chatgpt）、小螃蟹（CC）三个人的第三个主聊天。
 // 对话是 store.threads 里一个固定 id（GROUP_TID）的 thread（group: true），一条回复就是一次普通的 generate，只是多带一个 speaker（这条由谁说）。
 // 这里管三件事：
@@ -109,7 +110,7 @@ export async function groupRowsFor(role, from, to) {
 export async function withGroupLines(role, thread, history) {
   if (!history.length || (role.id !== MAIN && role.id !== CRAB)) return history;
   const to = history[history.length - 1].ts;
-  const from = thread.summary?.lastSpan?.[1] || history[0].ts - 12 * 3600_000;
+  const from = summaryProgress(thread)?.lastSpan?.[1] || history[0].ts - 12 * 3600_000;
   const rows = await groupRowsFor(role, from, to);
   if (!rows.length) return history;
   const items = [...history.map(m => ({ ts: m.ts, m })), ...rows.map(r => ({ ts: r.ts, row: r }))]

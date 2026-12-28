@@ -1,3 +1,4 @@
+import { chatSummary, summaryOwner } from "./chatSummary.js";
 // 记忆健康检查：一页看清记忆库现在的样子
 //   卡片各有多少、哪些可能重复或打架、哪些很久没用上；各个房间的摘要什么时候整理的、被反复压了几次；
 //   哪些房间快到整理的门槛了；每次大概带多少 token；最近自动想起了哪些卡片、他翻过什么
@@ -67,7 +68,8 @@ export async function healthOf(role, me) {
     if (!path.length) continue;
     if (!mainThread && !t.mail) mainThread = { t, path };
     const rest = sumTokens(afterSummary(t, path));
-    rooms.push({ kind: t.mail ? "邮箱" : "聊天", name: t.title || "对话", at: t.summary?.at, times: (t.summaryVers?.length || 0) + (t.summary?.text ? 1 : 0), now: rest, limit: autoAt(), unit: "token", sum: !!t.summary?.text });
+    const shared = chatSummary(t);
+    rooms.push({ kind: t.mail ? "邮箱" : "聊天", name: t.title || "对话", at: shared?.at, times: (summaryOwner(t)?.summaryVers?.length || 0) + (shared?.text ? 1 : 0), now: rest, limit: autoAt(), unit: "token", sum: !!shared?.text });
   }
   for (const p of [...projects().filter(p => !p.archived), ...(ideaBox() ? [ideaBox()] : [])]) {
     const list = await loadTalk(p.id);

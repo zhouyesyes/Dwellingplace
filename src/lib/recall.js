@@ -1,3 +1,4 @@
+import { chatSummary } from "./chatSummary.js";
 // 翻聊天记录、记忆卡片：他用「翻记忆」，你在记忆页里搜，用的都是这里
 import { store, threadsOf, loadMessages, roleById } from "../store/index.js";
 import { activePath } from "./tree.js";
@@ -58,6 +59,8 @@ export function parseRecall(raw) {
 }
 async function docsOf(role, me, skip) {
   const docs = [];
+  const shared = chatSummary({ roleId: role.id });
+  if (shared?.text) docs.push({ kind: "sum", text: shared.text, ts: shared.at, where: "所有聊天窗口共用的摘要" });
   const name = f => (f === "user" || f === "me" ? me : role.name);
   for (const t of threadsOf(role.id)) {
     const path = activePath(await loadMessages(t.id), t.sel || {}).filter(m => !m.pending && !m.error && (m.from === "user" || m.from === "ai"));
@@ -66,7 +69,7 @@ async function docsOf(role, me, skip) {
       if (!text || skip?.has(m.id)) return; // 他眼前就看得到的（这个对话最近的）不用翻
       docs.push({ kind: "chat", text, ts: m.ts, who: name(m.from), where: t.mail ? "邮箱那边" : `「${t.title || "对话"}」`, prev: path[i - 1], next: path[i + 1] });
     });
-    if (t.summary?.text) docs.push({ kind: "sum", text: t.summary.text, ts: t.summary.at, where: `对话「${t.title || ""}」的摘要` });
+    if (t.group && t.summary?.text) docs.push({ kind: "sum", text: t.summary.text, ts: t.summary.at, where: `对话「${t.title || ""}」的摘要` });
   }
   const { projects, loadTalk, ideaBox, cardsOf } = await import("./writing.js");
   const box = ideaBox();

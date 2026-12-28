@@ -1,4 +1,5 @@
 <script setup>
+import { chatSummary, summaryOwner } from "../lib/chatSummary.js";
 // 记忆库：每个角色一个抽屉。分三页——
 //   Timeline：记忆卡片排成时间轴，上面一排按钮自己筛；每个点是一只小章鱼，样子看这条记忆从哪来
 //   Drawers：其他的资料（聊天摘要、此刻、板块记忆、来往的信、共读共写）叠成一叠文件夹，平时合着
@@ -133,7 +134,7 @@ async function sortCats() {
 }
 // 抽屉
 const DRAWERS = [
-  { key: "sum", en: "SUMMARY", title: "聊天摘要", sub: "每个对话一份" },
+  { key: "sum", en: "SUMMARY", title: "聊天摘要", sub: "每个小机一份，所有窗口共用" },
   { key: "now", en: "NOW", title: "此刻", sub: "最近 24 小时" },
   { key: "board", en: "BOARD", title: "板块记忆", sub: "长期的进展" },
   { key: "letters", en: "LETTERS", title: "来往的信", sub: "他记得最近 5 封" },
@@ -176,12 +177,19 @@ function act(m, what) {
   if (err) return toast(err, 3500);
   viewing.value = null;
 }
-// 每个对话的摘要记忆
-const sums = computed(() => (tab.value ? threadsOf(tab.value) : []).filter(t => t.summary?.text && !t.mail).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)));
+// 每个小机在所有窗口共用一份摘要，用最近的聊天窗口发起整理。
+const sums = computed(() => {
+  if (!tab.value) return [];
+  const windows = threadsOf(tab.value).filter(t => !t.group);
+  const t = windows.find(t => t.id === role.value?.lastThreadId) || [...windows].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0] || { roleId: tab.value };
+  const summary = chatSummary(t);
+  return summary?.text ? [{ ...t, id: t.id || tab.value, title: `${role.value?.name || "他"}的共享摘要`, summary, summaryWindow: t }] : [];
+});
 const sumEdit = ref(null);
 const sumBusy = ref(false);
 function saveSum() {
-  const { t, text } = sumEdit.value;
+  const { text } = sumEdit.value;
+  const t = summaryOwner(sumEdit.value.t);
   if (text.trim() !== (t.summary?.text || "")) snapshotSum(t, "summary"); // 改之前的留一个版本
   if (text.trim()) t.summary = { ...t.summary, text: text.trim(), at: Date.now(), edited: true };
   else delete t.summary;
@@ -190,9 +198,9 @@ function saveSum() {
 async function sumNow() {
   sumBusy.value = true;
   try {
-    const n = await summarizeThread(sumEdit.value.t, role.value);
-    sumEdit.value.text = sumEdit.value.t.summary?.text || "";
-    toast(n ? `把 ${n} 条聊天整理进去了` : "没有新的聊天要整理");
+    const n = await summarizeThread(sumEdit.value.t.summaryWindow, role.value, sumEdit.value.t.summaryWindow.id ? {} : { path: [] });
+    sumEdit.value.text = chatSummary(sumEdit.value.t)?.text || "";
+    toast(n ? `把 ${n} 条聊天整理进去了` : "共享摘要已重新汇总");
   } catch (e) { toast(`没整理成：${describeError(e)}`, 4000); } finally { sumBusy.value = false; }
 }
 // 临时带着的：附在新消息前面的【此刻】里，有的时候才有（只是看看，不会记成他看过了）
@@ -472,14 +480,14 @@ function remove() {
 
     <Sheet :open="!!sumEdit" title="聊天摘要" @close="sumEdit = null">
       <template v-if="sumEdit">
-        <SummaryInfo :thread="sumEdit.t" />
+        <SummaryInfo :thread="sumEdit.t.summaryWindow" />
         <BigTextarea v-model="sumEdit.text" rows="10" title="聊天摘要" />
-        <p class="tip">用当前角色的模型。看到错的可以直接改。</p>
+        <p class="tip">所有聊天窗口共用这份摘要。整理时使用最近聊天窗口的模型，看到错的可以直接改。</p>
         <div class="edit-actions">
           <button class="btn soft" :disabled="sumBusy" @click="sumNow">{{ sumBusy ? "在整理……" : "现在整理" }}</button>
           <button class="btn" @click="saveSum">保存</button>
         </div>
-        <SumVersions :owner="sumEdit.t" @restored="sumEdit.text = sumEdit.t.summary?.text || ''" />
+        <SumVersions :owner="summaryOwner(sumEdit.t)" @restored="sumEdit.text = chatSummary(sumEdit.t)?.text || ''" />
       </template>
     </Sheet>
 

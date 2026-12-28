@@ -1,4 +1,5 @@
 <script setup>
+import { chatSummary, summaryOwner, summaryProgress } from "../lib/chatSummary.js";
 import MirrorDraft from "../components/MirrorDraft.vue";
 import { mirrorOf } from "../lib/mirrorDraft.js";
 import DeviceActivityCard from "../components/device/DeviceActivityCard.vue";
@@ -1036,11 +1037,13 @@ function startShare() {
 const openShare = m => { if (!selecting.value) router.push(`/share/${threadId.value}/${m.id}`); };
 
 // ---------- 摘要记忆 ----------
+const sumOwner = computed(() => summaryOwner(thread.value));
+const sharedSummary = computed(() => chatSummary(thread.value));
 const sumEdit = ref(null);
 const sumBusy = ref(false);
-function openSummary() { sumEdit.value = { text: thread.value?.summary?.text || "" }; }
+function openSummary() { sumEdit.value = { text: sharedSummary.value?.text || "" }; }
 function saveSummary() {
-  const t = thread.value, text = sumEdit.value.text.trim();
+  const t = sumOwner.value, text = sumEdit.value.text.trim();
   if (!t) return;
   if (text !== (t.summary?.text || "")) snapshotSum(t, "summary"); // 改之前的留一个版本
   if (!text) delete t.summary;
@@ -1052,8 +1055,8 @@ async function compressNow() {
   sumBusy.value = true;
   try {
     const n = await summarizeThread(thread.value, realRole.value);
-    sumEdit.value = { text: thread.value.summary?.text || "" };
-    toast(n ? `把 ${n} 条聊天整理进去了` : "没有新的聊天要整理");
+    sumEdit.value = { text: sharedSummary.value?.text || "" };
+    toast(n ? `把 ${n} 条聊天整理进去了` : sharedSummary.value?.text ? "摘要已重新汇总" : "没有新的聊天要整理");
   } catch (e) {
     toast(`没整理成：${describeError(e)}`, 4000);
   } finally {
@@ -1373,7 +1376,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     </Sheet>
 
     <!-- 上下文 -->
-    <UsageSheet :open="ctxOpen" :all="allMessages" :path="messages" :limit="ctxInfo?.limit ?? (codexUsage ? 0 : 200000)" :codex="codexUsage" :shown-count="shownCount" :summary="thread?.summary" @close="ctxOpen = false">
+    <UsageSheet :open="ctxOpen" :all="allMessages" :path="messages" :limit="ctxInfo?.limit ?? (codexUsage ? 0 : 200000)" :codex="codexUsage" :shown-count="shownCount" :summary="{ ...sharedSummary, ...summaryProgress(thread) }" @close="ctxOpen = false">
       对话不会「用满」：摘要后面的聊天原文快到 {{ fmtTok(chatTokens()) }} token 的八成，他就把前面的整理进摘要（记忆卡片里的事他一直记得）。想让他记得更细、或者想省一点，往左滑就能改这个数；模型的上限在「设置 → API」里改。
     </UsageSheet>
 
@@ -1450,12 +1453,12 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
         <SummaryInfo :thread="thread" />
         <BigTextarea v-model="sumEdit.text" rows="10" :title="isGroup ? '群聊摘要' : '摘要记忆'" placeholder="还没有摘要：点下面「现在整理」，或者聊久了会自己整理" />
         <p v-if="isGroup" class="sum-tip">只整理本群聊记录，保存后供本群成员回复时参考。</p>
-        <p v-else class="sum-tip">用这个对话窗口的模型，结合新聊天重写并覆盖整份摘要。看到错的可以直接改。换到新对话时，这份摘要会跟着过去。</p>
+        <p v-else class="sum-tip">用这个对话窗口的模型，结合新聊天重写并覆盖整份摘要。看到错的可以直接改。同一个小机的所有聊天窗口共用这份摘要。</p>
         <div class="edit-actions">
           <button class="btn soft" :disabled="sumBusy" @click="compressNow">{{ sumBusy ? "在整理……" : "现在整理" }}</button>
           <button class="btn" @click="saveSummary">保存</button>
         </div>
-        <SumVersions :owner="thread" @restored="sumEdit.text = thread.summary?.text || ''" />
+        <SumVersions :owner="sumOwner" @restored="sumEdit.text = sharedSummary?.text || ''" />
       </template>
     </Sheet>
 

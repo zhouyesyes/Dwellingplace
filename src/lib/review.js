@@ -1,3 +1,4 @@
+import { chatSummary } from "./chatSummary.js";
 // 记忆卡片的大整理：每隔两周（可以调），他把自己的记忆卡片从头看一遍，提出整理建议——你来把关，一条条采纳或跳过，采纳了也能撤回
 //   用他自己的模型（这是他的记忆，他自己判断）。给他看：所有有效的卡（常驻、普通、归档）、待确认的、已过时的、
 //   体检里看出来可能重复的、很久没用上的，还有板块记忆和最近的聊天摘要
@@ -48,7 +49,7 @@ export async function runReview(role, { why = "auto" } = {}) {
     const ln = m => `- #${m.id.slice(0, 4)} [${m.date}] ${m.title}：${m.content.replace(/\n+/g, " ").slice(0, 400)}${m.usedAt ? `（上次用上：${new Date(m.usedAt).toLocaleDateString("zh-CN")}）` : "（还没用上过）"}`;
     const group = (label, list) => (list.length ? `## ${label}（${list.length} 张）\n${list.map(ln).join("\n")}` : "");
     const live = all.filter(isLive);
-    const sum = threadsOf(role.id).filter(t => t.summary?.text && !t.mail).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0]?.summary?.text;
+    const sum = chatSummary({ roleId: role.id })?.text;
     const prompt = [
       role.style?.trim() ? `（这是你写给自己的：${role.style.trim()}）\n` : "",
       `这是你的记忆库里的记忆卡片。每隔一阵子，你自己从头看一遍，把它们整理干净：这是你和${me}之间的记忆，你最清楚哪些还对、哪些要紧。整理的建议会先给${me}看，${me}同意了才算数。`,

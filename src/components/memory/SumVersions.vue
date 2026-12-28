@@ -19,7 +19,8 @@ function how(v) {
   return WHY[v.why] || "整理的";
 }
 function restore(v) {
-  if (!confirm(`退回到 ${md(v.at || v.savedAt)} 的这一版？\n这一版之后整理进去的${props.unit === "句" ? "讨论" : "聊天"}会重新变回原文带给他（太多的话下次会再整理一遍）；现在这份也会留一个版本，随时能换回来。`)) return;
+  const shared = !!props.owner?.summary?.progress;
+  if (!confirm(`退回到 ${md(v.at || v.savedAt)} 的这一版？\n${shared ? "这个小机所有窗口共用的摘要会一起退回。" : ""}这一版之后整理进去的${props.unit === "句" ? "讨论" : "聊天"}会重新变回原文带给他（太多的话下次会再整理一遍）；现在这份也会留一个版本，随时能换回来。`)) return;
   restoreSum(props.owner, props.skey, v);
   shown.value = null;
   emit("restored");

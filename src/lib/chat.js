@@ -1,3 +1,4 @@
+import { chatSummary, summaryOwner, summaryProgress } from "./chatSummary.js";
 import { summaryTemplate } from "./summaryTemplate.js";
 import { finishMirror, mirrorPrompt, readMirror, startMirror } from "./mirrorDraft.js";
 import {describeSnowScene} from './snowPlayState.mjs';
@@ -617,9 +618,10 @@ export async function generate(thread, parentId, { speaker = null, resume = null
       || previous.pending || previous.error || !visibleText(previous.text || "").trim()) return;
   }
   const parent = history.length ? history[history.length - 1].id : ROOT;
-  const summaryMatches = !thread.summary?.upTo || history.some(m => m.id === thread.summary.upTo);
-  const summary = thread.summary;
-  const summaryKey = summaryMatches && summary?.text ? JSON.stringify([summary.upTo ?? null, summary.at ?? null]) : null;
+  const checkpoint = summaryProgress(thread);
+  const summaryMatches = !checkpoint?.upTo || history.some(m => m.id === checkpoint.upTo);
+  const summary = chatSummary(thread);
+  const summaryKey = (!thread.group || summaryMatches) && summary?.text ? JSON.stringify([checkpoint?.upTo ?? null, summary.at ?? null]) : null;
   const continuation = continueFrom ? history.at(-1) : null;
   history = afterSummary(thread, history); // 整理成摘要的那段不再一条条带上
   if (continuation && !history.length) history = [continuation];
@@ -663,7 +665,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
     const recent = recentToolResults(history);
     if (recent) messages[messages.length - 1].parts.unshift({ type: "text", text: recent });
     if (noFollow && noFollow !== "mail") messages[messages.length - 1].parts.unshift({ type: "text", text: `（这次不能续发：${noFollow}。一次回完就好。）` });
-    const sum = !codex || summaryMatches ? summaryForAI({ ...thread, summary }) : "";
+    const sum = !codex || !thread.group || summaryMatches ? summaryForAI({ ...thread, summary }) : "";
     if (sum && !codex) messages[0].parts.unshift({ type: "text", text: sum }); // 放在最前面：整理一次以前都不变，缓存照样命中
     Object.assign(msg.est, note.est);
     if (!resume) {
@@ -1170,27 +1172,27 @@ async function drawInto(thread, msg, role, prompt) {
 }
 
 // ---------- 上下文压缩 ----------
-// 聊得久了，前面的聊天整理成一段摘要（存在 thread.summary），之后只带「摘要 + 最近的聊天」。
+// 小机共用摘要正文，各窗口分别保存整理进度，之后带「共享摘要 + 当前窗口最近聊天」。
 // 两种时候整理：上一次回复看的内容快到模型上限（七成），或者没整理的原文到了「每次带多少原文」的八成（按 token 粗估，见 budget.js）。
-// 每次整理前，旧的那份摘要留一个版本（thread.summaryVers），整理坏了能退回
+// 每次整理前，旧的共享摘要及各窗口进度留一个版本，整理坏了能一起退回
 export function afterSummary(thread, history) {
-  const upTo = thread?.summary?.upTo;
+  const upTo = summaryProgress(thread)?.upTo;
   if (!upTo) return history;
   const i = history.findIndex(m => m.id === upTo);
   return i >= 0 ? history.slice(i + 1) : history; // 换到了别的分支：摘要对不上，就照常全带
 }
 export function summaryForAI(thread) {
-  const s = thread?.summary;
+  const s = chatSummary(thread);
   if (s?.text && thread.group) return `【之前在群里聊的，整理成的群聊摘要（更早的 ${s.count} 条）】\n${s.text}\n【摘要到这里，后面是群里接着聊的】`;
-  return s?.text ? `【之前的聊天，你自己整理成的摘要（${s.from ? `从「${s.from}」那个对话带过来的；` : ""}更早的 ${s.count} 条）】\n${s.text}\n【摘要到这里，后面是接着聊的】` : "";
+  return s?.text ? `【你在所有聊天窗口共用的摘要记忆】\n${s.text}\n【摘要到这里，后面是当前窗口接着聊的】` : "";
 }
 const compressing = {};
 async function maybeCompress(thread, role, last) {
-  if (compressing[thread.id] || thread.mail) return;
+  if (compressing[thread.group ? thread.id : thread.roleId] || thread.mail) return;
   const api = apiFor(thread, role);
   const all = await loadMessages(thread.id);
   const path = pathOf(thread, all).filter(m => m.from !== "event" && !m.pending && !m.error);
-  if (thread.summary?.upTo && !path.some(m => m.id === thread.summary.upTo)) return; // 不在摘要那条线上
+  if (summaryProgress(thread)?.upTo && !path.some(m => m.id === summaryProgress(thread).upTo)) return; // 不在摘要那条线上
   const rest = afterSummary(thread, path);
   const ctx = last?.ctx0 || last?.ctx || last?.usage?.input || 0;
   // Codex 的线程历史由 App Server 压缩。这里整理的是栖所自己的聊天原文。
@@ -1203,7 +1205,7 @@ async function maybeCompress(thread, role, last) {
   try {
     const n = await summarizeThread(thread, role, { keep, path, why: full ? "full" : "limit" });
     if (n && last) {
-      last.notes = [...(last.notes || []), { text: `${role.name} 把前面 ${n} 条聊天整理进了摘要记忆（小世界里随时能看）`, detail: thread.summary.text }];
+      last.notes = [...(last.notes || []), { text: `${role.name} 把前面 ${n} 条聊天整理进了摘要记忆（小世界里随时能看）`, detail: chatSummary(thread)?.text }];
       saveMessages(thread.id);
     }
   } catch (e) {
@@ -1216,14 +1218,16 @@ export const SUM_WHY = { limit: "没整理的聊天到了上限的八成，自�
 // 把还没进摘要的聊天（留下最近 keep 条不动，默认留一半）整理成一小段，与已有摘要合并后覆盖整份摘要。
 // 使用来源对话的模型。返回这次整理进去了几条（0：没有要整理的）
 export async function summarizeThread(thread, role, { keep, path, why = "manual" } = {}) {
-  if (compressing[thread.id]) throw new Error("正在整理，等一下");
-  path ??= pathOf(thread, await loadMessages(thread.id)).filter(m => m.from !== "event" && !m.pending && !m.error);
-  const rest = afterSummary(thread, path);
-  keep ??= keepCount(rest, chatTokens());
-  const old = rest.slice(0, Math.max(0, rest.length - keep));
-  if (old.length < 2) return 0;
-  compressing[thread.id] = true;
+  const lock = thread.group ? thread.id : thread.roleId;
+  const owner = summaryOwner(thread);
+  if (compressing[lock]) throw new Error("正在整理，等一下");
+  compressing[lock] = true;
   try {
+    path ??= pathOf(thread, await loadMessages(thread.id)).filter(m => m.from !== "event" && !m.pending && !m.error);
+    const rest = afterSummary(thread, path);
+    keep ??= keepCount(rest, chatTokens());
+    const old = rest.slice(0, Math.max(0, rest.length - keep));
+    if (old.length < 2 && !(why === "manual" && owner.summary?.text)) return 0;
     const me = meName(role);
     const lines = [];
     let day = "";
@@ -1236,8 +1240,8 @@ export async function summarizeThread(thread, role, { keep, path, why = "manual"
     }));
     // 主聊天：群里说过的话也按时间排进来一起整理（标「群聊」）。从上一段摘要管到的地方往后
     if (!group && !thread.mail && !thread.studio) {
-      const from = thread.summary?.lastSpan?.[1] || old[0].ts - 3 * 86400_000;
-      for (const r of await groupRowsFor(role, from, old[old.length - 1].ts)) rows.push({ ts: r.ts, name: `（群聊）${r.name}`, t: r.text });
+      const from = summaryProgress(thread)?.lastSpan?.[1] || (old[0]?.ts || Date.now()) - 3 * 86400_000;
+      for (const r of await groupRowsFor(role, from, (old.at(-1)?.ts || Date.now()))) rows.push({ ts: r.ts, name: `（群聊）${r.name}`, t: r.text });
       rows.sort((a, b) => a.ts - b.ts);
     }
     for (const r of rows) {
@@ -1248,7 +1252,8 @@ export async function summarizeThread(thread, role, { keep, path, why = "manual"
       lines.push(`${r.name}：${r.t.length > cap ? r.t.slice(0, cap) + "…" : r.t}`);
     }
     // 结合已有完整摘要和新聊天，重写后覆盖保存
-    const prev = thread.summary?.text;
+    const prev = owner.summary?.text;
+    const previousSummary = owner.summary;
     const seg = await oneShot(role, [
       prev ? `已有的完整摘要：\n${prev}\n` : "",
       group ? `下面是${me}、小章鱼、小螃蟹三个人在群里${prev ? "接着" : ""}聊的内容：\n${lines.join("\n")}\n` : `下面是你和${me}${prev ? "接着" : ""}聊的内容：\n${lines.join("\n")}\n${lines.some(l => l.startsWith("（群聊）")) ? `（带「（群聊）」的是三个人在群里说的话，不是你们私聊说的，写摘要时要标明是群里说的。）\n` : ""}`,
@@ -1260,14 +1265,17 @@ export async function summarizeThread(thread, role, { keep, path, why = "manual"
       group ? "" : suggestRule(me),
     ].filter(Boolean).join("\n"), { helper: true, thread, raw: true }).then(t => visibleText(group ? t : takeSuggestions(role, t, "聊天摘要")).trim());
     if (!seg) return 0;
-    snapshotSum(thread, "summary"); // 旧的那份留一个版本，整理坏了能退回
-    const span = [thread.summary?.span?.[0] || (thread.summary?.upTo ? null : old[0].ts), old[old.length - 1].ts];
-    const text = seg;
-    thread.summary = { text, upTo: old[old.length - 1].id, count: (thread.summary?.count || 0) + old.length, at: Date.now(), from: thread.summary?.from, why, last: old.length,
-      lastSpan: [old[0].ts, old[old.length - 1].ts], span, model: helperApi(role, thread).model, tokens: sumTokens(old) };
+    if (owner.summary !== previousSummary) throw new Error("摘要已在整理期间更新，请重新整理");
+    snapshotSum(owner, "summary"); // 旧的那份留一个版本，整理坏了能退回
+    const checkpoint = old.length ? { upTo: old.at(-1).id, count: (summaryProgress(thread)?.count || 0) + old.length,
+      lastSpan: [old[0].ts, old.at(-1).ts] } : summaryProgress(thread) || {};
+    owner.summary = { ...owner.summary, text: seg, at: Date.now(), why, last: old.length,
+      model: helperApi(role, thread).model, tokens: sumTokens(old),
+      ...(owner === thread ? checkpoint : { progress: { ...owner.summary?.progress, [thread.id]: checkpoint },
+        count: Object.entries(owner.summary?.progress || {}).reduce((sum, [id, p]) => sum + (id === thread.id ? 0 : p.count || 0), checkpoint.count || 0) }) };
     return old.length;
   } finally {
-    delete compressing[thread.id];
+    delete compressing[lock];
   }
 }
 

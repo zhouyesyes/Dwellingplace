@@ -1,3 +1,4 @@
+import { chatSummary } from "./chatSummary.js";
 // 小螃蟹的对话本：栖所里和它的那一条聊天 ↔ 私人仓库 qisuo-memory（经过她的服务器，钥匙只在服务器上）
 // 栖所这边新说的写进去；Claude Code、云端、醒来时写进去的，拿回来按时间接在这条聊天后面。
 // 这条聊天就是对话本：太长了照栖所平时那样整理成摘要，两边读的都是「摘要 + 最近原话」。
@@ -179,7 +180,7 @@ export async function syncBook() {
     // 写进去：栖所这边新说的（别处拿回来的不再写回去）、摘要、记忆卡片
     const fresh = activePath(all, t.sel || {}).filter(m => !m.pending && !m.error && !m.where && m.ts > st.pushedTs && ((m.text || "").trim() || m.share || m.attachments?.some(a => a.kind === "image" || a.kind === "video")));
     const packs = await Promise.all(fresh.map(packImages));
-    const summary = t.summary?.text || "";
+    const summary = chatSummary(t)?.text || "";
     const memories = memoriesOf(CRAB).filter(isLive).map(m => `- [${m.date}] ${m.cat ? `（${m.cat}）` : ""}${m.title}：${m.content.replace(/\n+/g, " ")}`).join("\n");
     const sig = `${summary.length}:${memories.length}:${summary.slice(-40)}:${memories.slice(0, 40)}`;
     if (fresh.length || sig !== st.sig) {
