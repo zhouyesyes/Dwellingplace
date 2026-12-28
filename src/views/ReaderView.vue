@@ -1,12 +1,12 @@
 <script setup>
-// 读书：一章一章读。点一下 → 选中那一句（长按可以自己拖着选），下面出来一张小卡片：复制、划线、写想法、问问他。
-// 写了话的划线，句子照常连着读，只在那句下面划线；便利贴贴在这一段的末尾（你的黄、他的蓝）。
+// 读书：一章一章读。点一下 → 选中那一句（长按可以自己拖着选），下面出来一张小卡片：复制、划线、写想法、问问ta。
+// 写了话的划线，句子照常连着读，只在那句下面划线；便利贴贴在这一段的末尾（你的黄、ta的蓝）。
 // 一段里有几句都贴了：线尾标个小角标 1 2 3，便利贴上也标同一个数。同一句贴了三张以上就叠起来，点开再看。
 // 一屏一页时，便利贴和它那几句总在同一页（放不下，就从那句开始连着便利贴一起挪到下一页）。只划了线的，点划线看。
-// 右下角「一起读」旁边一张小蓝便利贴：他贴的、你还没看到的，点开是列表，长按一条「跳转 / 忽略」。
-// 右下角「一起读」→ 他按自己的进度读：先看目录，挑从哪读、读多少（1000～8000 token），一路划线、写批注；读到哪就在哪做个淡淡的记号。
-// 他读到的地方不在你这一页：书页边上有他的小头像（他慢在左、快在右），点一下确认就跳过去
-// 给他看的只有这一句 / 这几页，而且是单独问的一次，不进聊天记录。读到哪记在书上（他在聊天里也知道你读到哪了）
+// 右下角「一起读」旁边一张小蓝便利贴：ta贴的、你还没看到的，点开是列表，长按一条「跳转 / 忽略」。
+// 右下角「一起读」→ ta按自己的进度读：先看目录，挑从哪读、读多少（1000～8000 token），一路划线、写批注；读到哪就在哪做个淡淡的记号。
+// ta读到的地方不在你这一页：书页边上有ta的小头像（ta慢在左、快在右），点一下确认就跳过去
+// 给ta看的只有这一句 / 这几页，而且是单独问的一次，不进聊天记录。读到哪记在书上（ta在聊天里也知道你读到哪了）
 // 右上角 Aa：背景、字号、字体（可以导入自己的字体文件）、翻页还是上下滚；读的时候计时（每天读了多久）
 // 翻页：一屏一页（左右划，或者点屏幕左右两边）
 import { ref, reactive, computed, nextTick, onMounted, onBeforeUnmount, watch } from "vue";
@@ -105,7 +105,7 @@ function flip(d) {
   if (n >= pageCount.value) { if (ch.value < b.value.chapters.length - 1) goChapter(ch.value + 1); return; }
   toPage(n);
 }
-// 左右划翻页；点屏幕左右两边也翻（中间点一段还是贴便利贴、问问他）
+// 左右划翻页；点屏幕左右两边也翻（中间点一段还是贴便利贴、问问ta）
 let down0 = null, swiped = false;
 function onDown(e) { down0 = { x: e.clientX, y: e.clientY }; swiped = false; }
 function onUp(e) {
@@ -276,7 +276,7 @@ function onScroll() {
 }
 onBeforeUnmount(() => clearTimeout(posTimer));
 
-// 他贴的便利贴：在屏幕上停了一秒多，才算你看到了（叠起来没展开的，只算最上面那张）
+// ta贴的便利贴：在屏幕上停了一秒多，才算你看到了（叠起来没展开的，只算最上面那张）
 let seenTimer = 0;
 function markSeen() {
   clearTimeout(seenTimer);
@@ -385,9 +385,9 @@ function toggleStack(g) {
   if (opened.has(g.key)) opened.delete(g.key); else opened.add(g.key);
   relayout();
 }
-// 便利贴上回的是哪张：「回 他：……」
+// 便利贴上回的是哪张：「回 ta：……」
 const replyOf = n => n.replyTo && store.bookNotes.find(x => x.id === n.replyTo);
-// 点便利贴：打开这一组（看全文、删掉、回应他）
+// 点便利贴：打开这一组（看全文、删掉、回应ta）
 function openGroup(i, g) {
   clearSel();
   marksSheet.value = { p: i, s: g.s, e: g.e, list: g.list };
@@ -414,7 +414,7 @@ const marksByP = computed(() => {
   }
   return m;
 });
-// 一段（的 [a0, z0) 这一截）拆成几小截：哪截有你的线、他的线、正选着；贴了便利贴的那句，开头那截记下是哪一组
+// 一段（的 [a0, z0) 这一截）拆成几小截：哪截有你的线、ta的线、正选着；贴了便利贴的那句，开头那截记下是哪一组
 function segsOf(i, a0 = 0, z0 = (paras.value[i] || "").length) {
   const t = paras.value[i] || "";
   const ms = marksByP.value[i] || [];
@@ -502,7 +502,7 @@ function lineSel() {
   addNote(b.value, { ...here(), text: "", from: "me" });
   clearSel();
 }
-const sheet = ref(null); // { mode: "note" | "ask" | "reply", text, at, to }（to：回应他的哪张便利贴）
+const sheet = ref(null); // { mode: "note" | "ask" | "reply", text, at, to }（to：回应ta的哪张便利贴）
 function openSheet(mode, at = here(), to = null) { sheet.value = { mode, text: "", at, to }; }
 function saveNote() {
   const s = sheet.value;
@@ -511,11 +511,11 @@ function saveNote() {
   sheet.value = null;
   clearSel();
 }
-// 从批注里接着写 / 问他：还是这几个字
+// 从批注里接着写 / 问ta：还是这几个字
 const fromMarks = (mode) => { const m = marksSheet.value.list[0]; marksSheet.value = null; openSheet(mode, { ch: ch.value, p: m.n.p, start: m.s, end: m.e, quote: (paras.value[m.n.p] || "").slice(m.s, m.e) }); };
-// 回应他的一张便利贴：贴在同一句上
+// 回应ta的一张便利贴：贴在同一句上
 const replyTo = (m) => { marksSheet.value = null; openSheet("reply", { ch: ch.value, p: m.n.p, start: m.s, end: m.e, quote: (paras.value[m.n.p] || "").slice(m.s, m.e) }, m.n); };
-// 只贴上（他下次读到这里会看到）；或者贴上，再让他回一句
+// 只贴上（ta下次读到这里会看到）；或者贴上，再让ta回一句
 async function saveReply(askBack) {
   const s = sheet.value;
   if (!s.text.trim()) return toast("还没写呢");
@@ -540,7 +540,7 @@ function dropMark(n) {
   if (marksSheet.value) { marksSheet.value.list = marksSheet.value.list.filter(m => m.n !== n); if (!marksSheet.value.list.length) marksSheet.value = null; }
 }
 
-// 问问他：给他看划的这一句（和它所在的段落、前后各一段），他回一条批注，划在同一句上
+// 问问ta：给ta看划的这一句（和它所在的段落、前后各一段），ta回一条批注，划在同一句上
 const imageReply = ref("");
 const asking = ref(false);
 async function ask() {
@@ -552,7 +552,7 @@ async function ask() {
   const imageOnly = !paras.value[at.p]?.trim();
   if (!imageOnly) {
     if (s.text.trim()) addNote(b.value, { ...at, text: s.text, from: "me" }).seen = true;
-    else Object.assign(addNote(b.value, { ...at, text: "", from: "me" }), { seen: true, ask: true }); // 没写话也留一道线：问过他这里
+    else Object.assign(addNote(b.value, { ...at, text: "", from: "me" }), { seen: true, ask: true }); // 没写话也留一道线：问过ta这里
   }
   asking.value = true;
   try {
@@ -570,8 +570,8 @@ async function ask() {
 const along = ref(false);
 const petErr = ref(false); // 桌宠：没读成时着急几秒
 const posBefore = (x, y) => x.ch < y.ch || (x.ch === y.ch && x.p < y.p);
-// 一起读：按他自己的进度读——他先看目录，挑从哪开始（接着读、跳到某一章、看结尾）、读多少（1000～8000 token），再读那一段，一路划线写批注。
-// 停在一页纯插图上点：就是请他看这一页的图（单独问一次）
+// 一起读：按ta自己的进度读——ta先看目录，挑从哪开始（接着读、跳到某一章、看结尾）、读多少（1000～8000 token），再读那一段，一路划线写批注。
+// 停在一页纯插图上点：就是请ta看这一页的图（单独问一次）
 async function readThisPage() {
   const r = role.value, el = scroller.value;
   if (!r || !el || along.value) return;
@@ -598,8 +598,8 @@ async function readThisPage() {
   }
 }
 
-// ---------- 他读到哪：你书页边上他的小头像 ----------
-// 他读到的地方不在这一页：他比你慢，小头像在左边；比你快，在右边。点一下确认，再跳过去
+// ---------- ta读到哪：你书页边上ta的小头像 ----------
+// ta读到的地方不在这一页：ta比你慢，小头像在左边；比你快，在右边。点一下确认，再跳过去
 const pagePs = ref([]); // 这一页看得到哪几段
 const hisPt = computed(() => (b.value ? hisAt(b.value) : null));
 const hisSide = computed(() => {
@@ -621,7 +621,7 @@ function hisMove(e) {
 function hisUp() { if (hisDrag?.moved) hisDragged.value = true; hisDrag = null; }
 async function jumpHis() {
   const h = hisPt.value;
-  if (!h || !confirm(`跳到${role.value?.name || "他"}读到的地方？\n「${content.value.chapters[h.ch]?.title || ""}」`)) return;
+  if (!h || !confirm(`跳到${role.value?.name || "ta"}读到的地方？\n「${content.value.chapters[h.ch]?.title || ""}」`)) return;
   if (h.ch !== ch.value) await goChapter(h.ch);
   jumpTo(h.p);
   await nextTick();
@@ -672,7 +672,7 @@ const dropFont = f => { if (confirm(`删掉字体「${f.name}」？`)) removeFon
 const infoOpen = ref(false);
 const atEnd = computed(() => b.value && ch.value === b.value.chapters.length - 1);
 
-// ---------- 小蓝便利贴：他贴的、你还没看到的 ----------
+// ---------- 小蓝便利贴：ta贴的、你还没看到的 ----------
 const unread = computed(() => (b.value ? notesOf(b.value.id) : []).filter(n => n.from === "ai" && n.text && !n.seen && n.ch >= 0)
   .sort((x, y) => x.ch - y.ch || x.p - y.p || (x.start || 0) - (y.start || 0)));
 const hisAny = computed(() => (b.value ? notesOf(b.value.id) : []).some(n => n.from === "ai" && n.text));
@@ -684,7 +684,7 @@ function pressStart(n) { pressed = false; clearTimeout(pressT); pressT = setTime
 const pressEnd = () => clearTimeout(pressT);
 function tapTrack(n) { if (pressed) return (pressed = false); trackOpenOne.value = trackOpenOne.value === n.id ? null : n.id; }
 const chTitle = i => b.value?.chapters[i]?.title || `第 ${i + 1} 章`;
-// 全部忽视：所有书里他贴的、还没看的便利贴都标成已忽视（不删内容）
+// 全部忽视：所有书里ta贴的、还没看的便利贴都标成已忽视（不删内容）
 const ignoreAsk = ref(false);
 const allUnread = computed(() => (store.bookNotes || []).filter(n => n.from === "ai" && n.text && !n.seen && n.ch >= 0));
 function ignoreAll() { for (const n of allUnread.value) n.seen = true; ignoreAsk.value = false; trackAct.value = null; }
@@ -746,7 +746,7 @@ const tocOpen = ref(false);
 // 目录里「下次从这章读」：chatgpt 和 CC 两个人都设上，各读过一次就各自清掉；不动你自己的书签和进度
 function pinNext(i) {
   setHerPin(b.value, i, [MAIN, CRAB]);
-  toast(`下次他们都从「${chTitle(i)}」开头读`, 2600);
+  toast(`下次ta们都从「${chTitle(i)}」开头读`, 2600);
 }
 function unpinNext() {
   clearHerPin(b.value);
@@ -763,7 +763,7 @@ async function chaptersChanged() {
   await relayout();
   markSeen();
 }
-const who = n => (n.from === "me" ? "我" : role.value?.name || "他");
+const who = n => (n.from === "me" ? "我" : role.value?.name || "ta");
 const when = ts => new Date(ts).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 </script>
 
@@ -787,7 +787,7 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { month: "numeric", day:
       <template v-for="(t, i) in paras" :key="ch + ':' + i">
         <BookImage v-for="(m, j) in imagesAt(i)" :key="'image:' + j" :data-media="media.indexOf(m)" :source="content.resources?.[m.resource]" @settled="measure" @click="viewImage(m)" />
         <div v-for="pc in piecesOf(i)" :key="pc.a" class="pc" :class="{ keep: pc.keep }">
-          <p class="para" :class="{ cont: pc.a > 0, cut: !pc.last, 'his-end': pc.last && b.alongTo && b.alongTo.ch === ch && b.alongTo.p === i }" :data-p="i" :data-a="pc.a || null" :data-his="role?.name || '他'" @click="tapPara(i, $event)"><template v-for="(g, k) in segsOf(i, pc.a, pc.z)" :key="k"><span v-if="g.me || g.his || g.temp" class="mk" :class="{ me: g.me, his: g.his, temp: g.temp }" :data-at="g.at || null" :data-n="g.n || null">{{ g.text }}</span><template v-else>{{ g.text }}</template></template></p>
+          <p class="para" :class="{ cont: pc.a > 0, cut: !pc.last, 'his-end': pc.last && b.alongTo && b.alongTo.ch === ch && b.alongTo.p === i }" :data-p="i" :data-a="pc.a || null" :data-his="role?.name || 'ta'" @click="tapPara(i, $event)"><template v-for="(g, k) in segsOf(i, pc.a, pc.z)" :key="k"><span v-if="g.me || g.his || g.temp" class="mk" :class="{ me: g.me, his: g.his, temp: g.temp }" :data-at="g.at || null" :data-n="g.n || null">{{ g.text }}</span><template v-else>{{ g.text }}</template></template></p>
           <div v-if="pc.gs" class="notes" :data-g="`${ch}:${i}`">
             <template v-for="g in pc.gs" :key="g.key">
               <div v-if="g.list.length >= 3 && !opened.has(g.key)" class="note stacked" :class="g.list.at(-1).n.from === 'me' ? 'mine' : 'his'" :data-id="g.list.at(-1).n.id" @click="toggleStack(g)">
@@ -797,7 +797,7 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { month: "numeric", day:
               <template v-else>
                 <div v-for="m in g.list" :key="m.n.id" class="note" :class="m.n.from === 'me' ? 'mine' : 'his'" :data-id="m.n.id" @click="openGroup(i, g)">
                   <i class="tape" /><b v-if="g.num" class="num">{{ g.num }}</b>
-                  <small v-if="replyOf(m.n)" class="re">回{{ replyOf(m.n).from === "me" ? "我" : role?.name || "他" }}：{{ replyOf(m.n).text.slice(0, 18) }}{{ replyOf(m.n).text.length > 18 ? "…" : "" }}</small>
+                  <small v-if="replyOf(m.n)" class="re">回{{ replyOf(m.n).from === "me" ? "我" : role?.name || "ta" }}：{{ replyOf(m.n).text.slice(0, 18) }}{{ replyOf(m.n).text.length > 18 ? "…" : "" }}</small>
                   <p>{{ m.n.text }}</p>
                   <span>— {{ who(m.n) }} · {{ when(m.n.ts) }}</span>
                 </div>
@@ -807,7 +807,7 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { month: "numeric", day:
           </div>
         </div>
       </template>
-      <BookImage v-for="(m, j) in imagesAt(paras.length)" :key="'tail:' + j" :data-media="media.indexOf(m)" :source="content.resources?.[m.resource]" @settled="measure" @click="!paras.length ? openSheet('ask', { ch, p: 0, quote: '' }) : viewImage(m)" :role="!paras.length ? 'button' : null" :tabindex="!paras.length ? 0 : null" :aria-label="!paras.length ? '问问他：当前图片页' : null" @mousedown="!paras.length && $event.preventDefault()" @keydown.enter="!paras.length && openSheet('ask', { ch, p: 0, quote: '' })" />
+      <BookImage v-for="(m, j) in imagesAt(paras.length)" :key="'tail:' + j" :data-media="media.indexOf(m)" :source="content.resources?.[m.resource]" @settled="measure" @click="!paras.length ? openSheet('ask', { ch, p: 0, quote: '' }) : viewImage(m)" :role="!paras.length ? 'button' : null" :tabindex="!paras.length ? 0 : null" :aria-label="!paras.length ? '问问ta：当前图片页' : null" @mousedown="!paras.length && $event.preventDefault()" @keydown.enter="!paras.length && openSheet('ask', { ch, p: 0, quote: '' })" />
       <aside v-if="authorNote" class="author-note" :class="{ open: noteOpen }">
         <button type="button" :aria-expanded="noteOpen" @click="toggleNote"><span>{{ authorNote.label || "作者的话" }}</span><i>{{ noteOpen ? "收起" : "点开" }}</i></button>
         <p v-if="noteOpen">{{ authorNote.text }}</p>
@@ -822,24 +822,24 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { month: "numeric", day:
       <div v-if="paged" class="tail" aria-hidden="true" />
     </main>
 
-    <button v-if="hisSide && sel == null" class="his-arrow" :class="hisSide" :style="{ top: (prefs.hisY ?? 50) + '%' }" :aria-label="`跳到${role?.name || '他'}读到的地方`"
+    <button v-if="hisSide && sel == null" class="his-arrow" :class="hisSide" :style="{ top: (prefs.hisY ?? 50) + '%' }" :aria-label="`跳到${role?.name || 'ta'}读到的地方`"
       @pointerdown="hisDown" @pointermove="hisMove" @pointerup="hisUp" @pointercancel="hisUp" @click="hisDragged ? (hisDragged = false) : jumpHis()">
-      <span class="ar">{{ hisSide === "left" ? "‹" : "›" }}</span><Avatar :img="role?.avatar" :name="role?.name || '他'" :color="role?.color" :size="26" />
+      <span class="ar">{{ hisSide === "left" ? "‹" : "›" }}</span><Avatar :img="role?.avatar" :name="role?.name || 'ta'" :color="role?.color" :size="26" />
     </button>
     <span v-if="paged && pageCount > 1" class="pgno">{{ pageNo + 1 }} / {{ pageCount }}</span>
 
-    <!-- 第一次来：告诉她怎么和他一起读 -->
+    <!-- 第一次来：告诉她怎么和ta一起读 -->
     <div v-if="!store.settings.readTip && sel == null" class="tip" @click="store.settings.readTip = true">
-      点一下选中一句（长按可以自己拖着选）：划线、写想法，或者问问{{ role?.name || "他" }}。点划线看批注。<br />{{ paged ? "左右划、或者点屏幕两边翻页。" : "" }}右下角「一起读」：{{ role?.name || "他" }}按自己的进度读一段（他自己挑读哪、读多少），一路划线、写批注；他读到的地方有个淡淡的记号，不在这一页时书页边上有他的小头像，点一下能跳过去。<b>知道了</b>
+      点一下选中一句（长按可以自己拖着选）：划线、写想法，或者问问{{ role?.name || "ta" }}。点划线看批注。<br />{{ paged ? "左右划、或者点屏幕两边翻页。" : "" }}右下角「一起读」：{{ role?.name || "ta" }}按自己的进度读一段（ta自己挑读哪、读多少），一路划线、写批注；ta读到的地方有个淡淡的记号，不在这一页时书页边上有ta的小头像，点一下能跳过去。<b>知道了</b>
     </div>
-    <!-- 桌宠：站在「一起读」上面；平时在读书，他在想的时候托着脑袋 -->
+    <!-- 桌宠：站在「一起读」上面；平时在读书，ta在想的时候托着脑袋 -->
     <div v-if="sel == null && petOn()" class="pet-read" @pointerdown="petActive()"><PetDock :work="petErr ? 'error' : asking ? 'think' : null" base="read" :roam="false" /></div>
     <div v-if="sel == null" class="dockr">
-      <button v-if="hisAny" class="track" :class="{ none: !unread.length }" :aria-label="`${role?.name || '他'}的便利贴，${unread.length} 张没看`" @click="trackOpen = true">
+      <button v-if="hisAny" class="track" :class="{ none: !unread.length }" :aria-label="`${role?.name || 'ta'}的便利贴，${unread.length} 张没看`" @click="trackOpen = true">
         <i class="tape" /><b v-if="unread.length">{{ unread.length > 99 ? "99+" : unread.length }}</b>
       </button>
       <button class="along" :class="{ busy: along || asking }" :disabled="along || asking" @click="readThisPage">
-        <Icon name="chat" :size="17" />{{ along ? `${role?.name || "他"}在读…` : asking ? `${role?.name || "他"}在想…` : "一起读" }}
+        <Icon name="chat" :size="17" />{{ along ? `${role?.name || "ta"}在读…` : asking ? `${role?.name || "ta"}在想…` : "一起读" }}
       </button>
     </div>
 
@@ -851,23 +851,23 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { month: "numeric", day:
           <button @click="copySel"><Icon name="copy" :size="19" />复制</button>
           <button @click="lineSel"><span class="ul">A</span>划线</button>
           <button @click="openSheet('note')"><Icon name="edit" :size="19" />写想法</button>
-          <button @click="openSheet('ask')"><Icon name="chat" :size="19" />问问{{ role?.name || "他" }}</button>
+          <button @click="openSheet('ask')"><Icon name="chat" :size="19" />问问{{ role?.name || "ta" }}</button>
           <button @click="openEdit"><Icon name="file" :size="19" />改正文</button>
           <button class="x" aria-label="取消" @click="clearSel"><Icon name="close" :size="17" /></button>
         </div>
       </div>
     </Transition>
 
-    <Sheet :open="!!sheet" :title="sheet?.mode === 'ask' ? `问问${role?.name || '他'}` : '写想法'" @close="sheet = null">
+    <Sheet :open="!!sheet" :title="sheet?.mode === 'ask' ? `问问${role?.name || 'ta'}` : '写想法'" @close="sheet = null">
       <div v-if="sheet" class="compose">
         <blockquote>{{ sheet.at.quote.slice(0, 160) }}{{ sheet.at.quote.length > 160 ? "…" : "" }}</blockquote>
         <div v-if="sheet.to" class="mnote his"><p>{{ sheet.to.text }}</p></div>
-        <textarea v-model="sheet.text" class="input" rows="4" :placeholder="sheet.mode === 'ask' ? '想问他什么（可以不写，他会自己说说读到这里的想法）' : sheet.mode === 'reply' ? `回${role?.name || '他'}一句` : '在这句旁边写点什么'" />
+        <textarea v-model="sheet.text" class="input" rows="4" :placeholder="sheet.mode === 'ask' ? '想问ta什么（可以不写，ta会自己说说读到这里的想法）' : sheet.mode === 'reply' ? `回${role?.name || 'ta'}一句` : '在这句旁边写点什么'" />
         <div v-if="sheet.mode === 'reply'" class="row2">
           <button class="btn soft" @click="saveReply(false)">贴上</button>
-          <button class="btn" :disabled="asking" @click="saveReply(true)">贴上，让{{ role?.name || "他" }}回</button>
+          <button class="btn" :disabled="asking" @click="saveReply(true)">贴上，让{{ role?.name || "ta" }}回</button>
         </div>
-        <button v-else class="btn" @click="sheet.mode === 'ask' ? ask() : saveNote()">{{ sheet.mode === "ask" ? "给他看" : "写上" }}</button>
+        <button v-else class="btn" @click="sheet.mode === 'ask' ? ask() : saveNote()">{{ sheet.mode === "ask" ? "给ta看" : "写上" }}</button>
       </div>
     </Sheet>
 
@@ -894,22 +894,22 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { month: "numeric", day:
         <blockquote>{{ (paras[marksSheet.p] || "").slice(marksSheet.s ?? marksSheet.list[0].s, marksSheet.e ?? marksSheet.list[0].e).slice(0, 200) }}</blockquote>
         <div class="mlist">
           <div v-for="m in marksSheet.list" :key="m.n.id" class="mnote" :class="m.n.from === 'me' ? 'mine' : 'his'">
-            <small v-if="replyOf(m.n)" class="re">回{{ replyOf(m.n).from === "me" ? "我" : role?.name || "他" }}：{{ replyOf(m.n).text.slice(0, 40) }}{{ replyOf(m.n).text.length > 40 ? "…" : "" }}</small>
+            <small v-if="replyOf(m.n)" class="re">回{{ replyOf(m.n).from === "me" ? "我" : role?.name || "ta" }}：{{ replyOf(m.n).text.slice(0, 40) }}{{ replyOf(m.n).text.length > 40 ? "…" : "" }}</small>
             <p v-if="m.n.text">{{ m.n.text }}</p>
-            <p v-else class="only">{{ m.n.ask ? `问了问${role?.name || "他"}` : "只划了线" }}</p>
+            <p v-else class="only">{{ m.n.ask ? `问了问${role?.name || "ta"}` : "只划了线" }}</p>
             <div class="mf"><small>— {{ who(m.n) }} · {{ when(m.n.ts) }}</small><button v-if="m.n.from === 'ai' && m.n.text" class="re-btn" @click="replyTo(m)">回应</button><button @click="dropMark(m.n)">删掉</button></div>
           </div>
         </div>
         <div class="row2">
           <button class="btn soft" @click="fromMarks('note')">写想法</button>
-          <button class="btn" @click="fromMarks('ask')">问问{{ role?.name || "他" }}</button>
+          <button class="btn" @click="fromMarks('ask')">问问{{ role?.name || "ta" }}</button>
         </div>
       </div>
     </Sheet>
 
-    <Sheet :open="trackOpen" :title="`${role?.name || '他'}的便利贴`" @close="trackOpen = false; trackAct = null; ignoreAsk = false">
+    <Sheet :open="trackOpen" :title="`${role?.name || 'ta'}的便利贴`" @close="trackOpen = false; trackAct = null; ignoreAsk = false">
       <div class="track-list">
-        <p v-if="!unread.length" class="track-empty">{{ role?.name || "他" }}贴的都看过了</p>
+        <p v-if="!unread.length" class="track-empty">{{ role?.name || "ta" }}贴的都看过了</p>
         <p v-else class="track-tip">还没看到的 {{ unread.length }} 张 · 长按一条：跳转 / 忽略</p>
         <div v-if="allUnread.length" class="ign-all">
           <template v-if="!ignoreAsk"><button @click="ignoreAsk = true">全部忽视</button></template>
@@ -942,9 +942,9 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { month: "numeric", day:
           <div class="fonts"><button v-for="n in [30000, 60000, 100000]" :key="n" :class="{ on: sumEvery() === n }" @click="store.settings.readSumChars = n">{{ longChapterChars(n) / 10000 }} 万字</button></div>
           <small>读完一章就整理这一章的前情。章还没读完时，未整理的原文达到所选字数，就先整理已读的部分。</small>
         </div>
-        <div class="pr-row col"><span>每读多少字，{{ role?.name || "他" }}写一句中途印象</span>
+        <div class="pr-row col"><span>每读多少字，{{ role?.name || "ta" }}写一句中途印象</span>
           <div class="fonts"><button v-for="n in [10000, 20000, 30000]" :key="n" :class="{ on: (store.settings.readImprChars || 20000) === n }" @click="store.settings.readImprChars = n">{{ n / 10000 }} 万字</button></div>
-          <small>用{{ role?.name || "他" }}自己的模型，100 字以内，每一版都留着，平时只带最新的。</small>
+          <small>用{{ role?.name || "ta" }}自己的模型，100 字以内，每一版都留着，平时只带最新的。</small>
         </div>
         <div class="pr-row"><span>字号</span>
           <input v-model.number="store.readerPrefs.size" type="range" min="14" max="26" step="1" /><b>{{ prefs.size }}</b>
@@ -1008,7 +1008,7 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { month: "numeric", day:
 .author-note p { margin: 8px 0 2px; font-size: .88rem; line-height: 1.8; white-space: pre-wrap; text-indent: 0; }
 .ch-title { font-weight: 600; font-size: calc(var(--rsize) * 1.2); text-align: center; margin: 10px 0 26px; color: var(--rink); font-family: var(--rfont, inherit); }
 .page .para { margin: 0 0 .9em; text-indent: 2em; font-size: var(--rsize); line-height: 1.95; color: var(--rink); font-weight: 400; font-family: var(--rfont, inherit); border-radius: 6px; transition: background .2s; cursor: pointer; }
-/* 划线：你的暖黄、他的淡蓝；两个人都划了就叠在一起。写了想法的线尾，有个小小的数字 */
+/* 划线：你的暖黄、ta的淡蓝；两个人都划了就叠在一起。写了想法的线尾，有个小小的数字 */
 .mk { border-radius: 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .mk.me { text-decoration: underline 2px rgba(214, 160, 60, .75); text-underline-offset: 5px; }
 .mk.his { text-decoration: underline 2px dotted rgba(92, 142, 205, .85); text-underline-offset: 5px; }
@@ -1019,7 +1019,7 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { month: "numeric", day:
 .pc.keep { display: block; break-inside: avoid; -webkit-column-break-inside: avoid; }
 .page .para.cont { text-indent: 0; }
 .page .para.cut { margin-bottom: 0; }
-/* 便利贴：贴在那句后面，你的黄、他的蓝（靠右），歪一点点，顶上一截胶带 */
+/* 便利贴：贴在那句后面，你的黄、ta的蓝（靠右），歪一点点，顶上一截胶带 */
 .notes { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 18px; break-inside: avoid; -webkit-column-break-inside: avoid; }
 .note { position: relative; width: fit-content; max-width: 86%; padding: 14px 14px 9px; border-radius: 2px; box-shadow: 0 6px 14px rgba(60, 45, 30, .14); cursor: pointer; transform: rotate(-1.2deg); font-family: var(--font); text-indent: 0; }
 .note:nth-child(even) { transform: rotate(1deg); }
@@ -1048,14 +1048,14 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { month: "numeric", day:
 :root[data-theme="dark"] .note, .night .note { filter: brightness(.86) saturate(.9); }
 :root[data-theme="dark"] .note span, .night .note span, :root[data-theme="dark"] .note .re, .night .note .re { color: rgba(60, 45, 30, .72); }
 .pet-read { position: fixed; right: 18px; bottom: calc(var(--safe-bottom) + 22px + 42px); width: 180px; height: 0; z-index: 3; pointer-events: none; }
-/* 他一起读读到的地方：段落末尾一个淡淡的小记号 */
+/* ta一起读读到的地方：段落末尾一个淡淡的小记号 */
 .his-end::after { content: " · " attr(data-his) "读到这里"; font-size: .62em; letter-spacing: .05em; color: rgba(92, 142, 205, .75); white-space: nowrap; }
 .his-arrow { position: fixed; top: 50%; transform: translateY(-50%); touch-action: none; z-index: 3; display: flex; align-items: center; gap: 1px; border: 0; padding: 4px 5px; background: color-mix(in srgb, var(--rbg) 70%, transparent); border-radius: 999px; box-shadow: 0 4px 12px rgba(30, 40, 60, .14); opacity: .85; }
 .his-arrow.left { left: 2px; }
 .his-arrow.right { right: 2px; flex-direction: row-reverse; }
 .his-arrow .ar { font-size: 1.1rem; line-height: 1; color: rgba(92, 142, 205, .95); padding: 0 2px; }
 .dockr { position: fixed; right: 18px; bottom: calc(var(--safe-bottom) + 22px); z-index: 3; display: flex; align-items: center; gap: 12px; }
-/* 「一起读」旁边的小蓝便利贴：数字是他贴的、你还没看到的 */
+/* 「一起读」旁边的小蓝便利贴：数字是ta贴的、你还没看到的 */
 .track { position: relative; width: 38px; height: 38px; border: 0; border-radius: 2px; padding: 0; background: #dcebfc; color: #2f5d93; transform: rotate(4deg); box-shadow: 0 6px 14px rgba(30, 40, 60, .18); display: grid; place-items: center; }
 .track .tape { width: 24px; height: 10px; top: -5px; }
 .track b { font-size: .8rem; font-weight: 700; font-family: var(--font); }

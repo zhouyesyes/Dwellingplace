@@ -1,7 +1,7 @@
 <script setup>
 // 共写一本书的「资料」：和小世界一样从右边滑出半边。
 // 最上面是这本书：封面、书名、书脊颜色、一句话定位、简介；下面是资料夹（人物、设定、大纲……一类一个），点开看里面的卡片。
-// 长按资料夹、卡片，拖着排顺序——发给他的时候就按这个顺序
+// 长按资料夹、卡片，拖着排顺序——发给ta的时候就按这个顺序
 import { ref, computed, watch } from "vue";
 import { cardsOf, notesOfCard, CARD_TYPES, SPINES, cardBg, folderOrder, placeFolder, placeCard } from "../../lib/writing.js";
 import Icon from "../Icon.vue";

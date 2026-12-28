@@ -1,7 +1,7 @@
 import { chatSummary, summaryOwner } from "./chatSummary.js";
 // 记忆健康检查：一页看清记忆库现在的样子
 //   卡片各有多少、哪些可能重复或打架、哪些很久没用上；各个房间的摘要什么时候整理的、被反复压了几次；
-//   哪些房间快到整理的门槛了；每次大概带多少 token；最近自动想起了哪些卡片、他翻过什么
+//   哪些房间快到整理的门槛了；每次大概带多少 token；最近自动想起了哪些卡片、ta翻过什么
 import { store, threadsOf, loadMessages } from "../store/index.js";
 import { memoriesOf, memKind, isLive, accessOf, memoryForAI, PIN_MAX } from "./memoryTags.js";
 import { boardForAI } from "./board.js";

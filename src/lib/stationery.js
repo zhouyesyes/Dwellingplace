@@ -23,5 +23,5 @@ export const DEFAULT_MINE = "plain";
 export const DEFAULT_HIS = "night";
 export const paperById = id => PAPERS.find(p => p.id === id);
 export const paperByName = name => PAPERS.find(p => p.name === String(name || "").trim());
-// 没选过的旧信：你的素笺，他的星夜
+// 没选过的旧信：你的素笺，ta的星夜
 export const paperOf = l => paperById(l?.paper) || paperById(l?.from === "me" ? DEFAULT_MINE : DEFAULT_HIS);

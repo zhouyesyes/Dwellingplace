@@ -1,5 +1,5 @@
 import { chatSummary } from "./chatSummary.js";
-// 翻聊天记录、记忆卡片：他用「翻记忆」，你在记忆页里搜，用的都是这里
+// 翻聊天记录、记忆卡片：ta用「翻记忆」，你在记忆页里搜，用的都是这里
 import { store, threadsOf, loadMessages, roleById } from "../store/index.js";
 import { activePath } from "./tree.js";
 import { memoriesOf, markUsed } from "./memoryTags.js";
@@ -42,7 +42,7 @@ export async function searchChats(roleId, q, { limit = 50, threadId } = {}) {
 }
 
 
-// ---------- 他翻记忆 ----------
+// ---------- ta翻记忆 ----------
 // [翻记忆:关键词] 或 [翻记忆:关键词|范围|时间]：范围是 聊天 / 共读 / 共写 / 信 / 卡片 / 摘要，时间像「最近一周」「上个月」「2026-10」「10月3日」。
 // 去哪找：所有对话（含邮箱那边）里你们说的话、共写的讨论、书里的划线批注、来往的信、记忆卡片、各处的摘要。
 // 怎么排：精确 + BM25，RRF 合起来（见 rank.js）。聊天找到的那句，前后各带一句
@@ -66,7 +66,7 @@ async function docsOf(role, me, skip) {
     const path = activePath(await loadMessages(t.id), t.sel || {}).filter(m => !m.pending && !m.error && (m.from === "user" || m.from === "ai"));
     path.forEach((m, i) => {
       const text = plainOf(m);
-      if (!text || skip?.has(m.id)) return; // 他眼前就看得到的（这个对话最近的）不用翻
+      if (!text || skip?.has(m.id)) return; // ta眼前就看得到的（这个对话最近的）不用翻
       docs.push({ kind: "chat", text, ts: m.ts, who: name(m.from), where: t.mail ? "邮箱那边" : `「${t.title || "对话"}」`, prev: path[i - 1], next: path[i + 1] });
     });
     if (t.group && t.summary?.text) docs.push({ kind: "sum", text: t.summary.text, ts: t.summary.at, where: `对话「${t.title || ""}」的摘要` });
@@ -124,7 +124,7 @@ export function hitLine(d, q, me, role) {
   const ctx = d.kind === "chat" ? [d.prev && `前一句 ${d.prev.from === "user" ? me : role.name}：${short(plainOf(d.prev), 50)}`, d.next && `后一句 ${d.next.from === "user" ? me : role.name}：${short(plainOf(d.next), 50)}`].filter(Boolean).join("；") : "";
   return `· ${d.where} [${day(d.ts)}] ${d.who}：${snippet(d.text, q, 80)}${ctx ? `（${ctx}）` : ""}`;
 }
-// 给他看的结果
+// 给ta看的结果
 export async function recallForAI(role, raw, me, { skip } = {}) {
   const avatarScope=parseRecall(raw);
   if(avatarReferenceQuery(avatarScope.q,role) && (!avatarScope.kinds || avatarScope.kinds.has('card'))) {
@@ -161,4 +161,4 @@ export function toggleFav(thread, m) {
   store.favorites.unshift({ id: m.id, msgId: m.id, threadId: thread.id, roleId: thread.roleId || m.who, from: m.from, ...favoriteContent(m, plainOf), ts: m.ts, savedAt: Date.now() });
   return true;
 }
-export const whoName = (f, me) => (f.from === "user" ? me : roleById(f.roleId)?.name || "他");
+export const whoName = (f, me) => (f.from === "user" ? me : roleById(f.roleId)?.name || "ta");

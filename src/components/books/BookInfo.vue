@@ -1,5 +1,5 @@
 <script setup>
-// 一本书的卡片：读到哪（我、他）、便利贴几张、读了多久；读完的评分和读后感（我写、请他写）；换封面改名拿下来
+// 一本书的卡片：读到哪（我、ta）、便利贴几张、读了多久；读完的评分和读后感（我写、请ta写）；换封面改名拿下来
 import { ref, shallowRef, computed, watch } from "vue";
 import { store, MAIN, roleById } from "../../store/index.js";
 import { progressOf, fmtDur, notesOf, removeBook } from "../../lib/books.js";
@@ -98,7 +98,7 @@ async function takeDown() {
   emit("close");
   await removeBook(x);
 }
-// 他的中途印象、前情梗概、以前写的读后感：默认收着
+// ta的中途印象、前情梗概、以前写的读后感：默认收着
 const showImprs = ref(false);
 const showSegs = ref(false);
 const showOld = ref(false);
@@ -116,7 +116,7 @@ async function imprNow() {
   try { await writeImpression(role.value, b.value); toast("写好了"); } catch (e) { toast(describeError(e), 4000); } finally { imprBusy.value = false; }
 }
 function editImpression() {
-  const t = prompt(`读完的印象（${IMPRESSION_MAX} 字以内，他一直记着）`, b.value.impression?.text || "");
+  const t = prompt(`读完的印象（${IMPRESSION_MAX} 字以内，ta一直记着）`, b.value.impression?.text || "");
   if (t == null) return;
   if (t.trim()) b.value.impression = { text: t.trim().slice(0, IMPRESSION_MAX), at: Date.now(), by: "me" };
   else delete b.value.impression;
@@ -143,8 +143,8 @@ const stars = n => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 
 
       <div class="stats">
         <div><b>{{ pct(progressOf(b)) }}</b><span>我读到 {{ chName(b.pos) }}</span></div>
-        <div><b>{{ b.hisPos ? pct(progressOf(b, b.hisPos)) : "—" }}</b><span>{{ role?.name || "他" }}{{ b.hisPos ? `读到 ${chName(b.hisPos)}` : "还没读" }}</span></div>
-        <div><b>{{ notes.length }}</b><span>张便利贴（{{ role?.name || "他" }} {{ notes.filter(n => n.from === 'ai').length }}）</span></div>
+        <div><b>{{ b.hisPos ? pct(progressOf(b, b.hisPos)) : "—" }}</b><span>{{ role?.name || "ta" }}{{ b.hisPos ? `读到 ${chName(b.hisPos)}` : "还没读" }}</span></div>
+        <div><b>{{ notes.length }}</b><span>张便利贴（{{ role?.name || "ta" }} {{ notes.filter(n => n.from === 'ai').length }}）</span></div>
         <div><b>{{ fmtDur(b.readSecs) }}</b><span>我读了</span></div>
       </div>
 
@@ -159,9 +159,9 @@ const stars = n => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 
           <article v-if="b.mine" class="rv mine" @click="startReview"><span class="st">{{ stars(b.mine.stars) }}</span><p>{{ b.mine.text || "（只打了星）" }}</p><small>— 我</small></article>
           <button v-else class="btn soft small" @click="startReview">读完了，打个分</button>
           <article v-if="b.his" class="rv his"><span class="st">{{ stars(b.his.stars) }}</span><p>{{ b.his.text }}</p><small>— {{ role?.name }}{{ b.his.at ? ` · ${dayOf(b.his.at)}` : "" }}</small></article>
-          <button v-if="b.hisOld?.length" class="btn soft small" @click="showOld = !showOld">{{ showOld ? "收起" : `他以前写的 ${b.hisOld.length} 篇` }}</button>
+          <button v-if="b.hisOld?.length" class="btn soft small" @click="showOld = !showOld">{{ showOld ? "收起" : `ta以前写的 ${b.hisOld.length} 篇` }}</button>
           <template v-if="showOld"><article v-for="(x, i) in [...b.hisOld].reverse()" :key="i" class="rv his old"><span class="st">{{ stars(x.stars) }}</span><p>{{ x.text }}</p><small>{{ dayOf(x.at) }}</small></article></template>
-          <button v-if="role" class="btn soft small" :disabled="asking" @click="askReview">{{ asking ? "他在写……" : b.his ? "请他重写一篇" : `请${role.name}也写一篇` }}</button>
+          <button v-if="role" class="btn soft small" :disabled="asking" @click="askReview">{{ asking ? "ta在写……" : b.his ? "请ta重写一篇" : `请${role.name}也写一篇` }}</button>
           <article v-if="b.mine || b.impression" class="mem" @click="editImpression"><b>{{ role?.name }}记着的印象<template v-if="roundOf(b) > 1">（第 {{ roundOf(b) }} 遍）</template></b><p>{{ b.impression?.text || "读完以后会自己整理一句，点这里也能自己写" }}</p></article>
           <button v-if="b.mine" class="btn soft small" @click="reread">再读一遍</button>
         </template>
@@ -170,7 +170,7 @@ const stars = n => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 
       <section v-if="b.past?.length">
         <h4>以前读的几遍</h4>
         <article v-for="x in [...b.past].reverse()" :key="x.round" class="mem"><b>第 {{ x.round }} 遍{{ x.mine?.stars ? " · " + stars(x.mine.stars) : "" }}</b><p>{{ x.impression?.text || x.mine?.text || "（没写读后感）" }}</p>
-          <details v-if="x.his?.text || x.imprs?.length" class="past-more"><summary>他那一遍的读后感和中途印象</summary><p v-if="x.his?.text">{{ x.his.text }}</p><p v-for="(m, k) in x.imprs || []" :key="k" class="im">{{ k + 1 }}. {{ m.text }}</p></details>
+          <details v-if="x.his?.text || x.imprs?.length" class="past-more"><summary>ta那一遍的读后感和中途印象</summary><p v-if="x.his?.text">{{ x.his.text }}</p><p v-for="(m, k) in x.imprs || []" :key="k" class="im">{{ k + 1 }}. {{ m.text }}</p></details>
           <small>{{ new Date(x.at).toLocaleDateString("zh-CN") }}</small></article>
       </section>
 
@@ -178,8 +178,8 @@ const stars = n => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 
         <h4>{{ role.name }} 的中途印象<small class="h-sub">每读 2 万字写一句，平时只带最新的</small></h4>
         <article v-if="b.imprs?.length" class="mem"><p>{{ b.imprs.at(-1).text }}</p><small>读到{{ chOf(b.imprs.at(-1).upTo) }} · {{ dayOf(b.imprs.at(-1).at) }}</small></article>
         <div class="row-btns">
-          <button v-if="b.imprs?.length > 1" class="btn soft small" @click="showImprs = !showImprs">{{ showImprs ? "收起" : `看他的理解怎么变的（${b.imprs.length} 版）` }}</button>
-          <button class="btn soft small" :disabled="imprBusy" @click="imprNow">{{ imprBusy ? "他在想……" : "让他现在写一句" }}</button>
+          <button v-if="b.imprs?.length > 1" class="btn soft small" @click="showImprs = !showImprs">{{ showImprs ? "收起" : `看ta的理解怎么变的（${b.imprs.length} 版）` }}</button>
+          <button class="btn soft small" :disabled="imprBusy" @click="imprNow">{{ imprBusy ? "ta在想……" : "让ta现在写一句" }}</button>
         </div>
         <template v-if="showImprs">
           <article v-for="(x, i) in [...b.imprs].reverse()" :key="i" class="mem old"><p>{{ x.text }}</p><small>第 {{ b.imprs.length - i }} 版 · 读到{{ chOf(x.upTo) }} · {{ dayOf(x.at) }}</small></article>
@@ -187,7 +187,7 @@ const stars = n => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 
       </section>
 
       <section v-if="b.gist?.text">
-        <h4>前情梗概<small class="h-sub">他自己客观记的，按章整理</small></h4>
+        <h4>前情梗概<small class="h-sub">ta自己客观记的，按章整理</small></h4>
         <button class="btn soft small" @click="showSegs = !showSegs">{{ showSegs ? "收起" : `看看（${b.gist.segs?.length || 1} 段，记到${chOf(b.gist.upTo)}）` }}</button>
         <template v-if="showSegs">
           <article v-for="(x, i) in b.gist.segs || [{ text: b.gist.text, upTo: b.gist.upTo, at: b.gist.at }]" :key="i" class="mem old"><p>{{ x.text }}</p><small>{{ x.chapter == null ? `第 ${i + 1} 段` : (b.chapters[x.chapter]?.title || `第 ${x.chapter + 1} 章`) }}{{ x.from ? ` · ${chOf(x.from)} 到 ${chOf(x.upTo)}` : "" }}{{ x.model ? ` · ${x.model}` : "" }}</small></article>
@@ -203,7 +203,7 @@ const stars = n => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 
       <section v-if="notes.some(n => n.unlocated)">
         <h4>待重新定位 / 未定位笔记</h4>
         <article v-for="n in notes.filter(n => n.unlocated)" :key="n.id" class="mem">
-          <b>{{ n.unlocated.chapter }} · {{ n.from === 'ai' ? '他' : '我' }}</b>
+          <b>{{ n.unlocated.chapter }} · {{ n.from === 'ai' ? 'ta' : '我' }}</b>
           <p>「{{ n.unlocated.quote || n.quote || '未保存摘录' }}」</p><p>{{ n.text || '（划线）' }}</p>
         </article>
       </section>

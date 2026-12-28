@@ -1,5 +1,5 @@
 <script setup>
-// 语音消息：你的录音（file），或者他的 [语音:…]（text，点了才用「他的声音」生成）
+// 语音消息：你的录音（file），或者ta的 [语音:…]（text，点了才用「ta的声音」生成）
 import { ref, computed, onBeforeUnmount } from "vue";
 import { voiceBlob, speak, ttsReady, transcribe, sttReady } from "../lib/media.js";
 import { toast } from "../lib/toast.js";
@@ -7,7 +7,7 @@ import { toast } from "../lib/toast.js";
 const emit = defineEmits(["transcribed", "more"]);
 const props = defineProps({
   file: String, // 你的录音
-  text: String, // 他要说的话
+  text: String, // ta要说的话
   dur: Number,
   transcript: String, // 你的录音转出来的文字
   mine: Boolean,

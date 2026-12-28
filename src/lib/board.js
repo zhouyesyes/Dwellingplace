@@ -1,8 +1,8 @@
 // 板块记忆：每个板块一小段长期的状态，不像【此刻】那样过 24 小时就忘，放在全局记忆里一直带着
 //   共写：没归档的书，每本「现在到哪了 / 下一步」（p.board = { progress, next, at, by }），直到你把那本书归档
 //   共读：在读的书读到哪；读完的书一句印象（b.impression = { text, at, by }，100 字以内），读第二遍起书名后面标「第 N 次」
-//   笔友：他邮箱里的笔友，每人一句话（store.penpals [{ id, roleId, email, name, note, at, by }]，50 字以内）
-// 他可以自己写 [写书进度:书名|现在到哪了|下一步]、[笔友:名字或邮箱|一句话]；整理讨论、读完一本书时他自己也会顺手更新；你在记忆库里也能改
+//   笔友：ta邮箱里的笔友，每人一句话（store.penpals [{ id, roleId, email, name, note, at, by }]，50 字以内）
+// ta可以自己写 [写书进度:书名|现在到哪了|下一步]、[笔友:名字或邮箱|一句话]；整理讨论、读完一本书时ta自己也会顺手更新；你在记忆库里也能改
 import { store, uid, solo } from "../store/index.js";
 import { projects, ideaBoard } from "./writing.js";
 
@@ -42,7 +42,7 @@ export function readingBoard() {
   const done = list.filter(b => b.mine).map(b => `- 《${b.title}》${nth(b)}：读完了${b.mine.stars ? `（${"★".repeat(b.mine.stars)}）` : ""}。${b.impression?.text || "（印象还没整理）"}`);
   return [...reading, ...done].join("\n");
 }
-// 读完（你打了分、或者他写了读后感）：用他自己把这次的印象缩成一句
+// 读完（你打了分、或者ta写了读后感）：用ta自己把这次的印象缩成一句
 export async function bookImpression(role, b) {
   const { oneShot, meName } = await import("./chat.js");
   const me = meName(role);
@@ -111,7 +111,7 @@ export const boardRule = who => [
   `认识了新笔友、或者对某个笔友有了新的了解，可以写：[笔友:名字或邮箱|一句话]，${PAL_MAX} 字以内（是谁、聊到哪了、要记得的事）。`,
 ].join("\n");
 
-// 他回复里的 [写书进度:…]、[笔友:…]
+// ta回复里的 [写书进度:…]、[笔友:…]
 export function applyBoardTags(role, text, { project } = {}) {
   const notes = [];
   const clean = String(text || "").replace(BOARD_RE, (_, op, body) => {

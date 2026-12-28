@@ -72,7 +72,7 @@ const amount = r => (r.unit === "token" ? `${fmtTok(r.now)} / ${fmtTok(r.limit)}
         </article>
         <p v-if="!h.recalls.length" class="dim">还没有自动想起过。</p>
 
-        <h4>他最近翻的记忆</h4>
+        <h4>ta最近翻的记忆</h4>
         <article v-for="(x, i) in h.searches" :key="i" class="log">
           <p class="dim">{{ when(x.ts) }} · 翻「{{ x.q }}」· 找到 {{ x.count }} 条</p>
           <p v-if="x.cards.length"><button v-for="m in x.cards" :key="m.id" class="chip" @click="emit('view', m)">{{ m.title }}</button></p>

@@ -183,7 +183,7 @@ async function readPage(target, maxLength) {
 // 唤醒
 //
 // 栖所把需要的东西（设定、记忆、最近的聊天、API、MCP）同步到 KV 里，
-// 定时任务每分钟看一次：哪个 AI 该醒了，就替 TA 调用一次模型（你定的时间、他定的闹钟，到点就醒，不看你们刚聊没聊过）。
+// 定时任务每分钟看一次：哪个 AI 该醒了，就替 TA 调用一次模型（你定的时间、ta定的闹钟，到点就醒，不看你们刚聊没聊过）。
 // TA 可以发消息、用工具，也可以什么都不做；发的消息先放在「收件箱」里，
 // 同时推送通知到手机，等栖所打开时取走。
 //
@@ -1177,7 +1177,7 @@ async function runWakeInner(env, cfg, role, reasons, now = Date.now()) {
 
 // ---------- 自由时间：门厅 → 屋子 ----------
 // 先在门厅看一张小清单（不带聊天记录，很小的一次请求），自己挑去哪；挑了再带着那间屋子的小背包进去（第二次请求）。继续睡就只有门厅这一次
-// 最近几次自由时间去了哪（role.freeLog，新的在前，栖所同步时带来）：说给他听，让他想起自己最近的习惯
+// 最近几次自由时间去了哪（role.freeLog，新的在前，栖所同步时带来）：说给ta听，让ta想起自己最近的习惯
 const FREE_GROUP_NAME = { read: "读书", talk: "讨论室", write: "共写", chat: "聊天", mail: "信箱", tide: "潮间带" };
 const freeGroup = k => String(k).startsWith("garden:") ? k : String(k).split(":")[0];
 function freeHabit(role, rooms, now) {
@@ -1277,7 +1277,7 @@ async function runRoom(env, cfg, role, room, into, lobbyUsage = { input: 0, outp
 }
 
 // ---------- 事件唤醒：她离开以后，来信、书里的批注、共写的更新 ----------
-// 栖所同步时带着「他还没看到的事」（role.events，每件写明去哪间屋子）。她离开 30 分钟、事情也过了 30 分钟才叫醒，
+// 栖所同步时带着「ta还没看到的事」（role.events，每件写明去哪间屋子）。她离开 30 分钟、事情也过了 30 分钟才叫醒，
 // 几件事合成一次；一天最多 3 次。去那件最新的事所在的屋子（来信去聊天）
 const EVENT_QUIET = 30 * 60_000;
 const EVENT_PER_DAY = 3;
@@ -1321,7 +1321,7 @@ async function deliverSay(env, cfg, role, says, now = Date.now()) {
   const item = {
     id: rid() + rid(), roleId: role.id, threadId: role.threadId || null, ts: now,
     reasons: says.map(x => x.why), silent: false, direct: true, text,
-    notes: [{ text: "到点直接发的，没有叫醒他（不花额度）" }], usage: { input: 0, output: 0, rounds: 0 },
+    notes: [{ text: "到点直接发的，没有叫醒ta（不花额度）" }], usage: { input: 0, output: 0, rounds: 0 },
     apiId: null, model: "", alarms: (await listAlarms(env, role.id)).map(a => alarmView(a, now)),
   };
   await boxAdd(env, item, role);
@@ -1523,7 +1523,7 @@ async function tick(env, now = Date.now()) {
         changed = true;
       }
     }
-    // 自由时间：你定的几个时间点，他醒来自己挑想做什么
+    // 自由时间：你定的几个时间点，ta醒来自己挑想做什么
     for (const t of w.freeTimes || []) {
       const tm = hm2min(t);
       const fk = "free " + t;
@@ -1547,7 +1547,7 @@ async function tick(env, now = Date.now()) {
     // TA 自己定的闹钟
     const mine = alarms.filter(a => a.roleId === role.id && a.at <= now);
     for (const a of mine) {
-      if (a.say) { says.push({ say: a.say, why: `他定的闹钟（${a.note || "提醒"}）` }); await dropAlarms(env, [a.key]); }
+      if (a.say) { says.push({ say: a.say, why: `ta定的闹钟（${a.note || "提醒"}）` }); await dropAlarms(env, [a.key]); }
       else reasons.push({ kind: "alarm", text: `你给自己定的闹钟响了（${a.note || "没写要做什么"}）`, key: a.key });
     }
     if (says.length) {
@@ -1611,7 +1611,7 @@ async function tick(env, now = Date.now()) {
     const item = reasons.every(r => r.kind === "free") ? await runFree(env, cfg, role, reasons, now)
       : reasons.every(r => r.kind === "event") ? await runEvent(env, cfg, role, reasons, now)
       : await runWake(env, cfg, role, reasons.filter(r => r.kind !== "free"), now);
-    // 和别的一起响的事件：照平时醒来，也记下哪些信算他看过了
+    // 和别的一起响的事件：照平时醒来，也记下哪些信算ta看过了
     if (!item.events && reasons.some(r => r.kind === "event")) {
       const evs = reasons.flatMap(r => r.events || []);
       item.events = { upTo: Math.max(...evs.map(e => e.ts)), letters: evs.filter(e => e.kind === "letter").map(e => e.id) };
@@ -1847,7 +1847,7 @@ export default {
         const get = k => (t.match(new RegExp(`^${k}=(.*)$`, "m")) || [])[1] || "";
         where = { colo: get("colo"), loc: get("loc") };
       } catch { /* 查不到就算了 */ }
-      return json({ ok: true, version: 44, features: ["search", "mcp", "fetch", ...(env.KV ? ["wake", "bridge", "daily-special"] : [])], providers: Object.keys(PROVIDERS), ready, kv: !!env.KV, tick, where });
+      return json({ ok: true, version: 45, features: ["search", "mcp", "fetch", ...(env.KV ? ["wake", "bridge", "daily-special"] : [])], providers: Object.keys(PROVIDERS), ready, kv: !!env.KV, tick, where });
     }
 
     if (path === "/search" && req.method === "POST") {

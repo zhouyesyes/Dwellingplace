@@ -1,13 +1,13 @@
 import { summaryTemplate } from "./summaryTemplate.js";
 // 共读的讨论室：每本书一间（《雨季》讨论室），共读室里还有一间大的（聊读过的、在读的书，读书这件事）。
-// 和共写的讨论一样：说一句，他回一句；按 token 算，讨论原文到上限的八成就把前面新的这段整理成一小段，结合已有摘要重写整份摘要。
+// 和共写的讨论一样：说一句，ta回一句；按 token 算，讨论原文到上限的八成就把前面新的这段整理成一小段，结合已有摘要重写整份摘要。
 //
-// 每次给他看的（场景在前，全局在后）：
-//   一本书的讨论室：这本书读到哪、第几遍；前情梗概（太长留后面）；他一路写的中途印象（每版都给，最新的标出来）；
-//                   他的读后感（每一遍的）和你的读后感；最近的划线批注；讨论摘要和摘要之后的讨论
-//   大讨论室：书架上每本书一行（读到哪、他最新的印象、读后感几颗星和开头）；讨论摘要和之后的讨论
+// 每次给ta看的（场景在前，全局在后）：
+//   一本书的讨论室：这本书读到哪、第几遍；前情梗概（太长留后面）；ta一路写的中途印象（每版都给，最新的标出来）；
+//                   ta的读后感（每一遍的）和你的读后感；最近的划线批注；讨论摘要和摘要之后的讨论
+//   大讨论室：书架上每本书一行（读到哪、ta最新的印象、读后感几颗星和开头）；讨论摘要和之后的讨论
 //   全局记忆：常驻和相关的记忆卡片、板块记忆、此刻、主聊天最近几千 token（「场景里带主聊天多少」那个设置，默认 6k）
-//   涉及以前的事：他可以写 [翻记忆:关键词]，在所有聊天和记忆里找，找到了再回（一次最多翻两回）
+//   涉及以前的事：ta可以写 [翻记忆:关键词]，在所有聊天和记忆里找，找到了再回（一次最多翻两回）
 import { reactive } from "vue";
 import { store, uid } from "../store/index.js";
 import { get, set, onRemoteChange } from "./kv.js";
@@ -65,7 +65,7 @@ export function roomAfterSum(owner, list) {
   return i >= 0 ? list.slice(i + 1) : list;
 }
 
-// ---------- 给他看的 ----------
+// ---------- 给ta看的 ----------
 const cut = (t, n) => (t.length > n ? "……" + t.slice(-n) : t);
 const where = b => {
   const pct = Math.round(progressOf(b) * 100);
@@ -76,7 +76,7 @@ function bookParts(b, me) {
   out.push({ key: "book", label: "这本书", text: `《${b.title}》${b.author ? `（${b.author}）` : ""}：${where(b)}${(b.round || 1) > 1 ? `，这是第 ${b.round} 遍读` : ""}。` });
   const ch = b.pos?.ch ?? b.hisPos?.ch ?? 0;
   const gist = chapterGist(b, ch, 4000);
-  if (gist) out.push({ key: "gist", label: "前情梗概", text: `前情梗概（他自己客观记的）：\n${gist}` });
+  if (gist) out.push({ key: "gist", label: "前情梗概", text: `前情梗概（ta自己客观记的）：\n${gist}` });
   if (b.imprs?.length) out.push({ key: "imprs", label: `你的中途印象（${b.imprs.length} 版）`, text: `你一路读下来写的中途印象（从早到晚，最后一条是你现在的看法；前面的是以前的想法，可能被你推翻过）：\n${b.imprs.map((x, i) => `${i + 1}. ${x.text}`).join("\n")}` });
   const his = [...(b.past || []).filter(x => x.his?.text).map(x => ({ ...x.his, round: x.round })), ...(b.hisOld || []), ...(b.his ? [b.his] : [])];
   if (his.length) out.push({ key: "his", label: "你的读后感", text: his.map(x => `你第 ${x.round || 1} 遍读完写的读后感（${x.stars} 星）：\n${x.text.slice(0, 1500)}`).join("\n\n") });
@@ -94,7 +94,7 @@ function hallParts(me) {
   }).join("\n")}` });
   return out;
 }
-// 场景记忆一段段（记忆库「看看发给他的」也能用）
+// 场景记忆一段段（记忆库「看看发给ta的」也能用）
 export function roomSceneParts(id, list, me) {
   const owner = roomOwner(id);
   const b = roomBook(id);
@@ -127,7 +127,7 @@ export async function roomPrompt(role, id, extra = "", alone = false) {
   ].filter(Boolean).join("\n");
 }
 
-// ---------- 说一句，他回一句 ----------
+// ---------- 说一句，ta回一句 ----------
 const RECALL_LINE = /^\s*\[翻记忆[:：]\s*([^\]\n]{1,60})\]\s*$/m;
 export async function roomTalk(role, id, text) {
   const { oneShot, visibleText, meName } = await import("./chat.js");
@@ -181,7 +181,7 @@ export async function compressRoom(role, id, { keep, why = "manual" } = {}) {
       b ? `你和${me}在共读室的讨论室里聊《${b.title}》。` : `你和${me}在共读室的大讨论室里聊书。`,
       prev ? `已有的完整摘要：\n${prev}\n` : "",
       `下面是你们${prev ? "接着" : ""}讨论的：\n${old.map(m => `${m.from === "me" ? me : "你"}：${(m.text || "").slice(0, 600)}`).join("\n")}\n`,
-      `结合已有完整摘要和下面的新讨论，重新整理整份摘要，写给以后接着讨论的自己看：聊了哪些书、哪些地方，各自怎么看，有什么分歧，${me}在意什么。书里的人物写名字，别用含糊的「他」「她」。按先后，客观简洁，保留已有摘要中的重要事实、约定和未完成事项，合并重复内容，并根据新内容更新已变化的情况。保留重要事件的日期和先后关系。`,
+      `结合已有完整摘要和下面的新讨论，重新整理整份摘要，写给以后接着讨论的自己看：聊了哪些书、哪些地方，各自怎么看，有什么分歧，${me}在意什么。书里的人物写名字，别用含糊的「ta」「她」。按先后，客观简洁，保留已有摘要中的重要事实、约定和未完成事项，合并重复内容，并根据新内容更新已变化的情况。保留重要事件的日期和先后关系。`,
       summaryTemplate(me),
       roomSuggestRule(role, me, { not: "书里的内容" }),
     ].filter(Boolean).join("\n"), { helper: true, raw: true })).trim();

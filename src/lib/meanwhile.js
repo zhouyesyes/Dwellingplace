@@ -1,5 +1,5 @@
 import { writeMood, currentMood, moodTimelineEntries } from "./moodHistoryCore.mjs";
-// 日常（Days）：她、他、小螃蟹三个人共用的生活记录页。
+// 日常（Days）：她、ta、小螃蟹三个人共用的生活记录页。
 //   日历：每天每人一个心情，下方放当月的「待续」（计划）
 //   日常（共同动态）：便笺、拍立得，可以短回复、轻互动（没有点赞数）
 // 数据都在 store.meanwhile 里（随 meta 一起同步），每样都带 id，两台设备同时改也能合并：
@@ -10,7 +10,7 @@ import { writeMood, currentMood, moodTimelineEntries } from "./moodHistoryCore.m
 //           周期待续的 date / month 跟着开始日，不算「某一天的待续」，每天要做的由 planItemsOn 现算
 //   shells  { id: 日期, date, ts, n }  拾贝（今日小报）：哪天打印过、打了几次；小票内容每次按当天的数据现生成，不存
 //   diaries：第二版的日记，先留着位置
-// who：她是 "me"，他是 MAIN，小螃蟹是 CRAB
+// who：她是 "me"，ta是 MAIN，小螃蟹是 CRAB
 import { store, uid, roleById, MAIN, CRAB } from "../store/index.js";
 import { todayYmd, ymd } from "./dates.js";
 import { deleteImage, imageBase64 } from "./images.js";
@@ -67,7 +67,7 @@ export function whoInfo(who) {
   const r = roleById(who);
   return r ? { who, name: r.name, color: r.color, avatar: r.avatar } : { who, name: "（已离开）", color: "#c8c8d0", avatar: null };
 }
-// 这个人（角色）有没有住进来：他一直在，小螃蟹要请进来
+// 这个人（角色）有没有住进来：ta一直在，小螃蟹要请进来
 export const whoList = () => [ME, ...store.roles.map(r=>r.id)];
 
 // ---------- 日期 ----------
@@ -102,7 +102,7 @@ const parseYmd = str => { const [y, m, d] = str.split("-").map(Number); return n
 const dayDiff = (a, b) => Math.round((parseYmd(b) - parseYmd(a)) / 86400_000);
 const monthDays = (y, m) => new Date(y, m, 0).getDate();
 const clampInt = (v, lo, hi, def) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def; };
-// 把各种来源（界面、同步回来的、他们写的）的周期整理成固定样子；不对就返回 null（当成普通待续）
+// 把各种来源（界面、同步回来的、ta们写的）的周期整理成固定样子；不对就返回 null（当成普通待续）
 export function normalizeRepeat(r) {
   if (!r || !REPEAT_TYPES.includes(r.type)) return null;
   const start = YMD_RE.test(r.start || "") ? r.start : todayYmd();
@@ -362,8 +362,8 @@ export function removePlan(plan) {
 export const unseenCount = () => { const m = ensureMeanwhile(); return m.posts.filter(p => p.who !== ME && p.src !== "plan" && p.ts > (m.seenAt || 0)).length; };
 export const markSeen = () => { const m = ensureMeanwhile(); if (!m.seenAt || Date.now() - m.seenAt > 1000) m.seenAt = Date.now(); };
 
-// ---------- 他和小螃蟹用的指令 ----------
-// 都是单独一行写的才算数（写在句子中间当例子讲的不算），这样他们解释「怎么写」的时候不会真的贴出去
+// ---------- ta和小螃蟹用的指令 ----------
+// 都是单独一行写的才算数（写在句子中间当例子讲的不算），这样ta们解释「怎么写」的时候不会真的贴出去
 const lineRe = body => new RegExp(`^[ \\t]*\\[${body}\\][ \\t]*$`, "gm");
 export const TIDE_POST_RE = lineRe("(?:日常|潮间带)[:：]([^\\]]{1,600})");
 export const TIDE_REPLY_RE = lineRe("(?:日常回复|潮间带回复)[:：]\\s*#?(\\d{1,6})\\s*[|｜]([^\\]]{1,300})");
@@ -387,7 +387,7 @@ function planDate(str) {
   if (parts.length === 2 && ymd < ymdAdd(today, -60) && ok(y + 1)) ymd = `${y + 1}-${ymd.slice(5)}`;
   return ymd;
 }
-// 他们写的周期：每天 / 每周三 / 每周一三五 / 每月15号 / 每3天（也认每隔3天）/ 每年12-25（也认12月25日）；加 days（持续几天）或 untilStr（到某天）；认不出来返回 null
+// ta们写的周期：每天 / 每周三 / 每周一三五 / 每月15号 / 每3天（也认每隔3天）/ 每年12-25（也认12月25日）；加 days（持续几天）或 untilStr（到某天）；认不出来返回 null
 const CN_WEEK = { 日: 0, 天: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6 };
 function parseRepeat(spec, tail) {
   const t = String(spec || "").replace(/\s+/g, "");
@@ -455,7 +455,7 @@ export function applyTideTags(role, text) {
 // 聊天里显示时藏起来
 export const stripTideTags = text => String(text || "").replace(TIDE_ANY_RE, "");
 
-// 给他们看的说明（不常变，放系统提示里）
+// 给ta们看的说明（不常变，放系统提示里）
 export function tideForAI(role, who) {
   const names = MOODS.map(x => `${x.name}（${x.feel}）`).join("、");
   return [
@@ -528,7 +528,7 @@ export function tideMoment(role, opt = {}) {
   return lines.join("\n");
 }
 
-// 主聊天里：最近 3 小时别人贴（或补）的图，最多 4 张，跟在【此刻】后面给他看（醒来的房间只能带文字）
+// 主聊天里：最近 3 小时别人贴（或补）的图，最多 4 张，跟在【此刻】后面给ta看（醒来的房间只能带文字）
 export async function tideImageParts(role) {
   const since = Date.now() - 3 * 3600_000;
   const posts = ensureMeanwhile().posts.filter(p => p.who !== role.id && Math.max(p.ts, p.editedAt || 0) > since && imgsOf(p).length).sort((a, b) => b.ts - a.ts);

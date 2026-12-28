@@ -10,7 +10,7 @@ import SubHeader from "../components/SubHeader.vue";
     <SubHeader title="桌宠" />
     <div class="list-card">
       <div class="list-row">
-        <Icon name="heart" :size="20" /><span class="grow">桌宠小章鱼<span class="sub">站在输入框上面，他回复时敲键盘；共读时站在「一起读」上面</span></span>
+        <Icon name="heart" :size="20" /><span class="grow">桌宠小章鱼<span class="sub">站在输入框上面，ta回复时敲键盘；共读时站在「一起读」上面</span></span>
         <div class="seg">
           <button :class="{ on: store.settings.pet !== false }" @click="store.settings.pet = true">开</button>
           <button :class="{ on: store.settings.pet === false }" @click="store.settings.pet = false">关</button>

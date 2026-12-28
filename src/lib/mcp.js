@@ -202,7 +202,7 @@ export async function callTool(server, name, args, who = "", options = {}) {
   try { result = await callToolRaw(server, name, args); }
   catch (e) { if (activity) finishDeviceActivity(activity, true); throw e; }
   finally { await takeLease(server, who, true); }
-  // 工具返回的图片（比如浏览器截图、网页里的图）：原样交给他看（最多 12 张）
+  // 工具返回的图片（比如浏览器截图、网页里的图）：原样交给ta看（最多 12 张）
   const images = (result?.content || []).filter(c => c.type === "image" && c.data).slice(0, 12).map(c => ({ data: c.data, mime: c.mimeType || "image/jpeg" }));
   if (activity) finishDeviceActivity(activity, !!result?.isError, images);
   return { text: resultText(result), isError: !!result?.isError, images, activity };

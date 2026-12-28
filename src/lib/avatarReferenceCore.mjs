@@ -19,7 +19,7 @@ export function resolveAvatarQuery(raw,descriptors=[]) {
  if(!q||!avatarQuery(raw,descriptors))return {matches:[],reason:'unrelated'};
  if(/我们的|双方|两人|两边/.test(q))return {matches:[self,user].filter(Boolean)};
  if(/^(我的|我现在的|我当前的|自己的|自己现在的|自己当前的)(头像|頭像)$/.test(q)||q==='当前头像'||q==='现在的头像')return {matches:self?[self]:[]};
- if(/^(对方|用户|她|他|你)的?(头像|頭像)$/.test(q))return {matches:user?[user]:[]};
+ if(/^(对方|用户|她|他|ta|你)的?(头像|頭像)$/.test(q))return {matches:user?[user]:[]};
  const library=descriptors.filter(d=>d.subject==='library');
  const named=library.filter(d=>[clean(d.name),'头像'+clean(d.name),'头像库'+clean(d.name),'头像库里的'+clean(d.name)].includes(q));
  if(named.length)return {matches:named.length===1?named:[],reason:named.length>1?'ambiguous':undefined};

@@ -1,5 +1,5 @@
 <script setup>
-// 他写的 ```html 小网页：直接在消息里展开显示（关在沙盒里，碰不到栖所的数据）；点「全屏」看大的
+// ta写的 ```html 小网页：直接在消息里展开显示（关在沙盒里，碰不到栖所的数据）；点「全屏」看大的
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 import { toast } from "../lib/toast.js";
 

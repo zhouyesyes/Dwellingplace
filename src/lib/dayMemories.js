@@ -1,4 +1,4 @@
-// 某一天他记住了什么（接了心潮的才有）：潮汐表格子上的小星星，点日期后在下面列出来
+// 某一天ta记住了什么（接了心潮的才有）：潮汐表格子上的小星星，点日期后在下面列出来
 // 以前白日历（CalendarWidget）里的这个功能，搬到了 Record 页的潮汐表
 import { computed, onMounted } from "vue";
 import { useRouter } from "vue-router";

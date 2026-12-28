@@ -100,7 +100,7 @@ const aiBubble = who => {
 };
 // 群聊需要模型辅助整理时，从本群成员中选择。
 const realRole = computed(() => isGroup ? groupMembers.value.find(member => !member.externalAgent) || groupMembers.value[0] : role.value);
-// 他正被叫醒、在中转那边行动（比如花园说游戏轮到他了）
+// ta正被叫醒、在中转那边行动（比如花园说游戏轮到ta了）
 const wakeBusy = computed(() => role.value && wakeStatus.busy?.[role.value.id]);
 
 // ---------- 当前对话 ----------
@@ -220,7 +220,7 @@ onMounted(async () => {
 });
 
 // ---------- 消息排版：气泡各自成行，时间放在连续消息的最后一行 ----------
-// 他一边说话一边用工具：提示条（带 at）插在说到一半的地方，前后的话都留着
+// ta一边说话一边用工具：提示条（带 at）插在说到一半的地方，前后的话都留着
 // at 是流式时记下的位置；后面标记被去掉、文字变短，位置会偏。只在段落边界上切，不切进 [网址卡片:…] 这类方括号指令里面
 function safeCut(text, at) {
   at = Math.max(0, Math.min(at, text.length));
@@ -416,7 +416,7 @@ const browserPanel = computed(() => privateChatTools.value && deviceWindow.open 
   deviceWindow.panel === "browser" && deviceWindow.roleId === role.value.id);
 async function send(reply = true) {
   const enqueue = busy.value && !following[threadId.value] && (thread.value?.replyBackend === "codex" || browserPanel.value) && !isGroup;
-  if (busy.value && !following[threadId.value] && !enqueue) return; // 他在续发的时候可以插话
+  if (busy.value && !following[threadId.value] && !enqueue) return; // ta在续发的时候可以插话
   const text = draft.value.trim();
   if (attachments.value.some(a => a.kind === "binary") && !canAttachArchive.value) {
     return toast("请在当前对话开启一个 Codex 仓库后再发送文件。");
@@ -433,10 +433,10 @@ async function send(reply = true) {
     return;
   }
   if (!text && !attachments.value.length) return;
-  // 他正被叫醒、在行动：先只把话放过去，不另外叫他回（不然两边一起动，就重复了）
+  // ta正被叫醒、在行动：先只把话放过去，不另外叫ta回（不然两边一起动，就重复了）
   if (reply && wakeBusy.value) {
     reply = false;
-    toast(`${role.value.name} 正在行动，话先放在这儿；等他做完，需要的话再让他回你`, 4000);
+    toast(`${role.value.name} 正在行动，话先放在这儿；等ta做完，需要的话再让ta回你`, 4000);
   }
   if((externalThread(thread.value)||mentionMusi.value)&&attachments.value.length)return toast("慕斯桥接一期仅支持文字，请先移除附件或取消@慕斯");
   const atts = attachments.value;
@@ -448,7 +448,7 @@ async function send(reply = true) {
   scrollToBottom(true);
   try{await sendMessage(thread.value, text, atts, { reply, quote, mentions: mentionMusi.value ? ["musi"] : [] });mentionMusi.value=false;}catch(e){toast(e.message,5000);}
 }
-// 提问卡答完点「好了」：卡片记下选了什么（变淡、不能再点），答案作为她的一条消息发出去，他接着回
+// 提问卡答完点「好了」：卡片记下选了什么（变淡、不能再点），答案作为她的一条消息发出去，ta接着回
 async function answerAsk(msg, { picks, others }) {
   if (msg.ask.done) return;
   const text = askAnswerText(msg.ask, picks, others);
@@ -465,7 +465,7 @@ async function sendSticker(s) {
   scrollToBottom(true);
   await sendMessage(thread.value, `[表情:${s.name}]`, [], { reply: false });
 }
-// 最后一条是自己的、他还没回：可以让他回复
+// 最后一条是自己的、ta还没回：可以让ta回复
 const needReply = computed(() => {
   const ready = isGroup ? groupMembers.value.some(member => {
     if (member.externalAgent) return false;
@@ -478,7 +478,7 @@ const needReply = computed(() => {
   const last = messages.value[messages.value.length - 1];
   return !!last && last.from === "user";
 });
-// 让他回复：输入框里有字就先发出去
+// 让ta回复：输入框里有字就先发出去
 async function askReply() {
   if (busy.value) return;
   if (draft.value.trim() || attachments.value.length) return send(true);
@@ -487,7 +487,7 @@ async function askReply() {
   await generate(thread.value);
 }
 
-// 心潮：名字旁边显示他此刻的心情小脸
+// 心潮：名字旁边显示ta此刻的心情小脸
 const mind = computed(() => snapOf(role.value));
 const moodFace = computed(() => {
   const s = mind.value;
@@ -538,12 +538,12 @@ async function sendRec() {
   scrollToBottom(true);
   await sendMessage(thread.value, "", [att], { reply: false });
 }
-// 朗读他的一条回复
+// 朗读ta的一条回复
 async function readAloud() {
   const m = actionMsg.value;
   actionMsg.value = null;
   const speaker = speakerOf(m.who);
-  if (!ttsReady(speaker)) return toast("先在「设置 → 语音和画画」里设置他的声音", 3500);
+  if (!ttsReady(speaker)) return toast("先在「设置 → 语音和画画」里设置ta的声音", 3500);
   try {
     const a = new Audio(await speak(splitBubbles(m.text).map(b => voiceText(b) || b).join("\n"), speaker));
     await a.play();
@@ -703,7 +703,7 @@ function bubbleVars(c, k) {
   // 浅色的气泡在深色模式下混进卡片色（只留一点颜色），字跟着主题；深色的气泡照旧，配白字
   return lum < 0.55 ? { [`--${k}`]: c, [`--${k}-text`]: "#ffffff" } : { [`--${k}`]: `color-mix(in srgb, ${c} var(--pastel), var(--card))`, [`--${k}-text`]: "var(--text)" };
 }
-// 他的气泡 + 你自己的（没选过就是卡片色）
+// ta的气泡 + 你自己的（没选过就是卡片色）
 const defaultTheirColor = "#fffaf6";
 const defaultMineColor = "#ffe9dd";
 const normalizeBubbleColor = color => typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color.trim()) ? color.trim().toLowerCase() : "";
@@ -777,7 +777,7 @@ const openThink = reactive({});
 
 // 超出整理次数的日历操作：你点了才执行
 function confirmCal(ev) {
-  ev.text = runCalendarOp(role.value, ev.calAction) + "（你帮他记的）";
+  ev.text = runCalendarOp(role.value, ev.calAction) + "（你帮ta记的）";
   ev.calAction.done = true;
   saveMessages(thread.value.id);
 }
@@ -843,9 +843,9 @@ function showDraft(message) {
   draftMessage.value = message;
   actionMsg.value = null;
 }
-const actionBubble = ref(""); // 点的是他回复里的哪一段（引用就引这一段）
+const actionBubble = ref(""); // 点的是ta回复里的哪一段（引用就引这一段）
 const editing = ref(null); // { msg, text }
-// 引用：选一条（他的就是点的那一段），输入框上面出现，发出去时挂在你的消息上
+// 引用：选一条（ta的就是点的那一段），输入框上面出现，发出去时挂在你的消息上
 const quoting = ref(null);
 function quoteMsg() {
   const m = actionMsg.value;
@@ -1106,7 +1106,7 @@ async function avatarEnd(e, who) {
   if (!avatarTap || avatarTap.el !== e.currentTarget || now - avatarTap.at > 330) { avatarTap = { el: e.currentTarget, at: now }; return; }
   avatarTap = null;
   if (!thread.value) return;
-  if (busy.value) { toast("等他说完再戳一戳吧", 2000); return; }
+  if (busy.value) { toast("等ta说完再戳一戳吧", 2000); return; }
   animatePoke("ai");
   const target = speakerOf(who);
   await sendMessage(thread.value, pokeText(target, "user"), [], { poke: true, speaker: isGroup ? target : null }); // 群里戳了谁，谁回
@@ -1373,7 +1373,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
 
     <!-- 上下文 -->
     <UsageSheet :open="ctxOpen" :all="allMessages" :path="messages" :limit="ctxInfo?.limit ?? (codexUsage ? 0 : 200000)" :codex="codexUsage" :shown-count="shownCount" :summary="{ ...sharedSummary, ...summaryProgress(thread) }" @close="ctxOpen = false">
-      对话不会「用满」：摘要后面的聊天原文快到 {{ fmtTok(chatTokens()) }} token 的八成，他就把前面的整理进摘要（记忆卡片里的事他一直记得）。想让他记得更细、或者想省一点，往左滑就能改这个数；模型的上限在「设置 → API」里改。
+      对话不会「用满」：摘要后面的聊天原文快到 {{ fmtTok(chatTokens()) }} token 的八成，ta就把前面的整理进摘要（记忆卡片里的事ta一直记得）。想让ta记得更细、或者想省一点，往左滑就能改这个数；模型的上限在「设置 → API」里改。
     </UsageSheet>
 
     <!-- 模型切换 -->
@@ -1658,7 +1658,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
 .mine .bubble { background: var(--mine, var(--card)); color: var(--mine-text, inherit); border-bottom-right-radius: 3px; filter: drop-shadow(0 1px 1.5px rgba(40, 40, 60, .08)); }
 /* 小尖角：贴着气泡底边往外伸出一个尖，内侧一道弧（颜色跟着气泡走） */
 .bubble { position: relative; }
-/* 他回复里的标题、表格、列表、引用（Markdown） */
+/* ta回复里的标题、表格、列表、引用（Markdown） */
 .bubble :deep(.md-h) { font-weight: 700; margin: 2px 0 4px; }
 .bubble :deep(.md-h1) { font-size: 1.12em; }
 .bubble :deep(.md-h2) { font-size: 1.05em; }

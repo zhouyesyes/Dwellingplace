@@ -43,9 +43,9 @@ const dateText = d => { const [y, m, dd] = String(d || "").split("-"); return y 
             <div class="date">{{ dateText(letter.date) }}</div>
           </LetterPaper>
           <div v-if="!his" class="meta">
-            <span v-if="letter.locked">🔒 上着锁，他还读不到</span>
-            <span v-else-if="letter.readAt">他读过了</span>
-            <span v-else>他下次聊天时会读到</span>
+            <span v-if="letter.locked">🔒 上着锁，ta还读不到</span>
+            <span v-else-if="letter.readAt">ta读过了</span>
+            <span v-else>ta下次聊天时会读到</span>
             <button @click="emit('lock', letter)">{{ letter.locked ? "开锁" : "上锁" }}</button>
             <button class="del" @click="emit('remove', letter)">撕掉</button>
           </div>

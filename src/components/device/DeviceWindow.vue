@@ -135,7 +135,7 @@ const time = at => new Date(at).toLocaleTimeString('zh-CN', { hour: '2-digit', m
             <BrowserScreen :key="role.id" :role-id="role.id" @settings="go('/settings/tools')"/>
             <div class="device-section-title"><h3>刚刚在做</h3><span>{{ activities.length ? '本次打开期间' : '还没有新活动' }}</span></div>
             <ol class="device-timeline" v-if="activities.length"><li v-for="activity in activities.slice(0, 8)" :key="activity.id"><i :class="activity.status" /><div><strong>{{ activity.action }}</strong><small>{{ activity.origin || '浏览器操作' }}</small></div><span>{{ status(activity) }}<time>{{ time(activity.at) }}</time></span></li></ol>
-            <div v-else class="device-quiet"><span>· · ·</span><p>这里会留下他实际操作的小足迹。</p><small>聊天中也会出现同一张活动卡片。</small></div>
+            <div v-else class="device-quiet"><span>· · ·</span><p>这里会留下ta实际操作的小足迹。</p><small>聊天中也会出现同一张活动卡片。</small></div>
             <p class="device-footnote">截图仅临时显示。</p>
           </template>
           <section v-else-if="panel === 'box'" class="device-app-detail">

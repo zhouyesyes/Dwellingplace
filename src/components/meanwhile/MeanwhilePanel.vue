@@ -1,5 +1,5 @@
 <script setup>
-// 日常（Days）：她、他、小螃蟹三个人共用的生活记录页。
+// 日常（Days）：她、ta、小螃蟹三个人共用的生活记录页。
 // 日常：纸页日历、心情与共同便笺，数据继续沿用 meanwhile，不迁移或清空历史。
 // 住在抽屉打开的记录页里（RecordView 引用），日记本之类的放进插槽 after-temp
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";

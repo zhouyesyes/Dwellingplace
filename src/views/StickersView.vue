@@ -51,7 +51,7 @@ function del() {
     <SubHeader title="表情包">
       <button class="btn small" :disabled="busy" @click="add">{{ busy ? "加入中…" : "添加" }}</button>
     </SubHeader>
-    <p class="lead">他在回复里写 <code>[表情:名字]</code> 就会显示成那张图；你在聊天的「＋」里也能发。名字起得像描述一样（比如「抱抱」「委屈」「偷笑」），他才知道什么时候用。</p>
+    <p class="lead">ta在回复里写 <code>[表情:名字]</code> 就会显示成那张图；你在聊天的「＋」里也能发。名字起得像描述一样（比如「抱抱」「委屈」「偷笑」），ta才知道什么时候用。</p>
 
     <div v-if="store.roles.length > 1" class="tabs">
       <button v-for="t in tabs" :key="t.id" :class="{ on: tab === t.id }" @click="tab = t.id">{{ t.label }}</button>
@@ -67,7 +67,7 @@ function del() {
     <Sheet :open="!!editing" title="这张表情" @close="editing = null">
       <template v-if="editing">
         <img v-if="stickerUrl(editing.s)" :src="stickerUrl(editing.s)" alt="" class="big" />
-        <label class="field"><span>名字（他发的时候写这个）</span><input v-model="editing.name" class="input" maxlength="20" /></label>
+        <label class="field"><span>名字（ta发的时候写这个）</span><input v-model="editing.name" class="input" maxlength="20" /></label>
         <label v-if="store.roles.length > 1" class="field"><span>归谁</span>
           <select v-model="editing.owner" class="input"><option v-for="t in tabs" :key="t.id" :value="t.id">{{ t.label }}</option></select>
         </label>

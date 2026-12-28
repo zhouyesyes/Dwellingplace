@@ -1,7 +1,7 @@
 <script setup>
-// 一本书（共写）：点进来就是和他的讨论。上面一条短短的页头图（往下慢慢淡掉，讨论从它下面滑过去），像这本书的样子；
+// 一本书（共写）：点进来就是和ta的讨论。上面一条短短的页头图（往下慢慢淡掉，讨论从它下面滑过去），像这本书的样子；
 // 右上角「资料」从右边滑出半边：封面、书名、书脊颜色、定位、简介，下面是一个个资料夹（卡片）。
-// 卡片上可以贴便利贴：你的黄色，他的蓝色；他的可以「采纳」（接到卡片里）或撕掉。讨论页的背景、气泡颜色可以自己换
+// 卡片上可以贴便利贴：你的黄色，ta的蓝色；ta的可以「采纳」（接到卡片里）或撕掉。讨论页的背景、气泡颜色可以自己换
 import { ref, computed, nextTick, onMounted, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { store, MAIN, roleById, apiFor, modelFor, replySettingsFor, setRoleModelSettings, BUBBLE_COLORS } from "../store/index.js";
@@ -30,7 +30,7 @@ const route = useRoute();
 const router = useRouter();
 const p = computed(() => projectById(route.params.id));
 const role = computed(() => roleById(MAIN));
-const him = computed(() => role.value?.name || "他");
+const him = computed(() => role.value?.name || "ta");
 const isBox = computed(() => p.value?.kind === "ideas"); // 灵感抽屉：讨论一样，抽屉里是杂乱的灵感和以前的书，卡片有标签
 onMounted(async () => {
   if (!p.value) return exitPage(router);
@@ -52,12 +52,12 @@ const textOn = c => {
 // 共写室自己的字号（和聊天的分开调）
 const FONTS = { small: ["小", 0.92], standard: ["标准", 1.05], large: ["大", 1.18], xl: ["特大", 1.32] };
 const wf = computed(() => FONTS[store.settings.writeFont]?.[1] || FONTS.standard[1]);
-// 我的话有气泡（换气泡颜色）；他的话没有气泡，直接占满一行（换字的颜色）
+// 我的话有气泡（换气泡颜色）；ta的话没有气泡，直接占满一行（换字的颜色）
 const INKS = ["#2f2f36", "#4a4f5c", "#2f4a6b", "#3d5a4a", "#5a4632", "#6b3f4f", "#4b3f6b"];
 const look = computed(() => {
   const me = p.value?.bubbleMe || "#ffffff";
   const light = textOn(me) !== "#fff";
-  // 深色模式：浅色气泡混进卡片色；他的字（深色的墨）混进正文色，免得深底上看不清
+  // 深色模式：浅色气泡混进卡片色；ta的字（深色的墨）混进正文色，免得深底上看不清
   return { "--spine": spine.value, "--me": light ? `color-mix(in srgb, ${me} var(--pastel), var(--card))` : me, "--me-text": textOn(me),
     "--ai-ink": `color-mix(in srgb, ${p.value?.aiInk || INKS[0]} var(--ink-keep), var(--text))`, "--wf": wf.value, "--dock": dockH.value + "px" };
 });
@@ -218,7 +218,7 @@ async function removeMsg() {
   if (!confirm("删除这一句？")) return;
   await dropTalkMsg(p.value.id, m.id);
 }
-// 桌宠：他在回的时候敲键盘；放了卡片、贴了便签就开心一下；出错了着急几秒
+// 桌宠：ta在回的时候敲键盘；放了卡片、贴了便签就开心一下；出错了着急几秒
 const petErr = ref(false);
 async function run(fn) {
   if (sending.value || !role.value) return;
@@ -257,12 +257,12 @@ async function goMsg(id) {
 // ---------- 这本书 ----------
 const menu = ref(false);
 async function drop() {
-  if (!confirm(`把《${p.value.title}》从书桌上拿走？卡片和讨论都会没有（他记忆库里的总结还在）。`)) return;
+  if (!confirm(`把《${p.value.title}》从书桌上拿走？卡片和讨论都会没有（ta记忆库里的总结还在）。`)) return;
   const x = p.value;
   exitPage(router);
   await removeProject(x);
 }
-// 板块记忆：这本书现在到哪了、下一步（他一直记着，直到归档）
+// 板块记忆：这本书现在到哪了、下一步（ta一直记着，直到归档）
 function editProgress() {
   const progress = prompt(`《${p.value.title}》现在到哪了？（${PROGRESS_MAX} 字以内）`, p.value.board?.progress || "");
   if (progress == null) return;
@@ -298,7 +298,7 @@ async function talkSumNow() {
 const summing = ref(false);
 async function sumNow() {
   summing.value = true;
-  try { await summarize(role.value, p.value); toast("记好了，在他的记忆库里"); } catch (e) { toast(describeError(e), 4000); } finally { summing.value = false; }
+  try { await summarize(role.value, p.value); toast("记好了，在ta的记忆库里"); } catch (e) { toast(describeError(e), 4000); } finally { summing.value = false; }
 }
 const memo = computed(() => store.memories.find(m => m.id === p.value?.memId));
 const when = ts => new Date(ts).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -322,7 +322,7 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { month: "numeric", day:
     <!-- 讨论 -->
     <div ref="box" class="msgs">
       <p v-if="!msgs.length && isBox" class="hint">拉开灵感抽屉，和{{ him }}翻翻：还没成书的灵感、以前写过的书。<br />右上角是抽屉，卡片可以加标签。</p>
-      <p v-else-if="!msgs.length" class="hint">坐下来，和{{ him }}聊聊这本书：卡在哪、想试什么、哪里不对劲。<br />他会看着右上角「资料」里的定位、简介和卡片说。</p>
+      <p v-else-if="!msgs.length" class="hint">坐下来，和{{ him }}聊聊这本书：卡在哪、想试什么、哪里不对劲。<br />ta会看着右上角「资料」里的定位、简介和卡片说。</p>
       <div v-for="m in msgs" :id="'wm-' + m.id" :key="m.id" class="m" :class="[m.from, { flash: flash === m.id }]">
         <AttList v-if="m.atts?.length" :atts="m.atts" small />
         <div v-if="m.text" class="mt" role="button" @click="openActions(m, $event)"><span v-if="m.from === 'ai'" v-html="blockMd(m.text)" /><template v-else>{{ m.text }}</template><i v-if="m.fav" class="fav">★</i></div>
@@ -476,9 +476,9 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { month: "numeric", day:
         <div class="section-label">记忆库（全局）</div>
         <button class="list-row" @click="menu = false; editProgress()"><Icon name="memory" :size="20" /><span class="grow">进度和下一步<small class="sub">{{ p.board?.progress || p.board?.next ? `现在：${p.board.progress || "—"}；下一步：${p.board.next || "—"}` : `还没记。${him}讨论时、整理讨论时会自己记，你也可以写` }}</small></span></button>
         <p v-if="memo" class="memo"><b>{{ him }}记着的：</b>{{ memo.content }}</p>
-        <button class="list-row" :disabled="summing" @click="sumNow">{{ summing ? "在整理……" : `让${him}把这本书记进记忆库${memo ? "（更新）" : ""}` }}<small class="sub">手动的：记了以后平时聊天他也知道这本书写到哪了</small></button>
+        <button class="list-row" :disabled="summing" @click="sumNow">{{ summing ? "在整理……" : `让${him}把这本书记进记忆库${memo ? "（更新）" : ""}` }}<small class="sub">手动的：记了以后平时聊天ta也知道这本书写到哪了</small></button>
 
-        <button class="list-row" @click="toggleArchive">{{ p.archived ? "取消归档" : "归档这本书" }}<small class="sub">{{ p.archived ? "放回书桌，他重新记着进度" : `写完了或者先放下：${him}就不再一直记着它的进度` }}</small></button>
+        <button class="list-row" @click="toggleArchive">{{ p.archived ? "取消归档" : "归档这本书" }}<small class="sub">{{ p.archived ? "放回书桌，ta重新记着进度" : `写完了或者先放下：${him}就不再一直记着它的进度` }}</small></button>
         <button class="list-row danger" @click="drop">从书桌上拿走</button>
         </template>
       </div>
@@ -568,7 +568,7 @@ h4 { margin: 8px 0 0; font-size: .82rem; color: var(--text-2); font-weight: 600;
 .swatch-row { padding: 4px 4px 10px; }
 .edit-actions { justify-content: flex-end; margin-top: 12px; }
 .att-btn { align-self: flex-start; display: flex; align-items: center; gap: 4px; }
-/* 他说的话里的标题、表格、列表、引用（Markdown） */
+/* ta说的话里的标题、表格、列表、引用（Markdown） */
 .mt :deep(.md-h) { font-weight: 700; margin: 4px 0; }
 .mt :deep(.md-h1) { font-size: 1.12em; }
 .mt :deep(.md-h2) { font-size: 1.05em; }

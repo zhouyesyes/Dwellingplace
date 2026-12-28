@@ -5,9 +5,9 @@
 //   fold:<id>  { id, name, parent, ts }                      一个文件夹（可以嵌套，parent 是上一层的 id）
 //   benchcover { img, ts }                                   首页的首图（图本身是 img:<id>，和聊天发图一样压缩、单独同步）
 //   benchtitle { name, ts }                                  首页标题的名字（没改过就是「工作台」）
-//   tip:<id>   { id, note, by, kind, why, find, replace, folder, to, ts }   他们挂的建议小纸条
+//   tip:<id>   { id, note, by, kind, why, find, replace, folder, to, ts }   ta们挂的建议小纸条
 // 改哪一篇只交那一篇；两台设备同时改同一篇，见 mergeNote（不会谁冲掉谁）。
-// 他们（小章鱼、小螃蟹）只能看和提议：列目录、读一篇、挂小纸条；改不改、挪不挪由她点头（applyTip）。
+// ta们（小章鱼、小螃蟹）只能看和提议：列目录、读一篇、挂小纸条；改不改、挪不挪由她点头（applyTip）。
 import { reactive } from "vue";
 import { keys as idbKeys } from "idb-keyval";
 import { get, set, del, onRemoteChange } from "./kv.js";
@@ -233,7 +233,7 @@ export async function deleteNote(id) {
   for (const t of Object.values(bench.tips)) if (t.note === id) await dropTip(t.id);
 }
 
-// ---------- 小纸条（他们的建议）----------
+// ---------- 小纸条（ta们的建议）----------
 export const tipsOf = noteId => Object.values(bench.tips).filter(t => t.note === noteId).sort((a, b) => a.ts - b.ts);
 export const tipCount = () => Object.keys(bench.tips).length;
 async function dropTip(id) { delete bench.tips[id]; await del(`tip:${id}`); }
@@ -268,7 +268,7 @@ export async function applyTip(id) {
     await moveNote(n.id, f.id);
   } else if (t.kind === "edit") {
     const at = t.find ? String(n.body || "").indexOf(t.find) : -1;
-    if (at < 0) return { ok: false, msg: "原文这段已经变了，找不到要改的地方；点「不要」收起，让他们再看一遍" };
+    if (at < 0) return { ok: false, msg: "原文这段已经变了，找不到要改的地方；点「不要」收起，让ta们再看一遍" };
     editNote(n, { body: n.body.slice(0, at) + (t.replace ?? "") + n.body.slice(at + t.find.length) });
     await flushNote(n.id);
   }
@@ -276,7 +276,7 @@ export async function applyTip(id) {
   return { ok: true, msg: "改好了" };
 }
 
-// ---------- 给他们的三个工具（只能看和提议）----------
+// ---------- 给ta们的三个工具（只能看和提议）----------
 export const BUILTIN_BENCH = {
   id: "builtin-bench",
   name: "工作台",

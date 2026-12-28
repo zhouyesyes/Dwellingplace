@@ -1,6 +1,6 @@
 <script setup>
 // 用量：上一次回复都花在哪（设定和记忆、工具目录、聊天记录）、累计用了多少、命中缓存多少、用工具来回多花了多少
-// 往左滑是第二页：他每次看得到多少条（随时能调）
+// 往左滑是第二页：ta每次看得到多少条（随时能调）
 import { computed, ref, watch } from "vue";
 import { store, fmtTokens } from "../store/index.js";
 import Sheet from "./Sheet.vue";
@@ -55,8 +55,8 @@ const onScroll = () => { const el = pager.value; if (el) page.value = Math.round
 const go = i => pager.value?.scrollTo({ left: i * pager.value.clientWidth, behavior: "smooth" });
 watch(() => props.open, v => { if (v) { page.value = 0; requestAnimationFrame(() => pager.value && (pager.value.scrollLeft = 0)); } });
 const limits = [
-  { key: "historyTokens", label: "他每次带多少聊天原文（token）", sub: "摘要后面的聊天原样发给他，最多这么多；到八成就把前面的整理进摘要，最近一半留着。越多记得越细，也越费", min: 2000, max: 300000, step: 10000, def: 50000 },
-  { key: "wakeHistoryTokens", label: "他醒来时带多少聊天（token）", sub: "醒来只带个小背包：最近这么多聊天、摘要、记忆和醒来的原因；要旧的事他会自己翻记忆。也不会超过上一项", min: 500, max: 50000, step: 1000, def: 4000 }
+  { key: "historyTokens", label: "ta每次带多少聊天原文（token）", sub: "摘要后面的聊天原样发给ta，最多这么多；到八成就把前面的整理进摘要，最近一半留着。越多记得越细，也越费", min: 2000, max: 300000, step: 10000, def: 50000 },
+  { key: "wakeHistoryTokens", label: "ta醒来时带多少聊天（token）", sub: "醒来只带个小背包：最近这么多聊天、摘要、记忆和醒来的原因；要旧的事ta会自己翻记忆。也不会超过上一项", min: 500, max: 50000, step: 1000, def: 4000 }
 ];
 function setLimit(l, v) {
   const n = Math.round(Number(v));
@@ -95,7 +95,7 @@ const pctOf = (a, b) => (!b || !a ? 0 : a / b < 0.01 ? "<1" : Math.round((a / b)
     </nav>
     <div ref="pager" class="pager" @scroll.passive="onScroll">
     <section class="pg">
-    <p v-if="!totals.replies" class="tip">还没有回复，聊几句再来看。往左滑可以调他每次带多少聊天原文。</p>
+    <p v-if="!totals.replies" class="tip">还没有回复，聊几句再来看。往左滑可以调ta每次带多少聊天原文。</p>
     <template v-else>
       <div v-if="last" class="ctx-big">
         <div class="ctx-num">{{ fmtTokens(ctx) }}<small><template v-if="limit"> / {{ fmtTokens(limit) }}</template> tokens</small></div>
@@ -127,7 +127,7 @@ const pctOf = (a, b) => (!b || !a ? 0 : a / b < 0.01 ? "<1" : Math.round((a / b)
       </div>
 
       <p class="tip">
-        命中缓存的部分服务商一般只收一到两折的钱（中转平台要看它自己怎么算）。「工具来回」：他每用一次工具，都要带着整段内容再问一次模型，多出来的这些输入就算在这里；没用工具就是 0。
+        命中缓存的部分服务商一般只收一到两折的钱（中转平台要看它自己怎么算）。「工具来回」：ta每用一次工具，都要带着整段内容再问一次模型，多出来的这些输入就算在这里；没用工具就是 0。
         缓存和工具来回是这次更新以后才开始记的，以前的回复算不进去。「都花在哪」是按字数估的，看比例就好。
         <slot />
       </p>
@@ -152,7 +152,7 @@ const pctOf = (a, b) => (!b || !a ? 0 : a / b < 0.01 ? "<1" : Math.round((a / b)
           </div>
         </div>
       </div>
-      <p class="tip">改了马上生效。聊得久了（摘要后面的原文到了上面那个数的八成<template v-if="!codex">，或者内容快到模型上限的七成</template>），他会把前面的聊天整理成一段摘要接着用，聊天里会留一行小记，点开能看。记忆库里的事不受这个影响，他一直记得。</p>
+      <p class="tip">改了马上生效。聊得久了（摘要后面的原文到了上面那个数的八成<template v-if="!codex">，或者内容快到模型上限的七成</template>），ta会把前面的聊天整理成一段摘要接着用，聊天里会留一行小记，点开能看。记忆库里的事不受这个影响，ta一直记得。</p>
     </section>
     </div>
   </Sheet>

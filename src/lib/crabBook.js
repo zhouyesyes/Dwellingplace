@@ -115,7 +115,7 @@ async function purgeReadNotes(base) {
   store.fixes = { ...(store.fixes || {}), readNotesPurged: { count: list.length, at: Date.now(), backup: name } };
 }
 
-// 旧居去掉了（11/2）：里面的 AI（设定）、他们的聊天消息、老群聊、记忆卡片，先整份存进私人仓库 backup/oldhome-日期*.json，
+// 旧居去掉了（11/2）：里面的 AI（设定）、ta们的聊天消息、老群聊、记忆卡片，先整份存进私人仓库 backup/oldhome-日期*.json，
 // 条数核对一致、服务器说每个文件都存好了才删；服务器还是旧的或连不上就什么都不删，下次再试。
 // 太大（服务器一个文件最多 4MB）就按消息分成几个文件。删掉靠平常的同步传给别的设备；
 // 之后 store.fixes.oldhomePurged 一直在，别的设备（含旧版又同步回来的）每次载入都会再清一遍

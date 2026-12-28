@@ -14,7 +14,7 @@ const router = useRouter();
 const night = ref(isNight());
 const books = computed(() => projects());
 const fresh = computed(() => freshNotes().length);
-// 墙上的便利贴：他贴的、你还没看过的（最新的在前）
+// 墙上的便利贴：ta贴的、你还没看过的（最新的在前）
 const wallNotes = computed(() => [...freshNotes()].sort((a, b) => b.ts - a.ts));
 const openNote = id => { const n = freshNotes().find(x => x.id === id); if (n) router.push({ path: `/write/${n.projectId}`, query: { card: n.cardId } }); };
 const pan = ref(null);

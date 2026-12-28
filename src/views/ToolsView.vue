@@ -152,7 +152,7 @@ const searchState = ref(null); // { ok, text, results }
 const testQuery = ref("今天的新闻");
 const busy = ref("");
 
-const LATEST_RELAY = 44; // relay/worker.js 里的 version
+const LATEST_RELAY = 45; // relay/worker.js 里的 version
 async function testRelay() {
   busy.value = "ping";
   pingState.value = null;
@@ -209,7 +209,7 @@ async function testSearch() {
     <div class="list-card">
       <label class="list-row">
         <Icon name="globe" :size="20" />
-        <span class="grow">开启联网搜索<span class="sub">他需要时会自己搜</span></span>
+        <span class="grow">开启联网搜索<span class="sub">ta需要时会自己搜</span></span>
         <input v-model="store.tools.search.enabled" type="checkbox" class="sw" />
       </label>
     </div>
@@ -255,7 +255,7 @@ async function testSearch() {
     <div class="list-card">
       <label class="list-row">
         <Icon name="file" :size="20" />
-        <span class="grow">开启网页读取<span class="sub">发链接给他，他能打开读全文</span></span>
+        <span class="grow">开启网页读取<span class="sub">发链接给ta，ta能打开读全文</span></span>
         <input v-model="store.tools.fetch.enabled" type="checkbox" class="sw" />
       </label>
     </div>
@@ -301,7 +301,7 @@ async function testSearch() {
         </div>
       </template>
     </div>
-    <p class="note">要先在服务器上装好：运行安装那一行，问到「要给他装一个浏览器吗」选 y。浏览器只在你服务器内部，经过带口令的地址才能用。</p>
+    <p class="note">要先在服务器上装好：运行安装那一行，问到「要给ta装一个浏览器吗」选 y。浏览器只在你服务器内部，经过带口令的地址才能用。</p>
 
     <div class="section-label">MCP</div>
     <div class="list-card">

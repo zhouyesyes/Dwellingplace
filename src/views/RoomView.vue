@@ -1,5 +1,5 @@
 <script setup>
-// 小世界：他的像素小屋。点点房间里的东西，他和小东西们会有反应
+// 小世界：ta的像素小屋。点点房间里的东西，ta和小东西们会有反应
 import { ref, computed, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { store, roleById, CRAB } from "../store/index.js";
@@ -23,7 +23,7 @@ const hasMail = computed(() => role.value && !!serversForMode(role.value.id, "ma
 // 每个人住自己的房间（没设过就按名字认）
 const kind = computed(() => (["cui", "rowan"].includes(role.value?.room) ? role.value.room : /rowan/i.test(role.value?.name || "") ? "rowan" : "cui"));
 
-// 换人：房间、名字、他都跟着换
+// 换人：房间、名字、ta都跟着换
 const switchOpen = ref(false);
 function switchTo(r) {
   switchOpen.value = false;
@@ -37,7 +37,7 @@ const snap = computed(() => snapOf(role.value));
 const asleep = computed(() => /sleep|asleep|dream|睡/i.test(snap.value?.runtime?.consciousness || ""));
 const mood = computed(() => snap.value?.emotion?.shown || snap.value?.emotion?.label || "");
 
-// 信箱：心潮小屋里有他写来、你还没读的信，就亮
+// 信箱：心潮小屋里有ta写来、你还没读的信，就亮
 const unreadLetters = ref(0);
 async function checkMail() {
   unreadLetters.value = 0;
@@ -57,7 +57,7 @@ function load() {
 onMounted(load);
 watch(() => route.params.roleId, load);
 
-// 下面那行字：平时说他在做什么，点了东西就说那件东西
+// 下面那行字：平时说ta在做什么，点了东西就说那件东西
 const said = ref(null); // { title, text, action }
 let sayTimer = 0;
 function say(msg) {
@@ -66,11 +66,11 @@ function say(msg) {
   clearTimeout(sayTimer);
   sayTimer = setTimeout(() => (said.value = null), msg.action ? 12000 : 7000);
 }
-// 他现在在干嘛（小屋里走到哪、做什么，由小屋告诉我们）
+// ta现在在干嘛（小屋里走到哪、做什么，由小屋告诉我们）
 const doing = ref("");
 const idle = computed(() => `${role.value.name}${doing.value || (asleep.value ? "睡着了" : "在屋里待着")}。`);
 
-// 点了他：房间下面冒一个气泡，写着他在干嘛，还有心潮的状态
+// 点了ta：房间下面冒一个气泡，写着ta在干嘛，还有心潮的状态
 const card = ref(null);
 function tapMe(text) {
   said.value = null;
@@ -85,7 +85,7 @@ function retry() {
 const lettersOpen = ref(false);
 const boxOpen = ref(false);
 function open(what) {
-  if (what === "mailbox") router.push(`/mail/${role.value.id}`); // 墙上的信箱：他自己的邮箱
+  if (what === "mailbox") router.push(`/mail/${role.value.id}`); // 墙上的信箱：ta自己的邮箱
   else if (what === "letters") { said.value = null; card.value = null; lettersOpen.value = true; } // 你们俩的书信
   else if (what === "blackbox") { said.value = null; boxOpen.value = true; }
 }
@@ -151,7 +151,7 @@ const goChat = () => router.push(`/chat/${role.value.id}`);
         <button v-if="said?.action" class="btn small" @click="open(said.action)">{{ said.action === "mailbox" ? "打开邮箱" : "看看" }}</button>
       </div>
     </div>
-    <p class="hint">左右拖动看整间屋～点 {{ role.name }} 看他在干嘛；墙上的信箱竖起小旗，是他给你写了信；火、灯、门都能点。</p>
+    <p class="hint">左右拖动看整间屋～点 {{ role.name }} 看ta在干嘛；墙上的信箱竖起小旗，是ta给你写了信；火、灯、门都能点。</p>
 
     <LetterSheet :role="role" :open="lettersOpen" @close="lettersOpen = false; checkMail()" @changed="unreadLetters = $event" />
     <BlackBoxSheet :role="role" :open="boxOpen" @close="boxOpen = false" />

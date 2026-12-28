@@ -11,7 +11,7 @@ export function snowIntent(text,from='ai') {
   if(/一起|咱们|我们|let.?s|together/i.test(clause+match[0]))actor='both';
   else if(/(?:给我|帮我|替我).{0,6}$/.test(clause))actor=listener;
   else {
-   const subjects=[...clause.replace(/(?:向|朝|对着|冲着|往|给|帮|替)(?:我|你|他|章鱼|螃蟹)/g,'').matchAll(/我|你|他|章鱼|螃蟹|\bI\b|\byou\b/gi)];
+   const subjects=[...clause.replace(/(?:向|朝|对着|冲着|往|给|帮|替)(?:我|你|他|ta|章鱼|螃蟹)/g,'').matchAll(/我|你|他|ta|章鱼|螃蟹|\bI\b|\byou\b/gi)];
    const subject=subjects.at(-1)?.[0]?.toLowerCase();
    if(subject)actor=/^(我|i)$/.test(subject)?speaker:/^(你|you)$/.test(subject)?listener:'peer';
    else if(from==='user')actor='peer';
@@ -49,7 +49,7 @@ export function createSnowReplyGate(now=()=>Date.now()) {
   if(last.error||last.incomplete||(!live&&(!Number.isFinite(last.ts)||last.ts<since))){request=null;return null;}
   const asked=request;request=null;
   const intent=snowIntent(last.text,'ai');
-  // 叫他做的事等他回应；拒绝或无关回复不替他执行。
+  // 叫ta做的事等ta回应；拒绝或无关回复不替ta执行。
   const accepted=asked&&!/(?:不想|不要|不能|不行|不丢|不扔|不堆|不会|没法|拒绝|\bno\b|can't|cannot|won't)/i.test(last.text||'')&&/(?:好|来啦|来了|接招|那我|这就|收到|没问题|可以|当然|给你|一起|sure|yes|okay|ok)/i.test(last.text||'');
   const cue=intent||(accepted?asked:null);
   return cue?{...cue,messageId:last.id,who:last.who,from:'ai'}:null;

@@ -1,9 +1,9 @@
 import { readingPageParts } from "./readingImages.js";
-// 共读里给他看的东西
-//   系统提示：有个书架；他可以写 [便利贴:书名|原文里的一小句|想说的话]，贴在那句话旁边
+// 共读里给ta看的东西
+//   系统提示：有个书架；ta可以写 [便利贴:书名|原文里的一小句|想说的话]，贴在那句话旁边
 //   【此刻】：24 小时里读过的书、来往的划线批注（见 moment.js）
-//   前情（他自己，客观的梗概，一段段接起来）和他自己的中途印象（每 2 万字一句），见下面「前情和中途印象」。
-//   一起读、问问他、写读后感，都带着它们（和这本书最近的便利贴），他才接得上前面
+//   前情（ta自己，客观的梗概，一段段接起来）和ta自己的中途印象（每 2 万字一句），见下面「前情和中途印象」。
+//   一起读、问问ta、写读后感，都带着它们（和这本书最近的便利贴），ta才接得上前面
 import { store, uid, apiFor, modelFor } from "../store/index.js";
 import { loadBook, addNote, markHisPos } from "./books.js";
 import { todayYmd } from "./dates.js";
@@ -18,7 +18,7 @@ const findBook = title => {
   return (store.books || []).find(x => x.title === name) || (store.books || []).find(x => name && (name.includes(x.title) || x.title.includes(name)));
 };
 
-// 共读读书的口气（一起读、问问他、自由时间自己读都用这一句）
+// 共读读书的口气（一起读、问问ta、自由时间自己读都用这一句）
 const COREAD_TONE = me => `读的时候像跟${me}一起看书一样，跟着书走：爽文就跟着情绪反应、可以吐槽，正经文章就认真读；有反应就直接说，便利贴想写什么写什么，因为${me}想要的是有人陪着读，不是读后感。`;
 
 export function readingForAI(role, who) {
@@ -30,12 +30,12 @@ export function readingForAI(role, who) {
   ].join("\n");
 }
 
-// ---------- 前情（他自己）和他的中途印象（他自己） ----------
+// ---------- 前情（ta自己）和ta的中途印象（ta自己） ----------
 // 前情 b.gist = { segs: [{ text, from, upTo, at, model, chars }], text, upTo, at }
 //   读完一章就整理。长章读到所选字数时，可以提前整理已读的部分。
-//   每次只整理新读的那一段，写成客观的故事梗概（不带感情），一段段接起来；整理到哪之后的原文，他每次都看得见。
-// 中途印象 b.imprs = [{ text, upTo, at, model }]：每读 2 万字（可以调），他用自己的模型写一句 100 字以内的印象，
-//   结合前情、看得见的原文、以前的印象——可能会推翻以前的想法。每一版都留着（回看他的理解怎么变的），平时只带最新的一版。
+//   每次只整理新读的那一段，写成客观的故事梗概（不带感情），一段段接起来；整理到哪之后的原文，ta每次都看得见。
+// 中途印象 b.imprs = [{ text, upTo, at, model }]：每读 2 万字（可以调），ta用自己的模型写一句 100 字以内的印象，
+//   结合前情、看得见的原文、以前的印象——可能会推翻以前的想法。每一版都留着（回看ta的理解怎么变的），平时只带最新的一版。
 const before = (a, b) => a.ch < b.ch || (a.ch === b.ch && a.p < b.p);
 // 从 from 读到 to（不含 to）的原文，太长就只留后面 max 个字
 function textBetween(book, from, to, max = Infinity) {
@@ -105,7 +105,7 @@ export async function updateGist(role, b, upTo) {
           `这是《${b.title}》${b.author ? `（${b.author}）` : ""}的一段原文，${me}和朋友在一起读。`,
           prevText ? `前面的梗概（已经整理过的，接着它往下写，不用重复）：\n${prevText.length > 3000 ? "……" + prevText.slice(-3000) : prevText}` : "",
           `这次要整理的原文：\n${seg}`,
-          `把这次的原文整理成客观的故事梗概，给以后接着读的人看：发生了什么、按先后顺序、出场的人物和他们的关系、重要的细节和伏笔。只客观讲故事，不要评价，不要抒情，不要写读者的感受。只整理这次的原文，不超过 ${Math.max(600, Math.min(1500, Math.round(seg.length / 40)))} 字，只写梗概本身。`,
+          `把这次的原文整理成客观的故事梗概，给以后接着读的人看：发生了什么、按先后顺序、出场的人物和ta们的关系、重要的细节和伏笔。只客观讲故事，不要评价，不要抒情，不要写读者的感受。只整理这次的原文，不超过 ${Math.max(600, Math.min(1500, Math.round(seg.length / 40)))} 字，只写梗概本身。`,
         ].filter(Boolean).join("\n\n");
         text = (await oneShot(role, prompt, { helper: true, raw: true })).trim();
         if (!text) return;
@@ -119,10 +119,10 @@ export async function updateGist(role, b, upTo) {
     if (gisting[b.id] === task) delete gisting[b.id];
   }
 }
-// 一起读 / 问问他之后，在后台整理已读完的章。特别长的章可以分次整理。
+// 一起读 / 问问ta之后，在后台整理已读完的章。特别长的章可以分次整理。
 export const maybeGist = updateGist;
 
-// 上次整理之后、到 to 之前（不含）读过的原文：他每次都看得见（太长留后面的）
+// 上次整理之后、到 to 之前（不含）读过的原文：ta每次都看得见（太长留后面的）
 export async function sinceGist(b, to, max = longChapterChars() + 5000) {
   const book = await loadBook(b.id);
   const from = b.gist?.upTo || START;
@@ -134,7 +134,7 @@ export async function rawSince(b, to = b.pos || START) {
   return before(from, to) ? charsBetween(book, from, to) : 0;
 }
 
-// 他的中途印象：离上一次印象又读了 2 万字，就写一句新的（用他自己的模型）
+// ta的中途印象：离上一次印象又读了 2 万字，就写一句新的（用ta自己的模型）
 const imprBusy = {};
 export async function maybeImpression(role, b, upTo) {
   if (imprBusy[b.id]) return;
@@ -167,9 +167,9 @@ export async function writeImpression(role, b, upTo = b.hisPos ? { ch: b.hisPos.
   b.imprs.push(x);
   return x;
 }
-// 共读的场景记忆（给他看的「这本书你们读到哪了」），一段一段分好：
+// 共读的场景记忆（给ta看的「这本书你们读到哪了」），一段一段分好：
 // 这本书的前情印象 → 最近的划线批注 → 其他也在读的书（短短一句）
-// 记忆库里「看看发给他的」：问问他 / 一起读时，原文前面给他看的这一份（场景记忆在前，全局记忆在后）
+// 记忆库里「看看发给ta的」：问问ta / 一起读时，原文前面给ta看的这一份（场景记忆在前，全局记忆在后）
 export async function readingPreview(role, b) {
   const { meName } = await import("./chat.js");
   const me = meName(role);
@@ -177,8 +177,8 @@ export async function readingPreview(role, b) {
     { label: "开头", text: `你和${me}在一起读《${b.title}》${b.author ? `（${b.author}）` : ""}。` },
     ...readingSceneParts(b, me).map(x => ({ label: `场景记忆 · ${x.label}`, text: x.text })),
     { label: "全局记忆（排在场景后面，含主聊天最近的消息）", text: (await globalMemoryForScene(role, me, { skip: "read" })) || "（没有）" },
-    { label: "上次整理前情之后读过的原文（他都看得见）", text: (await sinceGist(b, b.pos || { ch: 0, p: 0 })) || "（刚整理过，或者还没读）" },
-    { label: "然后是这次的", text: "问问他：你划的那一句、它所在的段落和前后各一段。\n一起读：他先看目录，自己挑从哪读、读多少（1000～8000 token），再给他那一段。" },
+    { label: "上次整理前情之后读过的原文（ta都看得见）", text: (await sinceGist(b, b.pos || { ch: 0, p: 0 })) || "（刚整理过，或者还没读）" },
+    { label: "然后是这次的", text: "问问ta：你划的那一句、它所在的段落和前后各一段。\n一起读：ta先看目录，自己挑从哪读、读多少（1000～8000 token），再给ta那一段。" },
   ];
 }
 export function chapterNotes(b, ch, limit = 10) {
@@ -213,7 +213,7 @@ async function bookContext(b, me, role, query = "", ch) {
   return [scene && `# 共读《${b.title}》（这次的场景，最要紧）\n${scene}`, role ? await globalMemoryForScene(role, me, { skip: "read", query }) : ""].filter(Boolean).join("\n");
 }
 
-// 他回复里的便利贴：先贴在她读到的地方，再去书里找那句话，找到了挪过去
+// ta回复里的便利贴：先贴在她读到的地方，再去书里找那句话，找到了挪过去
 export function applyNoteTags(role, text) {
   const notes = [];
   const found = [...text.matchAll(NOTE_RE)];
@@ -237,12 +237,12 @@ export function applyNoteTags(role, text) {
   return { text: clean, notes };
 }
 
-// 共读笔记整个去掉了（10/27）：他万一还写 [读书笔记:…]，标记悄悄去掉，什么也不记
+// 共读笔记整个去掉了（10/27）：ta万一还写 [读书笔记:…]，标记悄悄去掉，什么也不记
 export function stripReadMemTags(text) {
   return { text: text.replace(READ_MEM_RE, "").replace(/\n{3,}/g, "\n\n").trim(), notes: [] };
 }
 
-// 这几段旁边已经贴着的便利贴（她贴的、他自己以前贴的、她回他的）：读到这里，他看得见
+// 这几段旁边已经贴着的便利贴（她贴的、ta自己以前贴的、她回ta的）：读到这里，ta看得见
 export function notesBeside(b, at, me) {
   const ok = new Set(at.map(x => `${x.ch}.${x.p}`));
   const all = store.bookNotes || [];
@@ -260,9 +260,9 @@ export function notesBeside(b, at, me) {
   return out;
 }
 
-// ---------- 读书页里直接问他 ----------
-// 「问问他」：给他看这一段（和前后各一段），他回一张便利贴
-// thread：她在回他的哪张便利贴（他之前写的那句话）
+// ---------- 读书页里直接问ta ----------
+// 「问问ta」：给ta看这一段（和前后各一段），ta回一张便利贴
+// thread：她在回ta的哪张便利贴（ta之前写的那句话）
 export async function askHim(role, b, { ch, p, paras, chapterTitle, question, quote, page, thread }) {
   const { oneShot, meName } = await import("./chat.js");
   const me = meName(role);
@@ -289,7 +289,7 @@ export async function askHim(role, b, { ch, p, paras, chapterTitle, question, qu
   const { text: t1, notes } = stripReadMemTags(raw);
   const { visibleText } = await import("./chat.js");
   const text = visibleText(t1).trim();
-  if (!text) throw new Error("他没有写什么");
+  if (!text) throw new Error("ta没有写什么");
   if (imageOnly) return { text, notes, imageOnly: true };
   for (const x of beside) if (x.n.from === "me") x.n.seen = true;
   markHisPos(b, ch, p);
@@ -298,8 +298,8 @@ export async function askHim(role, b, { ch, p, paras, chapterTitle, question, qu
   return { text, notes };
 }
 
-// 「一起读」：从你现在这一页往后的十来页，全部给他（可以跨章）——你还没读到的，他先读，一路贴批注，你往后读就会看到。
-// 他挑两三处有感觉的句子划线、写批注。这是单独问的一次，不进聊天记录，所以读多少页都不会把聊天挤掉
+// 「一起读」：从你现在这一页往后的十来页，全部给ta（可以跨章）——你还没读到的，ta先读，一路贴批注，你往后读就会看到。
+// ta挑两三处有感觉的句子划线、写批注。这是单独问的一次，不进聊天记录，所以读多少页都不会把聊天挤掉
 const ALONG_RE = /\[贴[:：]\s*(\d+)\s*[.．]\s*(\d+)\s*[|｜]([^|｜\]]{0,80})[|｜]([^\]]{1,600})\]/g;
 const ALONG_RE2 = /\[贴[:：]\s*(\d+)\s*[.．]\s*(\d+)\s*[|｜]([^\]]{1,600})\]/g; // 没写原文的
 // 从 from 到 to（都含）的段落，太长从前面截掉；返回 [{ ch, p, t }]
@@ -320,8 +320,8 @@ export async function alongSlice(b, from, to, maxChars = Infinity) {
   }
   return out;
 }
-// 从 from 往后的段落（不含空段），最多 maxChars 字：[{ ch, p, t }]（自由时间他自己往后读）
-// size：怎么量一段（默认按字数；他自己读按 token 粗估）
+// 从 from 往后的段落（不含空段），最多 maxChars 字：[{ ch, p, t }]（自由时间ta自己往后读）
+// size：怎么量一段（默认按字数；ta自己读按 token 粗估）
 export async function forwardSlice(b, from, maxChars = 12000, size = t => t.length) {
   const book = await loadBook(b.id);
   const out = [];
@@ -339,13 +339,13 @@ export async function forwardSlice(b, from, maxChars = 12000, size = t => t.leng
   return out;
 }
 
-// ---------- 他自己读：按他自己的进度，他自己挑读哪、读多少 ----------
-//   b.alongTo：他上一次读到哪（书页上「他读到这里」、你书页边上他的小头像都按这个）；b.hisNext：他说下次从哪开始（自由时间里说的）
-//   读多少：1000～8000 token（中文大约一个字一个 token），他自己定
+// ---------- ta自己读：按ta自己的进度，ta自己挑读哪、读多少 ----------
+//   b.alongTo：ta上一次读到哪（书页上「ta读到这里」、你书页边上ta的小头像都按这个）；b.hisNext：ta说下次从哪开始（自由时间里说的）
+//   读多少：1000～8000 token（中文大约一个字一个 token），ta自己定
 export const READ_MIN = 1000, READ_MAX = 8000;
 export const hisAt = b => b.alongTo || b.hisPos || null;
 const START0 = { ch: 0, p: 0 };
-// 他接着读的话从哪开始：他说过下次从哪就从那；不然从上次读到的下一段；还没读过就从她读到的地方
+// ta接着读的话从哪开始：ta说过下次从哪就从那；不然从上次读到的下一段；还没读过就从她读到的地方
 export function hisNextFrom(b, book, roleId) {
   const pin = herPin(b, roleId);
   if (pin) return { ch: Math.min(pin.ch, book.chapters.length - 1), p: pin.p || 0 }; // 合并章节后可能带段号
@@ -384,7 +384,7 @@ function tocText(b, book, me) {
 const CHOICE_RE = /\[读[:：]\s*(接着|末尾|结尾|\d+)\s*(?:[|｜]\s*(\d+))?\s*\]/;
 const NEXT_RE = /\[下次从[:：]\s*(接着|末尾|结尾|\d+)\s*\]/;
 const READ_TO_RE = /\[读到[:：]\s*(\d+)\s*[.．]\s*(\d+)\s*\]/;
-// 第一步：给他看目录和你们读到哪，他挑从哪开始、读多少
+// 第一步：给ta看目录和你们读到哪，ta挑从哪开始、读多少
 export async function chooseReading(role, b) {
   const { oneShot, meName } = await import("./chat.js");
   const me = meName(role);
@@ -410,7 +410,7 @@ export async function chooseReading(role, b) {
 export function parseChoice(raw, b, book, roleId) {
   const m = String(raw || "").match(CHOICE_RE);
   const tokens = Math.max(READ_MIN, Math.min(READ_MAX, Number(m?.[2]) || 4000));
-  // 她定了起点：不管他回了什么，都从那一章开头读
+  // 她定了起点：不管ta回了什么，都从那一章开头读
   if (herPin(b, roleId)) return { how: "chapter", tokens, from: hisNextFrom(b, book, roleId) };
   const where = m?.[1] || "接着";
   if (/末尾|结尾/.test(where)) return { how: "end", tokens, from: tailStart(book, tokens) };
@@ -430,8 +430,8 @@ export function readMarks(raw, items) {
   return { upTo, next };
 }
 
-// 一起读给他看的全部（原文按「章.段」编号）
-// alone：自由时间自己读（带目录，他说读到哪停、下次从哪开始）；self：书页上他自己挑的这一段 { how, tokens }
+// 一起读给ta看的全部（原文按「章.段」编号）
+// alone：自由时间自己读（带目录，ta说读到哪停、下次从哪开始）；self：书页上ta自己挑的这一段 { how, tokens }
 export async function alongPrompt(role, b, items, from, { alone = false, self = null } = {}) {
   const { meName } = await import("./chat.js");
   const me = meName(role);
@@ -465,7 +465,7 @@ export async function alongPrompt(role, b, items, from, { alone = false, self = 
     hers ? `段落下面括号里的是已经贴着的便利贴。${me}贴的你都看得见；想回应哪张，就贴在同一句上（照抄她划的那句原文），算在这三五处里。` : "",
   ].filter(Boolean).join("\n");
 }
-// 他读完写的：认出每条批注（照抄的句子、章.段）
+// ta读完写的：认出每条批注（照抄的句子、章.段）
 export async function parseAlong(role, items, raw) {
   const { visibleText } = await import("./chat.js");
   const { text: t1, notes } = stripReadMemTags(raw);
@@ -487,7 +487,7 @@ export async function parseAlong(role, items, raw) {
   }
   const end = items[items.length - 1];
   const marks = readMarks(raw, items);
-  // 停在哪之后的批注不算（他说读到那儿就停了）
+  // 停在哪之后的批注不算（ta说读到那儿就停了）
   const stop = marks.upTo || { ch: end.ch, p: end.p };
   const kept = out.filter(n => n.ch < stop.ch || (n.ch === stop.ch && n.p <= stop.p));
   return { notes: (kept.length ? kept : out).slice(0, 6), upTo: stop, next: marks.next };
@@ -506,27 +506,27 @@ export async function readAlong(role, b, { from, to, maxChars = 24000, page }) {
   const { oneShot } = await import("./chat.js");
   const items = await alongSlice(b, from, to, maxChars);
   if (!items.length) {
-    // 图片页没有段落可贴批注：沿用问问他的页面上下文，回复单独呈现，不伪造文字坐标。
+    // 图片页没有段落可贴批注：沿用问问ta的页面上下文，回复单独呈现，不伪造文字坐标。
     const result = await askHim(role, b, { ch: from.ch, p: from.p, paras: [], chapterTitle: b.chapters[from.ch]?.title || "", page });
     return { text: result.text, imageOnly: true, notes: [], upTo: { ...from }, count: 0 };
   }
   const raw = await oneShot(role, await alongPrompt(role, b, items, from), { raw: true, parts: await readingPageParts(page) });
   const r = await parseAlong(role, items, raw);
-  if (!r.notes.length) throw new Error("他没有写什么");
-  for (const x of Object.values(notesBeside(b, items, "")).flat()) if (x.n.from === "me") x.n.seen = true; // 她贴的，他读到了
+  if (!r.notes.length) throw new Error("ta没有写什么");
+  for (const x of Object.values(notesBeside(b, items, "")).flat()) if (x.n.from === "me") x.n.seen = true; // 她贴的，ta读到了
   markHisPos(b, r.upTo.ch, r.upTo.p);
   maybeGist(role, b, { ch: r.upTo.ch, p: r.upTo.p + 1 }).catch(() => {});
   maybeImpression(role, b, { ch: r.upTo.ch, p: r.upTo.p + 1 }).catch(() => {});
   return { ...r, count: items.length };
 }
 
-// 书页上「一起读」：他先挑读哪、读多少，再读那一段（这一段里的插图也给他看，最多 4 张）
+// 书页上「一起读」：ta先挑读哪、读多少，再读那一段（这一段里的插图也给ta看，最多 4 张）
 export async function readOnHisOwn(role, b) {
   const { oneShot } = await import("./chat.js");
   const book = await loadBook(b.id);
   const choice = await chooseReading(role, b);
   const items = await forwardSlice(b, choice.from, choice.tokens, estTokens);
-  if (!items.length) throw new Error("他挑的那一段没有字");
+  if (!items.length) throw new Error("ta挑的那一段没有字");
   const images = [];
   const last = items[items.length - 1];
   for (let c = items[0].ch; c <= last.ch && images.length < 4; c++) {
@@ -539,7 +539,7 @@ export async function readOnHisOwn(role, b) {
   const page = images.length ? { ch: items[0].ch, text: "", images } : null;
   const raw = await oneShot(role, await alongPrompt(role, b, items, choice.from, { self: choice }), { raw: true, parts: await readingPageParts(page) });
   const r = await parseAlong(role, items, raw);
-  if (!r.notes.length) throw new Error("他没有写什么");
+  if (!r.notes.length) throw new Error("ta没有写什么");
   for (const x of Object.values(notesBeside(b, items, "")).flat()) if (x.n.from === "me") x.n.seen = true;
   markHisPos(b, r.upTo.ch, r.upTo.p);
   b.alongTo = r.upTo;
@@ -550,7 +550,7 @@ export async function readOnHisOwn(role, b) {
   return { ...r, choice, from: items[0] };
 }
 
-// 他的读后感：前情、他的中途印象、便利贴、你的读后感（重读的还有以前几遍的）都给他，打几颗星、写一篇（最多 3000 字）。
+// ta的读后感：前情、ta的中途印象、便利贴、你的读后感（重读的还有以前几遍的）都给ta，打几颗星、写一篇（最多 3000 字）。
 // 重写不覆盖：旧的那篇收进 b.hisOld，每篇都标着是第几遍读的
 export const REVIEW_MAX = 3000;
 export async function hisReview(role, b) {

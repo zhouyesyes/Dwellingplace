@@ -16,14 +16,14 @@ export const MEM_TAG_RE = /\[(记忆|改记忆|过时记忆|归档记忆|常驻�
 
 // ---------- 记忆卡片的两件事（分开存）----------
 // status：这件事现在还成不成立   valid 当前有效 / pending 待确认 / obsolete 已过时 / deleted 回收站
-// access：平时怎么给他           pinned 常驻（每次都带，最多 20 张）/ normal 普通（按你说的话自动想起几张）/ archived 归档（只在搜索时出现）
+// access：平时怎么给ta           pinned 常驻（每次都带，最多 20 张）/ normal 普通（按你说的话自动想起几张）/ archived 归档（只在搜索时出现）
 // 界面上只看到：常驻、普通、归档、待确认、已过时（+ 回收站）
 // source：{ type: chat / read / write / letter / manual / helper, by: ai / helper / me, id, range, label }
 export const PIN_MAX = 20;
 export const ACCESS = { pinned: "常驻", normal: "普通", archived: "归档" };
-export const SRC = { avatar: "头像资料更新", orientation: "此刻定位", appearance: "桌宠形象更新", chat: "聊天", read: "共读", write: "共写", letter: "信件", manual: "你手动写的", helper: "整理时挑出来的", calendar: "日历", review: "他整理时改的", work: "工作间" };
-export const BY = { system: "系统保存", ai: "他自己记的", helper: "他整理时记下的", me: "你写的" };
-// 记忆讲的是什么（记忆页时间轴上每一类一只小章鱼）：新卡片由他自己标，旧卡片在记忆页 ⋯ 里让他自己过一遍
+export const SRC = { avatar: "头像资料更新", orientation: "此刻定位", appearance: "桌宠形象更新", chat: "聊天", read: "共读", write: "共写", letter: "信件", manual: "你手动写的", helper: "整理时挑出来的", calendar: "日历", review: "ta整理时改的", work: "工作间" };
+export const BY = { system: "系统保存", ai: "ta自己记的", helper: "ta整理时记下的", me: "你写的" };
+// 记忆讲的是什么（记忆页时间轴上每一类一只小章鱼）：新卡片由ta自己标，旧卡片在记忆页 ⋯ 里让ta自己过一遍
 import { CATS, CAT_HINT } from "./memoryCategories.js";
 export { CATS, CAT_HINT };
 // [类别|标题|内容]：第一段是类别就拿出来
@@ -75,7 +75,7 @@ export function purgeMemory(m) { const i = store.memories.indexOf(m); if (i >= 0
 
 // ---------- 自动想起：普通记忆里和这句话有关的几张 ----------
 // 先用最简单的：中文两两连在一起的词 + 英文单词，看卡片里有几个对得上（标签对上加分、重要的加一点）；对不上的一张也不放
-const STOP = new Set("我们 你们 他们 这个 那个 一个 什么 没有 就是 可以 自己 现在 时候 知道 今天 然后 因为 所以 但是 还是 已经 不是 觉得 一下 这样 怎么 真的 有点 一点 的话 哈哈 这么 那么 好像 还有 如果 只是 一起 一样".split(" "));
+const STOP = new Set("我们 你们 他们 ta们 这个 那个 一个 什么 没有 就是 可以 自己 现在 时候 知道 今天 然后 因为 所以 但是 还是 已经 不是 觉得 一下 这样 怎么 真的 有点 一点 的话 哈哈 这么 那么 好像 还有 如果 只是 一起 一样".split(" "));
 const grams = s => {
   const out = new Set();
   const t = String(s || "").toLowerCase();
@@ -99,7 +99,7 @@ export function recallCards(roleId, text, n = recallCount(), { exclude = [] } = 
   }
   return scored.sort((a, b) => b.score - a.score).slice(0, n).map(x => x.m);
 }
-// 卡片被用上了（自动想起、他翻到）：记一下，健康检查里能看出哪些很久没用过
+// 卡片被用上了（自动想起、ta翻到）：记一下，健康检查里能看出哪些很久没用过
 export function markUsed(list) {
   const now = Date.now();
   for (const m of list) { m.usedAt = now; m.useCount = (m.useCount || 0) + 1; }
@@ -116,15 +116,15 @@ export function recalledForAI(role, text) {
   return list.length ? `\n# 可能相关的记忆（这句话让你想起来的）\n${list.map(m => line(m, 300)).join("\n")}` : "";
 }
 
-// 你们来往的信：他读过的你的信、他写的信，留一行（标题 + 一句），他以后提得起来
+// 你们来往的信：ta读过的你的信、ta写的信，留一行（标题 + 一句），ta以后提得起来
 export function lettersLog(role, meName, n = 5) {
   return lettersOf(role.id).filter(l => l.from !== "me" || l.readAt).slice(-n)
     .map(l => `- [${l.date}] ${l.from === "me" ? `${meName}写给你` : `你写给${meName}`}「${l.title || "无题"}」：${(l.body || "").replace(/\s+/g, " ").slice(0, 40)}${(l.body || "").length > 40 ? "…" : ""}`).join("\n");
 }
 
 // ---------- 候选记忆（待确认）----------
-// 整理摘要、前情、讨论摘要的时候，他自己顺手挑出值得单独记住的事，写成 [候选记忆:标题|内容]；
-// 变成一张「待确认」的卡片：不发给他、不自动想起，你确认了才生效
+// 整理摘要、前情、讨论摘要的时候，ta自己顺手挑出值得单独记住的事，写成 [候选记忆:标题|内容]；
+// 变成一张「待确认」的卡片：不发给ta、不自动想起，你确认了才生效
 export const SUGGEST_RE = /\[候选记忆[:：]([^\]]{2,600})\]/g;
 export const suggestRule = me => `另外：如果这些里面有值得单独长久记住的事（${me}的喜好、经历、约定、重要的时刻），在最后另起一行写 [候选记忆:类别|标题|内容]，最多 3 条，一两句话；类别从这几个里选一个：${CAT_HINT}；没有就不写。`;
 // 讨论室压缩时整理出的建议：先对照已有的卡片，重复的不写；能改原卡的写 [候选改记忆:#编号|新的内容]，真新的才写 [候选记忆:类别|标题|内容]
@@ -169,7 +169,7 @@ export const memoriesOf = roleId =>
   store.memories.filter(m => m.roleId === roleId).sort((a, b) => b.date.localeCompare(a.date) || b.ts - a.ts);
 
 // 记忆分几种：平时的记忆卡片；共读里记下的读书笔记（带 bookId）；共写的总结（带 writingId）；旧心得存档（带 insight，功能已停用，不进全局记忆）
-// 读书笔记（共读里他写 [读书笔记:…] 记进记忆库）10/27 整个去掉了：不教他写、不记、不带进提示词，旧数据也一次性删了（见 store 里的 readNotesPurged）
+// 读书笔记（共读里ta写 [读书笔记:…] 记进记忆库）10/27 整个去掉了：不教ta写、不记、不带进提示词，旧数据也一次性删了（见 store 里的 readNotesPurged）
 export const memKind = m => (m.insight ? "insight" : m.bookId ? "read" : m.writingId ? "write" : "card");
 const line = (m, n = 300) => `- #${m.id.slice(0, 4)} [${m.date}] ${m.title}：${(m.content.length > n ? m.content.slice(0, n) + "…" : m.content).replace(/\n+/g, " ")}`;
 
@@ -202,7 +202,7 @@ export function memoryForAI(role, meName, { wake = false } = {}) {
 }
 
 // 共读、共写这些场景里：场景自己的记忆放前面，这份全局记忆放在后面——
-// 记忆卡片、最近聊天的摘要、主聊天里最近的消息（最近约 6 千 token，记忆设置里调），这样他在哪都还是同一个他
+// 记忆卡片、最近聊天的摘要、主聊天里最近的消息（最近约 6 千 token，记忆设置里调），这样ta在哪都还是同一个ta
 export async function globalMemoryForScene(role, meName, { skip, query = "" } = {}) {
   const all = memoriesOf(role.id).filter(m=>isLive(m) && !m.orientationCard);
   const pinned = all.filter(m => memKind(m) === "card" && accessOf(m) === "pinned");
@@ -275,7 +275,7 @@ export function applyMemoryTags(role, text) {
 }
 
 // ---------- 给旧卡片分类 ----------
-// 还没有类别的记忆卡片：交给他自己，一次 30 张，每张回一个类别。onStep(已分, 总共) 报进度
+// 还没有类别的记忆卡片：交给ta自己，一次 30 张，每张回一个类别。onStep(已分, 总共) 报进度
 export async function classifyMemories(role, onStep = () => {}) {
   const todo = memoriesOf(role.id).filter(m => memKind(m) === "card" && m.status !== "deleted" && !m.cat);
   const { oneShot } = await import("./chat.js");

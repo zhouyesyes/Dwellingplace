@@ -1,6 +1,6 @@
 <script setup>
 // 共读的讨论室：/books/talk/<书的 id>（一本书一间），/books/talk/hall（共读室里的大讨论室）。
-// 我的话有气泡；他的话没有气泡，直接占满一行（和共写的讨论一样）。点一句可以删、他的可以重新说；右上角「⋯」整理讨论、看摘要
+// 我的话有气泡；ta的话没有气泡，直接占满一行（和共写的讨论一样）。点一句可以删、ta的可以重新说；右上角「⋯」整理讨论、看摘要
 import { ref, computed, nextTick, onMounted, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { MAIN, roleById } from "../store/index.js";
@@ -20,7 +20,7 @@ const route = useRoute();
 const router = useRouter();
 const id = computed(() => String(route.params.id || HALL));
 const role = computed(() => roleById(MAIN));
-const him = computed(() => role.value?.name || "他");
+const him = computed(() => role.value?.name || "ta");
 const book = computed(() => roomBook(id.value));
 const owner = computed(() => roomOwner(id.value));
 const msgs = ref([]);
@@ -63,7 +63,7 @@ async function send(text = draft.value) {
 }
 const onKey = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); send(); } };
 
-// 点一句：删掉 / 他的重新说
+// 点一句：删掉 / ta的重新说
 const act = ref(null);
 async function del() {
   const m = act.value; act.value = null;
@@ -121,7 +121,7 @@ onBeforeUnmount(() => ro?.disconnect());
 
     <main ref="scroller" class="list">
       <div v-if="!msgs.length && !busy" class="empty">
-        <p>{{ book ? `坐下来，和${him}聊聊这本书。${him}会看着这本书的前情、他一路写的中途印象、读后感、你们的批注。` : `共读室的大讨论室：聊读过的、在读的书，几本放在一起比，或者聊读书这件事。${him}会看着书架上每本书读到哪、他的印象和读后感。` }}</p>
+        <p>{{ book ? `坐下来，和${him}聊聊这本书。${him}会看着这本书的前情、ta一路写的中途印象、读后感、你们的批注。` : `共读室的大讨论室：聊读过的、在读的书，几本放在一起比，或者聊读书这件事。${him}会看着书架上每本书读到哪、ta的印象和读后感。` }}</p>
         <button v-for="q in ideas" :key="q" class="idea" @click="send(q)">{{ q }}</button>
       </div>
       <p v-if="owner?.talkSum?.text" class="sum-tip" @click="sumOpen = true">前面 {{ owner.talkSum.count }} 句已经整理成摘要了 · 点开看</p>

@@ -1,4 +1,4 @@
-// 表情包：你上传、起名字；他在回复里写 [表情:名字] 就显示成那张图。你也能从「＋」里发
+// 表情包：你上传、起名字；ta在回复里写 [表情:名字] 就显示成那张图。你也能从「＋」里发
 import { reactive } from "vue";
 import { decodeImage, fileActivity } from "./filePicker.js";
 import { store, uid, MAIN } from "../store/index.js";
@@ -7,7 +7,7 @@ import { imageURL, deleteImage } from "./images.js";
 
 export const STICKER_RE = /\[表情[:：]\s*([^\]\n]{1,30})\]/g;
 const ONLY_RE = /^\s*\[表情[:：]\s*([^\]\n]{1,30})\]\s*$/;
-// 每张表情是谁的：owner 是某个人的 id，或 "both"（共用）；以前没分的算他的
+// 每张表情是谁的：owner 是某个人的 id，或 "both"（共用）；以前没分的算ta的
 export const BOTH = "both";
 export const ownerOf = s => s.owner || MAIN;
 export const stickersOf = roleId => (store.stickers || []).filter(s => ownerOf(s) === roleId || ownerOf(s) === BOTH);
@@ -63,9 +63,9 @@ export function removeSticker(s) {
   deleteImage(s.img);
 }
 
-// 给他看的说明（名字列表不常变，放在系统提示里也能命中缓存）
+// 给ta看的说明（名字列表不常变，放在系统提示里也能命中缓存）
 export function stickersForAI(role) {
-  const list = stickersOf(role?.id || MAIN); // 只给看他自己的和共用的
+  const list = stickersOf(role?.id || MAIN); // 只给看ta自己的和共用的
   if (!list.length) return "";
   return [
     `\n# 表情包`,

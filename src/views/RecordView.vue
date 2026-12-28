@@ -12,7 +12,7 @@ const recent = computed(() => pages.value.map((e, i) => ({ e, i })).slice(-4).re
 const book = ref(false);
 const start = ref(-1);
 function open(i = -1) { start.value = i; book.value = true; }
-const who = e => e.from === "me" ? authorInfo("me").name : (store.roles[0]?.name || "他");
+const who = e => e.from === "me" ? authorInfo("me").name : (store.roles[0]?.name || "ta");
 const md = d => `${Number(d.slice(5, 7))}.${Number(d.slice(8))}`;
 const { memsOn, openMem } = useDayMemories();
 const dayDiaries = date => !SHOW_DIARY ? [] : pages.value.map((e, i) => ({ e, i })).filter(x => x.e.date === date);
@@ -22,7 +22,7 @@ const dayDiaries = date => !SHOW_DIARY ? [] : pages.value.map((e, i) => ({ e, i 
   <div class="record">
     <MeanwhilePanel>
       <template #after-temp="{ date }">
-        <!-- 点了某一天：那天的日记、他记住的事 -->
+        <!-- 点了某一天：那天的日记、ta记住的事 -->
         <section v-if="date && (dayDiaries(date).length || memsOn(date).length)" class="day-extra">
           <button v-for="{ e, i } in dayDiaries(date)" :key="e.id" class="entry" @click="open(i)">
             <span class="d">日记</span>

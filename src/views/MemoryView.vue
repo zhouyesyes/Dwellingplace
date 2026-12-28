@@ -4,7 +4,7 @@ import { chatSummary, summaryOwner } from "../lib/chatSummary.js";
 //   Timeline：记忆卡片排成时间轴，上面一排按钮自己筛；每个点是一只小章鱼，样子看这条记忆从哪来
 //   Drawers：其他的资料（聊天摘要、此刻、板块记忆、来往的信、共读共写）叠成一叠文件夹，平时合着
 //   Scenes：场景记忆，共读、共写里才带的
-// 「看看发给他的」、记忆体检、整理建议、设置、说明书都收在右边的 ⋯ 里
+// 「看看发给ta的」、记忆体检、整理建议、设置、说明书都收在右边的 ⋯ 里
 import { boxCards, boxRevision } from "../lib/littleBox.js";
 import OrientationEditor from "../components/pet/OrientationEditor.vue";
 import { referenceOf } from "../lib/petReference.js";
@@ -38,7 +38,7 @@ import BigTextarea from "../components/BigTextarea.vue";
 import XinchaoDrawer from "../components/xinchao/XinchaoDrawer.vue";
 import { hasXinchao } from "../lib/xinchao.js";
 
-// 记住上次看的是谁，下次进来还是他
+// 记住上次看的是谁，下次进来还是ta
 const LAST = "memory-last-role";
 const saved = (() => { try { return localStorage.getItem(LAST); } catch { return null; } })();
 // 从日历点进来会带上 ?role=…&open=…：直接打开那一条
@@ -78,9 +78,9 @@ const BUCKETS = {
   pinned: { label: "常驻", test: m => isLive(m) && accessOf(m) === "pinned", tip: `每次、每个房间都带着，最多 ${PIN_MAX} 张` },
   normal: { label: "普通", test: m => isLive(m) && accessOf(m) === "normal" && memKind(m) === "card", tip: "平时不全带：按你说的话，每次自动想起最相关的几张" },
   archived: { label: "归档", test: m => isLive(m) && accessOf(m) === "archived", tip: "还成立，但不常用了：不自动想起，只在搜索时出现" },
-  pending: { label: "待确认", test: m => m.status === "pending", tip: "讨论室压缩时挑出来的：新的事，或者「建议修改」某张旧卡。你点同意才生效，不要的删掉；确认前不给他、不自动想起" },
+  pending: { label: "待确认", test: m => m.status === "pending", tip: "讨论室压缩时挑出来的：新的事，或者「建议修改」某张旧卡。你点同意才生效，不要的删掉；确认前不给ta、不自动想起" },
   obsolete: { label: "已过时", test: m => m.status === "obsolete", tip: "以前成立、现在不是了：留作历史，不当成现在的事" },
-  deleted: { label: "回收站", test: m => m.status === "deleted" && memKind(m) !== "insight", tip: "不再给他；可以恢复，也可以彻底删掉" },
+  deleted: { label: "回收站", test: m => m.status === "deleted" && memKind(m) !== "insight", tip: "不再给ta；可以恢复，也可以彻底删掉" },
 };
 const bucket = ref("all");
 const countOf = k => all.value.filter(BUCKETS[k].test).length;
@@ -120,7 +120,7 @@ function octOf(m) {
   // 还没分类的：从共读、共写来的捧书，其他先当日常
   return m.bookId || m.writingId || /讨论室|^共写/.test(m.source?.label || "") ? "book" : "daily";
 }
-// 给还没分类的卡片分类（他自己过一遍）
+// 给还没分类的卡片分类（ta自己过一遍）
 const unsorted = computed(() => all.value.filter(m => memKind(m) === "card" && m.status !== "deleted" && !m.cat).length);
 const sorting = ref("");
 async function sortCats() {
@@ -137,7 +137,7 @@ const DRAWERS = [
   { key: "sum", en: "SUMMARY", title: "聊天摘要", sub: "每个小机一份，所有窗口共用" },
   { key: "now", en: "NOW", title: "此刻", sub: "最近 24 小时" },
   { key: "board", en: "BOARD", title: "板块记忆", sub: "长期的进展" },
-  { key: "letters", en: "LETTERS", title: "来往的信", sub: "他记得最近 5 封" },
+  { key: "letters", en: "LETTERS", title: "来往的信", sub: "ta记得最近 5 封" },
   { key: "rw", en: "READ · WRITE", title: "共读和共写", sub: "整理来的笔记和总结" },
 ];
 // 共读共写还没给小螃蟹接：没有「共读和共写」抽屉，板块记忆里只有笔友；场景记忆也是共读共写里的，不给它看
@@ -151,17 +151,17 @@ function drawerCount(k) {
   if (k === "letters") return `${letterLines.value ? letterLines.value.split("\n").length : 0} 封`;
   return `${derived.value.length} 条`;
 }
-// 谁记的：他聊天时自己记的 / 他自己从哪挑出来的 / 他整理时改的 / 你写的
+// 谁记的：ta聊天时自己记的 / ta自己从哪挑出来的 / ta整理时改的 / 你写的
 function whoOf(m) {
   const t = m.source?.type;
   if (t === "manual" || m.author === "me") return "你写的";
   if (t === "helper") return `整理时从${m.source?.label || "聊天"}里挑的`;
-  if (t === "review") return "他整理时改的";
-  return `${role.value?.name || "他"}自己记的`;
+  if (t === "review") return "ta整理时改的";
+  return `${role.value?.name || "ta"}自己记的`;
 }
 const origOf = m => (m.editOf ? store.memories.find(x => x.id === m.editOf && x.status !== "deleted") || null : null);
 const badge = m => (m.status === "pending" ? "待确认" : m.status === "obsolete" ? "已过时" : m.status === "deleted" ? "回收站" : ACCESS[accessOf(m)]);
-const srcLine = m => [SRC[m.source?.type] || "", m.source?.label || "", BY[m.source?.by] || (m.author === "me" ? "你写的" : "他自己记的")].filter(Boolean).join(" · ");
+const srcLine = m => [SRC[m.source?.type] || "", m.source?.label || "", BY[m.source?.by] || (m.author === "me" ? "你写的" : "ta自己记的")].filter(Boolean).join(" · ");
 const fmt = ts => (ts ? new Date(ts).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 function act(m, what) {
   let err = "";
@@ -183,7 +183,7 @@ const sums = computed(() => {
   const windows = threadsOf(tab.value).filter(t => !t.group);
   const t = windows.find(t => t.id === role.value?.lastThreadId) || [...windows].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0] || { roleId: tab.value };
   const summary = chatSummary(t);
-  return summary?.text ? [{ ...t, id: t.id || tab.value, title: `${role.value?.name || "他"}的共享摘要`, summary, summaryWindow: t }] : [];
+  return summary?.text ? [{ ...t, id: t.id || tab.value, title: `${role.value?.name || "ta"}的共享摘要`, summary, summaryWindow: t }] : [];
 });
 const sumEdit = ref(null);
 const sumBusy = ref(false);
@@ -203,11 +203,11 @@ async function sumNow() {
     toast(n ? `把 ${n} 条聊天整理进去了` : "共享摘要已重新汇总");
   } catch (e) { toast(`没整理成：${describeError(e)}`, 4000); } finally { sumBusy.value = false; }
 }
-// 临时带着的：附在新消息前面的【此刻】里，有的时候才有（只是看看，不会记成他看过了）
+// 临时带着的：附在新消息前面的【此刻】里，有的时候才有（只是看看，不会记成ta看过了）
 const RULES = {
-  letters: { label: "信箱", rule: "你新寄的信，他下一次聊天时读一次全文；他寄的信你还没拆，就一直挂着，直到你拆开；24 小时里寄出、读过的信，一共最多 3 封，只带标题和第一句。上了锁的只告诉他有几封。" },
-  read: { label: "共读：24 小时里读过的书", rule: "每本分开：书名、读到哪、他最新的印象、24 小时里你们来往的划线和批注（每本最多 3 条）。超过 24 小时就不带了。读后感他没看过的，看一次。" },
-  self: { label: `他自己记的（最多 ${MOMENT_MAX} 条）`, rule: "他回复时写 [此刻:…] 记下的小事（心情、待会儿要做的），35 字以内，24 小时后自动忘。不想他记着的可以点 × 删掉。" },
+  letters: { label: "信箱", rule: "你新寄的信，ta下一次聊天时读一次全文；ta寄的信你还没拆，就一直挂着，直到你拆开；24 小时里寄出、读过的信，一共最多 3 封，只带标题和第一句。上了锁的只告诉ta有几封。" },
+  read: { label: "共读：24 小时里读过的书", rule: "每本分开：书名、读到哪、ta最新的印象、24 小时里你们来往的划线和批注（每本最多 3 条）。超过 24 小时就不带了。读后感ta没看过的，看一次。" },
+  self: { label: `ta自己记的（最多 ${MOMENT_MAX} 条）`, rule: "ta回复时写 [此刻:…] 记下的小事（心情、待会儿要做的），35 字以内，24 小时后自动忘。不想ta记着的可以点 × 删掉。" },
 };
 const now = ref(Date.now());
 const momentOpen = reactive({}); // 此刻里每一块默认折叠，点开看全部
@@ -248,7 +248,7 @@ const tryOpen = ref(false);
 const healthOpen = ref(false);
 const reviewOpen = ref(false);
 const reviewWaiting = computed(() => (role.value ? openItems(role.value.id).length : 0));
-async function showChat() { preview.value = { title: "聊天时发给他的", parts: await chatPreview(role.value) }; }
+async function showChat() { preview.value = { title: "聊天时发给ta的", parts: await chatPreview(role.value) }; }
 
 const imgUrls = reactive({});
 function imgOf(m) {
@@ -302,7 +302,7 @@ function save() {
   tab.value = m.roleId;
   draft.value = null;
 }
-// 删除：先进回收站（不再给他），回收站里可以恢复或者彻底删掉
+// 删除：先进回收站（不再给ta），回收站里可以恢复或者彻底删掉
 function remove() {
   const m = store.memories.find(x => x.id === draft.value.id);
   if (m) trashMemory(m);
@@ -345,8 +345,8 @@ function remove() {
         <button @click="guideOpen = true">说明书</button>
       </div>
     </div>
-    <MemorySettings :open="setOpen" :him="role?.name || '他'" @close="setOpen = false" />
-    <MemoryGuide :open="guideOpen" :him="role?.name || '他'" @close="guideOpen = false" />
+    <MemorySettings :open="setOpen" :him="role?.name || 'ta'" @close="setOpen = false" />
+    <MemoryGuide :open="guideOpen" :him="role?.name || 'ta'" @close="guideOpen = false" />
     <PromptPreview :open="!!preview" :title="preview?.title" :parts="preview?.parts" @close="preview = null" />
     <TryRecall v-if="role" :open="tryOpen" :role="role" @close="tryOpen = false" />
     <ReviewSheet v-if="role" :open="reviewOpen" :role="role" @close="reviewOpen = false" @view="m => { reviewOpen = false; viewing = m; }" />
@@ -378,7 +378,7 @@ function remove() {
       <label><input v-model="withHistory" type="checkbox" /> 包含已过时</label>
     </div>
     <p v-else-if="bucket !== 'all'" class="btip">{{ BUCKETS[bucket].tip }}{{ bucket === "normal" ? `（现在每次最多 ${recallCount()} 张，⋯ → 记忆设置 里调）` : "" }}</p>
-    <!-- 小章鱼是他的，小螃蟹是 cc 的 -->
+    <!-- 小章鱼是ta的，小螃蟹是 cc 的 -->
     <div class="legend"><span v-for="x in LEGEND" :key="x.k"><img :src="mark(x.k, role)" alt="" />{{ x.label }}</span></div>
 
     <div class="tl">
@@ -496,7 +496,7 @@ function remove() {
     <Sheet :open="!!viewing" @close="viewing = null">
       <template v-if="viewing">
         <img v-if="imgOf(viewing)" :src="imgOf(viewing)" alt="" class="view-pic" />
-        <div class="view-meta">{{ viewing.date }} · {{ viewing.source?.by === "system" ? "系统保存" : viewing.source?.by === "helper" ? "他整理时记下的" : viewing.author === "me" ? "我写的" : `${roleById(viewing.roleId)?.name} 写的` }}{{ viewing.tags?.length ? ` · #${viewing.tags.join(" #")}` : "" }}{{ viewing.importance && viewing.importance !== 3 ? ` · ${"★".repeat(viewing.importance)}` : "" }}</div>
+        <div class="view-meta">{{ viewing.date }} · {{ viewing.source?.by === "system" ? "系统保存" : viewing.source?.by === "helper" ? "ta整理时记下的" : viewing.author === "me" ? "我写的" : `${roleById(viewing.roleId)?.name} 写的` }}{{ viewing.tags?.length ? ` · #${viewing.tags.join(" #")}` : "" }}{{ viewing.importance && viewing.importance !== 3 ? ` · ${"★".repeat(viewing.importance)}` : "" }}</div>
         <div v-if="viewing.editOf" class="edit-tag">建议修改这张卡 · 同意后才会改</div>
         <h2 class="view-title">{{ viewing.title }}</h2>
         <p class="view-body">{{ viewing.content }}</p>
@@ -542,7 +542,7 @@ function remove() {
           </select>
         </label>
         <label class="field"><span>标题</span><input v-model="draft.title" class="input" placeholder="例如：第一次给小鸡起名字" /></label>
-        <label class="field"><span>内容</span><BigTextarea v-model="draft.content" rows="5" title="记忆内容" placeholder="想让他一直记得的事" /></label>
+        <label class="field"><span>内容</span><BigTextarea v-model="draft.content" rows="5" title="记忆内容" placeholder="想让ta一直记得的事" /></label>
         <div class="field two">
           <label><span>日期</span><input v-model="draft.date" class="input" type="date" /></label>
           <label><span>类别</span><select v-model="draft.cat" class="input"><option value="">还没分</option><option v-for="c in CATS" :key="c" :value="c">{{ c }}</option></select></label>

@@ -26,9 +26,9 @@ function switchRole(id) { rid.value = id; opened.value = null; router.replace({ 
 const opened = ref(null);
 function open(l) {
   opened.value = l;
-  if (l.from !== "me" && !l.readAt) l.readAt = Date.now(); // 你拆开了他的信
+  if (l.from !== "me" && !l.readAt) l.readAt = Date.now(); // 你拆开了ta的信
 }
-function toggleLock(l) { l.locked = !l.locked; toast(l.locked ? "上锁了，他读不到" : "开锁了，他下次聊天时会读到"); }
+function toggleLock(l) { l.locked = !l.locked; toast(l.locked ? "上锁了，ta读不到" : "开锁了，ta下次聊天时会读到"); }
 function remove(l) {
   if (!confirm("把这封信撕掉？撕了就没有了。")) return;
   store.letters.splice(store.letters.indexOf(l), 1);
@@ -58,7 +58,7 @@ async function send(callHim) {
     const t = threadsOf(rid.value).find(x => x.id === r?.lastThreadId) || threadsOf(rid.value)[0];
     if (t) { toast(`寄出去了，${r.name}去拆信了`); generate(t); router.push(`/chat/${rid.value}/${t.id}`); return; }
   }
-  toast(d.locked ? "寄出去了（上着锁）" : "寄出去了，他下次聊天时会读到");
+  toast(d.locked ? "寄出去了（上着锁）" : "寄出去了，ta下次聊天时会读到");
 }
 </script>
 
@@ -80,8 +80,8 @@ async function send(callHim) {
     </header>
 
     <LetterRack :letters="letters" @open="open" />
-    <p v-if="!letters.length" class="empty">信箱还是空的。写第一封吧，他也会给你写。</p>
-    <p v-else class="legend">🔒 上锁的他读不到 · <i class="new" /> 他的信还没拆</p>
+    <p v-if="!letters.length" class="empty">信箱还是空的。写第一封吧，ta也会给你写。</p>
+    <p v-else class="legend">🔒 上锁的ta读不到 · <i class="new" /> ta的信还没拆</p>
 
     <LetterOpen :letter="opened" @close="opened = null" @lock="toggleLock" @remove="remove" />
 
@@ -96,18 +96,18 @@ async function send(callHim) {
           </div>
           <LetterPaper :paper="draftPaper">
             <input v-model="draft.title" class="c-title" placeholder="标题" maxlength="60" />
-            <textarea v-model="draft.body" class="c-body" placeholder="想对他说的话……" @input="grow" />
+            <textarea v-model="draft.body" class="c-body" placeholder="想对ta说的话……" @input="grow" />
             <div class="foot">
               <input v-model="draft.sign" class="c-sign" placeholder="署名" maxlength="30" />
               <input v-model="draft.date" class="c-date" type="date" />
             </div>
           </LetterPaper>
           <div class="panel">
-          <label class="lock"><input v-model="draft.locked" type="checkbox" /> 上锁<small>（他只知道有这封信，你开锁后才能读）</small></label>
+          <label class="lock"><input v-model="draft.locked" type="checkbox" /> 上锁<small>（ta只知道有这封信，你开锁后才能读）</small></label>
           <div class="btns">
             <button class="btn soft" @click="draft = null">先不寄</button>
             <button class="btn soft" @click="send(false)">寄出</button>
-            <button v-if="!draft.locked" class="btn" @click="send(true)">寄出，叫他来拆</button>
+            <button v-if="!draft.locked" class="btn" @click="send(true)">寄出，叫ta来拆</button>
           </div>
           </div>
         </div>

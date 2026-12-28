@@ -36,7 +36,7 @@ const md = d => { const [, m, dd] = String(d || "").split("-"); return m ? `${Nu
     <Transition name="tag">
       <div v-if="upLetter" :key="upLetter.id" class="up-tag">
         <span class="t">{{ upLetter.title || "无题" }}</span>
-        <span class="m">{{ upLetter.from === "me" ? "我" : "他" }} · {{ md(upLetter.date) }}</span>
+        <span class="m">{{ upLetter.from === "me" ? "我" : "ta" }} · {{ md(upLetter.date) }}</span>
         <span v-if="upLetter.locked">🔒</span><span v-else-if="unread(upLetter)" class="new" />
       </div>
     </Transition>
@@ -59,7 +59,7 @@ const md = d => { const [, m, dd] = String(d || "").split("-"); return m ? `${Nu
         <img :src="p.env[0]" alt="" />
         <span class="tag">
           <span class="t">{{ l.title || "无题" }}</span>
-          <span class="m">{{ l.from === "me" ? "我" : "他" }} · {{ md(l.date) }}</span>
+          <span class="m">{{ l.from === "me" ? "我" : "ta" }} · {{ md(l.date) }}</span>
           <span v-if="l.locked" class="lock">🔒</span>
           <span v-else-if="unread(l)" class="new" />
         </span>

@@ -52,10 +52,10 @@ function setUnit(u) {
   if (u === "hour" && w.value.every < 60) w.value.every = 60;
 }
 
-// 固定时间（每天这个时间醒；每个时间可以写一段备注，告诉他醒了要干嘛）
+// 固定时间（每天这个时间醒；每个时间可以写一段备注，告诉ta醒了要干嘛）
 const newTime = ref("");
 const newNote = ref("");
-const newSay = ref(""); // 到点直接替他发的话：写了就不叫醒他、不花额度
+const newSay = ref(""); // 到点直接替ta发的话：写了就不叫醒ta、不花额度
 const editing = ref(""); // 正在改哪个时间
 function addTime() {
   const t = newTime.value;
@@ -106,7 +106,7 @@ function addOnce() {
   onceSay.value = "";
 }
 const removeOnce = o => { w.value.once = (w.value.once || []).filter(x => x.id !== o.id); };
-// 自由时间：每天这几个时间，他醒来自己挑想做什么（门厅 → 屋子）
+// 自由时间：每天这几个时间，ta醒来自己挑想做什么（门厅 → 屋子）
 const newFree = ref("");
 function addFree() {
   const t = newFree.value;
@@ -129,7 +129,7 @@ async function tryFree() {
     freeing.value = false;
   }
 }
-// 他自己来找你：事件（你离开以后）、陪伴（很久没来）
+// ta自己来找你：事件（你离开以后）、陪伴（很久没来）
 if (role.value) {
   w.value.events ??= { letter: false, note: false, write: false };
   w.value.rooms ??= { read: role.value.id !== CRAB, write: role.value.id !== CRAB };
@@ -251,7 +251,7 @@ async function toggled() {
   await syncNow();
   if (w.value.enabled) loadState();
 }
-// 心潮的桥：他心里攒满了、或者有人在心潮网页上抱了他，就会醒来
+// 心潮的桥：ta心里攒满了、或者有人在心潮网页上抱了ta，就会醒来
 const xc = computed(() => hasXinchao(role.value));
 if (role.value) role.value.xinchao ??= {};
 const bridgeBusy = ref(false);

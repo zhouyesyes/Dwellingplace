@@ -67,7 +67,7 @@ function dropGroup() {
                   <span v-if="notesOfCard(c.id).length" class="stk" :class="{ fresh: notesOfCard(c.id).some(n => n.from === 'ai' && !n.seen) }">{{ notesOfCard(c.id).length }}</span></div>
               </div>
             </div>
-            <p v-if="!loose.length" class="hint">{{ tag ? `没有带 #${tag} 的灵感` : "还没有灵感卡片。写一张，或者让他放一张。" }}</p>
+            <p v-if="!loose.length" class="hint">{{ tag ? `没有带 #${tag} 的灵感` : "还没有灵感卡片。写一张，或者让ta放一张。" }}</p>
 
             <p class="sec">以前的书<small>　一本一组：复盘、留下的设定和片段</small></p>
             <div class="groups">

@@ -16,7 +16,7 @@ const isNew = route.params.id === "new";
 const original = isNew ? null : store.mcpServers.find(s => s.id === route.params.id);
 if (!isNew && !original) goHome(router);
 
-const form = reactive(JSON.parse(JSON.stringify(original || newServer({ roleIds: [MAIN] })))); // 只有一个 AI：新加的都给他用
+const form = reactive(JSON.parse(JSON.stringify(original || newServer({ roleIds: [MAIN] })))); // 只有一个 AI：新加的都给ta用
 form.disabledTools ??= [];
 const WHO = [{ id: MAIN, name: "chatgpt" }, { id: CRAB, name: "CC" }];
 const onCount = computed(() => form.tools.length - form.disabledTools.filter(n => form.tools.some(t => t.name === n)).length);

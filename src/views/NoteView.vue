@@ -1,6 +1,6 @@
 <script setup>
 // 一篇笔记：纯文字，自动保存。点正文进入编辑。
-// 底下：他们挂的小纸条（她点好才改）
+// 底下：ta们挂的小纸条（她点好才改）
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Icon from "../components/Icon.vue";
@@ -60,7 +60,7 @@ async function saveTitle() {
 
 // ---------- 小纸条 ----------
 const tips = computed(() => (note.value ? tipsOf(note.value.id) : []));
-const aiName = idv => store.roles.find(r => r.id === idv)?.name || "他";
+const aiName = idv => store.roles.find(r => r.id === idv)?.name || "ta";
 async function yes(t) { const r = await applyTip(t.id); toast(r.msg); }
 const tipLine = t => t.kind === "move" ? `挪进「${t.folder}」` : t.kind === "edit" ? "改这一段" : "";
 
@@ -91,7 +91,7 @@ async function remove() {
     <textarea v-if="editing" ref="body" v-model="text" v-auto-grow class="body" placeholder="写点什么…" @blur="flushNote(id)" />
     <div v-else class="body read" @click="startEdit">{{ text }}<span v-if="!text" class="ph">点一下开始写…</span></div>
 
-    <!-- 他们的建议：她点好才生效 -->
+    <!-- ta们的建议：她点好才生效 -->
     <section v-if="tips.length" class="tips">
       <div v-for="t in tips" :key="t.id" class="tip">
         <p class="who"><Icon name="bulb" :size="16" />{{ aiName(t.by) }} 的小纸条 · {{ tipKindLabel(t.kind) }}</p>

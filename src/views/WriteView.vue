@@ -50,7 +50,7 @@ const when = ts => new Date(ts).toLocaleDateString("zh-CN", { month: "numeric", 
         <span v-if="freshNotes(b.id).length" class="fresh">{{ freshNotes(b.id).length }} 张新便利贴</span>
         <Icon name="right" :size="16" class="chev" />
       </button>
-      <button class="book add" @click="add"><i class="spine ph" /><span class="grow"><b>放一本新书</b><small>一本书一个地方：卡片、资料、和他讨论</small></span></button>
+      <button class="book add" @click="add"><i class="spine ph" /><span class="grow"><b>放一本新书</b><small>一本书一个地方：卡片、资料、和ta讨论</small></span></button>
     </div>
   </div>
 </template>

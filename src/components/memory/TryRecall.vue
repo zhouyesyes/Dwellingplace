@@ -1,5 +1,5 @@
 <script setup>
-// 试试翻记忆：和他用 [翻记忆:关键词|范围|时间] 时一模一样，看看他会翻到什么
+// 试试翻记忆：和ta用 [翻记忆:关键词|范围|时间] 时一模一样，看看ta会翻到什么
 import { ref } from "vue";
 import { searchAll, hitLine } from "../../lib/recall.js";
 import { KINDS } from "../../lib/rank.js";
@@ -41,7 +41,7 @@ async function go() {
       </div>
       <button class="btn" :disabled="busy" @click="go">{{ busy ? "在翻……" : "翻一翻" }}</button>
       <template v-if="res">
-        <p class="meta">他写的是 [翻记忆:{{ res.raw }}] · 在 {{ res.pool }} 条里找 · 用了 {{ res.ms }} 毫秒 · 找到 {{ res.lines.length }} 条（排在前面的更相关）</p>
+        <p class="meta">ta写的是 [翻记忆:{{ res.raw }}] · 在 {{ res.pool }} 条里找 · 用了 {{ res.ms }} 毫秒 · 找到 {{ res.lines.length }} 条（排在前面的更相关）</p>
         <article v-for="(x, i) in res.lines" :key="i" class="hit"><small>{{ i + 1 }} · {{ x.kind }}</small><p>{{ x.text }}</p></article>
         <p v-if="!res.lines.length" class="meta">没找到。换个说法、放宽范围试试。</p>
       </template>

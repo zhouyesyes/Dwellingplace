@@ -38,7 +38,7 @@ function up(e) {
 
 const WEEK = "日一二三四五六";
 const dayOf = d => { const t = new Date(d + "T00:00"); return `${t.getMonth() + 1} 月 ${t.getDate()} 日 · 星期${WEEK[t.getDay()]}`; };
-const who = e => e.from === "me" ? authorInfo("me") : (store.roles[0] || { name: "他", color: "var(--accent)" });
+const who = e => e.from === "me" ? authorInfo("me") : (store.roles[0] || { name: "ta", color: "var(--accent)" });
 
 // ---------- 她写一页 ----------
 const draft = ref(null);
@@ -77,7 +77,7 @@ function del() {
               <div class="sign" :style="{ '--c': who(cur).color }">— {{ who(cur).name }}</div>
             </article>
             <article v-else key="empty" class="paper empty">
-              <p>日记本还是空的。<br />他想写的时候会写一页，你也可以先写。</p>
+              <p>日记本还是空的。<br />ta想写的时候会写一页，你也可以先写。</p>
               <button class="btn" @click="write">写第一页</button>
             </article>
           </Transition>

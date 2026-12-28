@@ -1,9 +1,9 @@
-// 日记本：大多是他写，她也能写一页。存在 store.diary [{ id, date: "YYYY-MM-DD", title, text, from: "ai" | "me", ts }]
-// 他在回复里写 [日记:标题|内容] 就记下一页（聊天、醒来时都行）；一天写一两篇就好，不用每次都写
+// 日记本：大多是ta写，她也能写一页。存在 store.diary [{ id, date: "YYYY-MM-DD", title, text, from: "ai" | "me", ts }]
+// ta在回复里写 [日记:标题|内容] 就记下一页（聊天、醒来时都行）；一天写一两篇就好，不用每次都写
 import { store, uid } from "../store/index.js";
 import { todayYmd } from "./dates.js";
 
-// 日记总开关（10/20）：先收起来。关着时页面不出现日记，也不教他们写；万一还是写了，照样存下、从显示文字里去掉。改成 true 就全接回来
+// 日记总开关（10/20）：先收起来。关着时页面不出现日记，也不教ta们写；万一还是写了，照样存下、从显示文字里去掉。改成 true 就全接回来
 export const SHOW_DIARY = false;
 export const DIARY_RE = /\[日记[:：]([^\]]{2,6000})\]/g;
 export const diaryList = () => [...(store.diary || [])].sort((a, b) => a.ts - b.ts);

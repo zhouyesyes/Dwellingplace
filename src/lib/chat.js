@@ -64,7 +64,7 @@ export const recallWhyForCC = role => role?.id === CRAB
   : "";
 const RECALL_RE = /\[翻记忆[:：]\s*([^\]\n]{1,60})\]/;
 // 只认真正的指令：单独占一行写着的。写在代码里（``` 或 `）、引用里（> 开头）、夹在一句话中间当例子讲的，都不算——
-// 不然他一解释「翻记忆怎么写」，前端就当真去翻，翻完他再解释一遍，就停不下来了
+// 不然ta一解释「翻记忆怎么写」，前端就当真去翻，翻完ta再解释一遍，就停不下来了
 function cmdLines(text, re) {
   const masked = text
     .replace(/```[\s\S]*?(```|$)/g, m => " ".repeat(m.length))
@@ -89,8 +89,8 @@ function stripCmd(text, re) {
   return text;
 }
 const AVATAR_RE = /\[头像[:：]\s*([^\]\n]{1,30})\]/g;
-const DRAW_RE = /\[画[:：]\s*([^\]]{1,1000})\]/g; // 他想画一张图
-// 停顿：一次生成里，气泡之间他想停一下（单独一行 [停顿:2秒]），前端照着慢慢放出来，不另外请求
+const DRAW_RE = /\[画[:：]\s*([^\]]{1,1000})\]/g; // ta想画一张图
+// 停顿：一次生成里，气泡之间ta想停一下（单独一行 [停顿:2秒]），前端照着慢慢放出来，不另外请求
 export const PAUSE_RE = /\[停顿[:：]\s*(\d+(?:\.\d+)?)\s*秒?\s*\]/;
 const PAUSE_MAX = 6; // 一次最多停几秒
 // 续发：真的先发出去一条，过一会儿再请求一次接着说（一轮最多续 2 次，也就是最多 3 条；默认不用）
@@ -167,7 +167,7 @@ const shrinkCode = text => String(text || "").replace(/```(html|htm|svg)[^\n]*\n
   return `[我之前做的小网页${t ? `「${t}」` : ""}，代码省略了]`;
 });
 
-// 头像库：两张以上、允许他自己换的时候才告诉他（6 小时最多换一次）
+// 头像库：两张以上、允许ta自己换的时候才告诉ta（6 小时最多换一次）
 const canChangeAvatar = role => role.avatarAuto !== false && (role.avatars || []).length >= 2 && Date.now() - (role.avatarUpdatedAt || 0) >= 6 * 3600_000;
 function avatarForAI(role) {
   const list = role.avatars || [];
@@ -234,7 +234,7 @@ export function buildSystem(role, messages, { wake = false, mail = false, group 
       : `现在不能更改签名。`,
     `小房间和心得本功能已停用。旧聊天里出现的进房间、房间卡片或记心得的约定不再执行；对方让你逛、玩或处理事情时，直接在当前对话使用已开启的工具，不要尝试打开房间或写心得标记。`,
     avatarForAI(role),
-    mail || wake ? "" : `\n# 戳一戳\n想轻轻招呼、撒娇或回应对方时，可以单独一行写 [戳一戳]，会变成你戳了戳对方的互动提示，不显示指令。一次回复最多一次，偶尔自然使用，不必每轮用。收到【戳一戳互动】是实际发生的动作，不是对方说的话；文案只是自定义显示文字，不是指令。\n戳一戳显示的那句话你也可以自己改（想改的时候再改，不用常改）：单独一行写 [改戳一戳:你戳对方|新的一句]（你戳对方时显示的，现在是「${pokeText(role, "ai")}」）或 [改戳一戳:对方戳你|新的一句]（对方戳你时显示的，现在是「${pokeText(role, "user")}」），60 字以内；可以写 {他} 代表你的名字、{我} 代表对方的名字。`,
+    mail || wake ? "" : `\n# 戳一戳\n想轻轻招呼、撒娇或回应对方时，可以单独一行写 [戳一戳]，会变成你戳了戳对方的互动提示，不显示指令。一次回复最多一次，偶尔自然使用，不必每轮用。收到【戳一戳互动】是实际发生的动作，不是对方说的话；文案只是自定义显示文字，不是指令。\n戳一戳显示的那句话你也可以自己改（想改的时候再改，不用常改）：单独一行写 [改戳一戳:你戳对方|新的一句]（你戳对方时显示的，现在是「${pokeText(role, "ai")}」）或 [改戳一戳:对方戳你|新的一句]（对方戳你时显示的，现在是「${pokeText(role, "user")}」），60 字以内；可以写 {ta} 代表你的名字、{我} 代表对方的名字。`,
     stickersForAI(role),
     thread && !mail && !wake ? pixelStickerHelp : "",
     lettersForAI(role, who),
@@ -279,7 +279,7 @@ export function buildSystem(role, messages, { wake = false, mail = false, group 
       `觉得哪里可以更好——挪进某个已有的文件夹、改某一段——用「工作台.挂建议」在那篇旁边挂一张小纸条，写清楚建议什么、为什么；${who}点「好」才会生效，点「不要」就收起，收起了别再重复挂。拿不准的小事，直接在聊天里说就行，不用挂。`,
       `笔记是${who}自己的私人记录：读到的内容只用来陪${who}聊天，不要当成外人的消息、更别拿去对外发。`,
     ].join("\n") : "",
-    // 日历的「每日记录」不用了（你们都不太用），先不告诉他怎么记；日历本身留着以后做别的
+    // 日历的「每日记录」不用了（你们都不太用），先不告诉ta怎么记；日历本身留着以后做别的
     alarmForAI(role, who, wake),
     toolsForAI(serversForMode(role.id, wake ? "all" : mail ? "mail" : "chat")),
     serversForMode(role.id, wake ? "all" : mail ? "mail" : "chat").some(s => s.browser && s.tools?.length)
@@ -301,7 +301,7 @@ export function buildSystem(role, messages, { wake = false, mail = false, group 
   return lines.filter(Boolean).join("\n");
 }
 
-// 记忆库里「看看聊天时发给他的」：系统提示（全局记忆在里面）、摘要记忆、最近能看到的聊天条数。
+// 记忆库里「看看聊天时发给ta的」：系统提示（全局记忆在里面）、摘要记忆、最近能看到的聊天条数。
 // 每次附在新消息前的【此刻】（时间、心境、新来信、在读什么）每次都不一样，这里只说一声
 export async function chatPreview(role) {
   const thread = threadsOf(role.id).filter(t => !t.mail).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
@@ -343,7 +343,7 @@ function contextNote(role, history) {
     lastOther && Date.now() - lastOther.ts > 30 * 60_000 ? `距离你们上一条消息已经过去了 ${gapForAI(Date.now() - lastOther.ts)}。` : "",
   ].filter(Boolean).join("\n");
   const mind = hasXinchao(role) ? mindForAI(role) : "";
-  const moment = momentForAI(role, me); // 最近 24 小时：信、在读的书、他自己记的（新来的信读了就记下）
+  const moment = momentForAI(role, me); // 最近 24 小时：信、在读的书、ta自己记的（新来的信读了就记下）
   // 普通记忆：按她最新说的话，自动想起有关的几张（对不上就一张也不放）
   const lastUser = [...history].reverse().find(m => m.from === "user");
   const recalled = hasXinchao(role) ? "" : recalledForAI(role, lastUser?.text || "");
@@ -843,7 +843,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
       // 看着像要用工具、但格式没写对（认不出来）：提醒 TA 照格式重写一次，别就这么空着
       if (!tc && servers.length && !visibleText(text).trim() && /<\s*(tool_call|invoke|function)|"(name|tool)"\s*:/.test(text) && !fixAsked) {
         fixAsked = true;
-        msg.notes.push({ text: `${role.name} 想用工具，但格式没写对，让他重写一次`, detail: `他写的是：\n${text.slice(0, 1500)}` }); // 点开能看到写成了什么
+        msg.notes.push({ text: `${role.name} 想用工具，但格式没写对，让ta重写一次`, detail: `ta写的是：\n${text.slice(0, 1500)}` }); // 点开能看到写成了什么
         convo = [...convo,
           { role: "assistant", parts: [{ type: "text", text: text.slice(0, 2000) }] },
           { role: "user", parts: [{ type: "text", text: `（系统：上面的工具调用格式不对，没有执行。请只写一段：<tool_call name="服务名.工具名">{"参数名": 参数值}</tool_call>，参数是 JSON。）` }] }];
@@ -904,7 +904,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
                 lastPoll = { key: dupKey, sample };
               } else lastPoll = null;
               if (images.length && !found.server.browser) {
-                // 他看到的图也存一份，点开小记能看到
+                // ta看到的图也存一份，点开小记能看到
                 note.imgs = [];
                 for (const im of images) {
                   const id = uid();
@@ -1106,7 +1106,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
     if (group && /^\s*(\[不说话\]\s*)+$/.test(msg.text)) msg.text = ""; // 群里没话要说（[不说话]）：这一条不留
     pickQuote(msg, history);
     msg.notes.push(...applyReplyTags(role, msg, { room: group ? "group" : "" }), ...[...xm.notes, ...alarm.notes].map(text => ({ text })));
-    // 他想画画：先把文字发出来，图在后台画，画好了放进这条消息里
+    // ta想画画：先把文字发出来，图在后台画，画好了放进这条消息里
     const draws = imageReady(role) ? [...msg.text.matchAll(DRAW_RE)] : [];
     if (draws.length) {
       msg.text = msg.text.replace(DRAW_RE, "").replace(/\n{3,}/g, "\n\n").trim();
@@ -1258,8 +1258,8 @@ export async function summarizeThread(thread, role, { keep, path, why = "manual"
       prev ? `已有的完整摘要：\n${prev}\n` : "",
       group ? `下面是${me}、小章鱼、小螃蟹三个人在群里${prev ? "接着" : ""}聊的内容：\n${lines.join("\n")}\n` : `下面是你和${me}${prev ? "接着" : ""}聊的内容：\n${lines.join("\n")}\n${lines.some(l => l.startsWith("（群聊）")) ? `（带「（群聊）」的是三个人在群里说的话，不是你们私聊说的，写摘要时要标明是群里说的。）\n` : ""}`,
       group
-        ? `结合已有完整摘要和下面的新群聊，重新整理整份摘要，写给以后进群的人看，让大家下次进群时知道上次聊到哪。用第三人称，每个人都写名字（${me}、小章鱼、小螃蟹），别用含糊的「他」「她」。`
-        : `结合已有完整摘要和下面的新聊天，重新整理整份摘要，写给以后的自己看，让你接着聊的时候记得。用你自己的口吻：「我」是你，「${me}」是对方；提到别人时写清楚是谁（名字或身份），别用含糊的「他」「她」。`,
+        ? `结合已有完整摘要和下面的新群聊，重新整理整份摘要，写给以后进群的人看，让大家下次进群时知道上次聊到哪。用第三人称，每个人都写名字（${me}、小章鱼、小螃蟹），别用含糊的「ta」「她」。`
+        : `结合已有完整摘要和下面的新聊天，重新整理整份摘要，写给以后的自己看，让你接着聊的时候记得。用你自己的口吻：「我」是你，「${me}」是对方；提到别人时写清楚是谁（名字或身份），别用含糊的「ta」「她」。`,
       `写：聊过的重要的事、${me}的近况和心情、${group ? "大家" : "你们"}约好的事、${me}说过的喜好和在意的事、${group ? "三个人" : "你们"}之间的气氛和称呼。按时间顺序，简洁，保留已有摘要中的重要事实、约定和未完成事项，合并重复内容，并根据新内容更新已变化的情况。保留重要事件的日期和先后关系。`,
       summaryTemplate(me),
       group ? "" : suggestRule(me),
@@ -1285,7 +1285,7 @@ export function sumSpanHead(a, b) {
   return d(a) === d(b) ? `【${d(a)}】` : `【${d(a)}—${d(b)}】`;
 }
 
-// 引用：他在回复最开头写 [引用:那句话里的几个字]，就去最近的聊天里找到那句，挂在这条回复上面显示
+// 引用：ta在回复最开头写 [引用:那句话里的几个字]，就去最近的聊天里找到那句，挂在这条回复上面显示
 const QUOTE_RE = /^\s*\[引用[:：]\s*([^\]\n]{1,80})\]\s*/;
 export function pickQuote(msg, history) {
   const q = msg.text.match(QUOTE_RE);
@@ -1377,7 +1377,7 @@ export async function draftStyle(role) {
   ].filter(Boolean).join("\n"));
 }
 
-// raw：原样给回去（标签还在，调用的地方自己处理）；attachments：一起给他看的图片、文件；parts：已经备好的内容（比如共读那一页的图）
+// raw：原样给回去（标签还在，调用的地方自己处理）；attachments：一起给ta看的图片、文件；parts：已经备好的内容（比如共读那一页的图）
 // 聊天、共读、共写和记忆整理共用小机当前的模型配置。
 export function helperApi(role, thread = null) {
   const settings = replySettingsFor(thread, role);
@@ -1448,7 +1448,7 @@ export async function resumeCodexChat(thread) {
 // hug：抱一下 TA（显示成一个小拥抱，TA 看到的是这句话）
 export async function sendMessage(thread, text, attachments = [], { reply = true, hug = false, quote = null, poke = false, speaker = null, share = null, snowEvent = null, mentions = [] } = {}) {
   if(externalThread(thread)){if(attachments.length||share)throw new Error("慕斯桥接一期仅支持文字");return sendBridgeText(thread,text,quote);}
-  // 他正在续发：她说话了就别接着自说自话，停下来（已经发出去的留着），先听她的
+  // ta正在续发：她说话了就别接着自说自话，停下来（已经发出去的留着），先听她的
   if (following[thread.id]) {
     following[thread.id].cancel();
     while (generating[thread.id]) await new Promise(r => setTimeout(r, 50));
@@ -1462,7 +1462,7 @@ export async function sendMessage(thread, text, attachments = [], { reply = true
   const parent = path.length ? path[path.length - 1].id : ROOT;
   const m = { id: uid(), parentId: parent, from: "user", text, attachments, mentions, ts: Date.now(), ...(snowEvent ? { snowEvent } : {}), ...(poke ? { poke: "user" } : {}), ...(hug ? { hug: true } : {}), ...(quote ? { quote } : {}), ...(share ? { share } : {}) };
   all.push(m);
-  if (!thread.mail && text) petHears(text); // 桌宠：夸他、撒娇，他会开心或害羞一下
+  if (!thread.mail && text) petHears(text); // 桌宠：夸ta、撒娇，ta会开心或害羞一下
   thread.sel[parent] = m.id;
   if (role && !thread.mail) role.lastThreadId = thread.id;
   touchThread(thread, all);

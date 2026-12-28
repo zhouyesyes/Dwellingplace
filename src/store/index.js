@@ -12,7 +12,7 @@ import { defaultMedia } from "../lib/media.js";
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
-// 代表色（日历小圆点、头像底色等）：她用第一个（粉色），他用第三个（蓝色）
+// 代表色（日历小圆点、头像底色等）：她用第一个（粉色），ta用第三个（蓝色）
 export const PALETTE = ["#f5a3b5", "#86d1b0", "#8cc1f2", "#f5d36e", "#b9a2ef", "#f7b386", "#7fd0d6"];
 // 对方气泡颜色的预设（很淡）
 export const BUBBLE_COLORS = ["#eeeff3", "#fde7ec", "#e3f5ec", "#e3effd", "#fdf5d6", "#efe8fd", "#fdeadf", "#ffffff"];
@@ -22,7 +22,7 @@ export const DEFAULT_BUBBLE = BUBBLE_COLORS[0];
 export const MAIN = "main";
 // 小螃蟹（cc，Claude Code）：第二个住客，在「设置 → 小螃蟹」请进来；用服务器上的 Claude Code（…/claude/v1）
 export const CRAB = "crab";
-// 小螃蟹不掺和共读、共写、信、日记这些（那是他的），记忆和此刻也只算它自己的
+// 小螃蟹不掺和共读、共写、信、日记这些（那是ta的），记忆和此刻也只算它自己的
 export const solo = role => role?.id === CRAB;
 // 群聊：小续、小章鱼（MAIN）、小螃蟹（CRAB）三个人的第三个主聊天。对话固定一个 id，几台设备各自升级也是同一个，聊天记录按 id 合并
 export const GROUP = "group";
@@ -38,7 +38,7 @@ function defaults() {
     chick: { state: "idle" },
     anniversaries: [], // { id, title, roleId, date: "YYYY-MM-DD", bg }
     events: [], // 日历：{ id, date: "YYYY-MM-DD", text, author: "me" | roleId, ts }
-    media: defaultMedia(), // 语音转文字、他的声音、画画（见 lib/media.js）
+    media: defaultMedia(), // 语音转文字、ta的声音、画画（见 lib/media.js）
     meanwhile: { seq: 0, seenAt: 0, posts: [], moods: [], moodHistory: [], plans: [], shells: [], diaries: [], marks: [], specials: [] }, // Meanwhile（同一屋檐下），见 lib/meanwhile.js
     letters: [], // 信箱：{ id, roleId, from: "me" | "ai", title, body, sign, date, ts, locked, readAt }
     stickers: [], // 表情包：{ id, name, img }
@@ -241,7 +241,7 @@ export function applyRemoteMeta(val) {
   migrate();
 }
 
-// 旧居数据（11/2 去掉）：archive 里的 AI、他们的聊天（含 IndexedDB 里的消息）、老群聊，和这些 AI 的记忆卡片
+// 旧居数据（11/2 去掉）：archive 里的 AI、ta们的聊天（含 IndexedDB 里的消息）、老群聊，和这些 AI 的记忆卡片
 export function oldHomeRoleIds() {
   return new Set((store.archive?.roles || []).map(r => r.id).filter(id => id !== MAIN && id !== CRAB));
 }
@@ -298,7 +298,7 @@ function migrate() {
     store.version = 7;
   }
   if (store.version < 8) {
-    // 只有一个他了：我的头像不再分「主页的」和「在他面前的」，统一用一个（聊天里换过的那张优先）
+    // 只有一个ta了：我的头像不再分「主页的」和「在ta面前的」，统一用一个（聊天里换过的那张优先）
     for (const r of store.roles) {
       if (r.me?.avatar) { store.profile.avatar = r.me.avatar; r.me.avatar = null; }
     }
@@ -342,7 +342,7 @@ function migrate() {
   for (const k of ["posts", "moods", "moodHistory", "plans", "shells", "diaries", "marks", "specials"]) store.meanwhile[k] ??= [];
   store.books ??= []; // 共读的书架
   store.bookNotes ??= []; // 书里的便利贴
-  store.moments ??= []; // 他自己记在【此刻】里的小事（24 小时后自动忘）；带 room 的是小世界某间房自己的此刻
+  store.moments ??= []; // ta自己记在【此刻】里的小事（24 小时后自动忘）；带 room 的是小世界某间房自己的此刻
   store.gardenTalk ??= {}; // 小世界花园三间房的对话摘要等（每人每间一份，见 lib/gardenTalk.js）
   // 旧分房间数据不再使用，也不再为新工具生成分配。保留原字段以兼容历史存档。
   if (!store.toolRoomsPer) {
@@ -352,12 +352,12 @@ function migrate() {
     store.toolRoomsPer = true;
     migratedDirty = true;
   }
-  store.penpals ??= []; // 板块记忆：他记着的笔友，每人一句话
+  store.penpals ??= []; // 板块记忆：ta记着的笔友，每人一句话
   store.readingLog ??= {}; // 每天读了多久（秒）
   store.writings ??= []; // 共写：书桌上的书
   store.writeCards ??= []; // 共写的卡片
   store.writeNotes ??= []; // 卡片上的便利贴
-  // 记忆卡片换成「status（成不成立）+ access（怎么给他）」两个字段：老卡片一张不丢，补上字段和来源
+  // 记忆卡片换成「status（成不成立）+ access（怎么给ta）」两个字段：老卡片一张不丢，补上字段和来源
   for (const m of store.memories) {
     m.status ??= "valid";
     m.access ??= m.pinned ? "pinned" : "normal";
@@ -384,7 +384,7 @@ function migrate() {
   store.wake ??= { enabled: false, synced: false };
   store.tools = { ...defaultTools(), ...(store.tools || {}) };
   for (const s of store.mcpServers || []) s.disabledTools ??= [];
-  // 代表色写死：她粉色、他蓝色
+  // 代表色写死：她粉色、ta蓝色
   store.profile.color = PALETTE[0];
   store.profile.bubbleColor ??= null; // 她自己的气泡颜色（在聊天的「对话」里换；没选就是卡片色）
   for (const r of store.roles) {
@@ -392,7 +392,7 @@ function migrate() {
     if (r.id === MAIN) r.color = PALETTE[2];
     r.calPerDay ??= 3;
     r.wake = { ...newWake(r.id), ...(r.wake || {}) };
-    // 小螃蟹还没开过、也没改过的唤醒：换成稀一点的默认（原来跟他一样是每 2 小时）
+    // 小螃蟹还没开过、也没改过的唤醒：换成稀一点的默认（原来跟ta一样是每 2 小时）
     if (r.id === CRAB && !r.wake.enabled && r.wake.every === 120 && r.wake.jitter === 20 && !r.wake.times?.length) { r.wake.every = 720; r.wake.jitter = 120; }
     // 小螃蟹的共读 / 共写一律不勾（以前没有这一项，自由时间会把屋子全列给她）；她之后自己勾上的不动
     if (r.id === CRAB && !r.wake.roomsFixed) { r.wake.rooms = { read: false, write: false }; r.wake.roomsFixed = true; }
@@ -402,7 +402,7 @@ function migrate() {
     r.wakeLog ??= [];
     r.xinchao ??= { dashToken: "" }; // 心潮看板口令
     r.me ??= { name: store.profile.userName || "", avatar: null, about: "" };
-    r.avatars ??= []; // 头像库：{ id, name, img }，他自己挑着换
+    r.avatars ??= []; // 头像库：{ id, name, img }，ta自己挑着换
     r.avatarAuto ??= true;
   }
   store.wake.noMaster = true;

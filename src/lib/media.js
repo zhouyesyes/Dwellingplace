@@ -1,7 +1,7 @@
 // 语音和画画：都按「OpenAI 兼容」的接口来（OpenAI、硅基流动、很多中转都是这个格式），以后选好哪家填进来就行
-//   语音转文字：POST {地址}/audio/transcriptions（你的语音消息 → 文字，他才听得懂）
-//   他的声音：  POST {地址}/audio/speech（他的 [语音:…] 和「朗读」）
-//   画画：      POST {地址}/images/generations（他的 [画:…]）
+//   语音转文字：POST {地址}/audio/transcriptions（你的语音消息 → 文字，ta才听得懂）
+//   ta的声音：  POST {地址}/audio/speech（ta的 [语音:…] 和「朗读」）
+//   画画：      POST {地址}/images/generations（ta的 [画:…]）
 import { store, uid, MAIN } from "../store/index.js";
 import { get, set } from "./kv.js";
 import { get as idbGet, set as idbSet } from "idb-keyval";
@@ -39,7 +39,7 @@ export async function transcribe(blob) {
   return String(j.text || "").trim();
 }
 
-// ---------- 他的声音（读过的存在这台设备上，不同步，下次直接放） ----------
+// ---------- ta的声音（读过的存在这台设备上，不同步，下次直接放） ----------
 function hash(s) {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);

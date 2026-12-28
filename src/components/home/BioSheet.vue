@@ -38,7 +38,7 @@ async function write(role) {
   }
 }
 
-const people = computed(() => store.roles); // 主页简介：他和小螃蟹各一句
+const people = computed(() => store.roles); // 主页简介：ta和小螃蟹各一句
 
 function writeAll() {
   people.value.forEach(write);
@@ -64,7 +64,7 @@ function removeBio(id) {
 <template>
   <Sheet :open="open" title="简介" @close="emit('close')">
     <button class="btn soft wide" :disabled="!people.length" @click="writeAll">
-      <Icon name="refresh" :size="16" /> 让他写一段
+      <Icon name="refresh" :size="16" /> 让ta写一段
     </button>
 
     <div class="item">
@@ -92,7 +92,7 @@ function removeBio(id) {
         <div class="ops">
           <button v-if="store.profile.bios[r.id]" class="btn soft small" @click="removeBio(r.id)">删除</button>
           <button v-if="store.profile.bios[r.id]" class="btn soft small" @click="startEdit(r.id)">编辑</button>
-          <button class="btn small" :disabled="loading[r.id]" @click="write(r)">{{ store.profile.bios[r.id] ? "重写" : "让他写" }}</button>
+          <button class="btn small" :disabled="loading[r.id]" @click="write(r)">{{ store.profile.bios[r.id] ? "重写" : "让ta写" }}</button>
         </div>
       </template>
     </div>

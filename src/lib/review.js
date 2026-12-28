@@ -1,8 +1,8 @@
 import { chatSummary } from "./chatSummary.js";
-// 记忆卡片的大整理：每隔两周（可以调），他把自己的记忆卡片从头看一遍，提出整理建议——你来把关，一条条采纳或跳过，采纳了也能撤回
-//   用他自己的模型（这是他的记忆，他自己判断）。给他看：所有有效的卡（常驻、普通、归档）、待确认的、已过时的、
+// 记忆卡片的大整理：每隔两周（可以调），ta把自己的记忆卡片从头看一遍，提出整理建议——你来把关，一条条采纳或跳过，采纳了也能撤回
+//   用ta自己的模型（这是ta的记忆，ta自己判断）。给ta看：所有有效的卡（常驻、普通、归档）、待确认的、已过时的、
 //   体检里看出来可能重复的、很久没用上的，还有板块记忆和最近的聊天摘要
-//   他用这几种写法提建议（每条后面可以写一句为什么）：
+//   ta用这几种写法提建议（每条后面可以写一句为什么）：
 //     [合并:#编号,#编号|新标题|新内容]   [改记忆:#编号|新标题|新内容]   [过时记忆:#编号|为什么]   [归档记忆:#编号|为什么]
 //     [常驻记忆:#编号|为什么]   [取消常驻:#编号|为什么]   [确认:#编号|为什么]（待确认的）   [不要:#编号|为什么]（待确认的、没用的）   [新记忆:标题|内容]
 //   最后写几句给你的话。建议存在 store.reviews [{ id, roleId, at, note, model, items: [{ op, ids, title, content, why, state, before, made }] }]
@@ -37,7 +37,7 @@ export function reviewDue(role) {
 
 const running = {};
 export async function runReview(role, { why = "auto" } = {}) {
-  if (running[role.id]) throw new Error("他正在整理，等一下");
+  if (running[role.id]) throw new Error("ta正在整理，等一下");
   running[role.id] = true;
   try {
     const { oneShot, meName } = await import("./chat.js");

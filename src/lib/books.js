@@ -3,13 +3,13 @@ import { splitLines } from "./chapterSplit.js";
 // 共读：书架上的书。一本书一个项目。
 //   store.books      [{ id, title, author, cover, chapters: [{ title, n }], pos: { ch, p }, hisPos, addedAt, readAt, readSecs, mine, his }]
 //                    cover：封面图（images 里的 id），没有就画一个纯色的；n：这一章有几段
-//                    pos / hisPos：你 / 他读到哪；readSecs：你读了多久；mine / his：读完的评分和读后感 { stars, text, at }
+//                    pos / hisPos：你 / ta读到哪；readSecs：你读了多久；mine / his：读完的评分和读后感 { stars, text, at }
 //   book:<id>        正文 { chapters: [{ id, title, paras: [段落…], media?: [{ p, resource }] }], resources?: { 路径: 图片数据 }, removed?: [移除的章节] }（单独存并同步）
 //                    id：章节的稳定编号（改名、挪位置都不变；EPUB 用书里自带的编号）；书架上 chapters 也带着同一个 id
 //                    note：章末的作者便签 [「作者有话要说」那一行, 她写的话…]（不是正文，不算段落，AI 读书时标明是作者的话）
 //                    heading：TXT 里章名原本是哪几行（换规则重新分章时用）
 //   store.bookNotes  便利贴 [{ id, bookId, ch, p, quote, text, from: "me" | "ai", ts, seen, replyTo }]
-//                    p：贴在第几段；seen：对方看过没有（你贴的他看没看过 / 他贴的你在书页上看没看到过）；replyTo：回应的是哪一张
+//                    p：贴在第几段；seen：对方看过没有（你贴的ta看没看过 / ta贴的你在书页上看没看到过）；replyTo：回应的是哪一张
 import { resolveEpubPath, epubImageType, imageData } from "./epubImages.js";
 import { unzipSync, strFromU8 } from "fflate";
 import { store, uid } from "../store/index.js";
@@ -346,7 +346,7 @@ export const fmtDur = s => {
   const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
   return h ? `${h} 小时${m ? ` ${m} 分` : ""}` : `${m} 分钟`;
 };
-// 他读到哪：他看过的段落里最靠后的那一段
+// ta读到哪：ta看过的段落里最靠后的那一段
 export function markHisPos(b, ch, p) {
   const cur = b.hisPos;
   if (!cur || ch > cur.ch || (ch === cur.ch && p > cur.p)) b.hisPos = { ch, p, at: Date.now() };

@@ -1,8 +1,8 @@
-// 【此刻】：最近 24 小时里发生的事，附在最新那条消息前面给他看（每次都现算，不进系统提示）
-//   信箱：24 小时里寄出、读过的信，一共最多 3 封（标题 + 第一句）；她新寄来的信他读一次全文；他寄出的信她还没拆，一直挂着直到拆开
+// 【此刻】：最近 24 小时里发生的事，附在最新那条消息前面给ta看（每次都现算，不进系统提示）
+//   信箱：24 小时里寄出、读过的信，一共最多 3 封（标题 + 第一句）；她新寄来的信ta读一次全文；ta寄出的信她还没拆，一直挂着直到拆开
 //   共读：24 小时里读过的每本书分开记——书名、进度、最新的印象、24 小时里来往的划线批注（每本最多 3 条）
-//   他自己记的：[此刻:…] 最多 3 条、每条 35 字以内，24 小时后自动忘
-// 存的都是准确的时间戳，「3 小时前」是给他看的那一刻才算出来的
+//   ta自己记的：[此刻:…] 最多 3 条、每条 35 字以内，24 小时后自动忘
+// 存的都是准确的时间戳，「3 小时前」是给ta看的那一刻才算出来的
 import { store, uid, solo } from "../store/index.js";
 import { lettersOf } from "./letters.js";
 import { tideMoment } from "./meanwhile.js";
@@ -29,7 +29,7 @@ const first = s => {
   return one.length > 40 ? one.slice(0, 40) + "…" : one;
 };
 
-// ---------- 他自己记在此刻的 ----------
+// ---------- ta自己记在此刻的 ----------
 // 此刻只有一份全局的：主聊天、各间小房间、共读共写、醒来都带这一份。
 // 在房间里记的，内容前面加房间名（「逛：……」）；以前每间房自己记的（带 room 字段）并回这一份
 const roomLabel = key => (key === "group" ? "群聊" : ROOMS.find(r => r.key === key)?.label || "");
@@ -72,7 +72,7 @@ export const momentRule = me =>
   `接下来 24 小时里想一直记着的小事（比如因为什么有了什么心情、答应了${me}待会儿要做的事），可以在回复末尾另起一行写：[此刻:内容]，${MOMENT_LEN} 字以内，最多同时记 ${MOMENT_MAX} 条，24 小时后自动忘。此刻只有一份，聊天、共读共写和醒来都看得到。要长久记住的还是写进记忆卡片。`;
 
 // ---------- 信箱 ----------
-// peek：只是看看（记忆库、场景里用），不把信记成他读过了；brief：新来的信也只给标题和第一句
+// peek：只是看看（记忆库、场景里用），不把信记成ta读过了；brief：新来的信也只给标题和第一句
 export function lettersMoment(role, who, { peek = false, brief = false } = {}) {
   const all = lettersOf(role.id);
   const parts = [];
@@ -84,7 +84,7 @@ export function lettersMoment(role, who, { peek = false, brief = false } = {}) {
       : `${who}寄来一封信（${ago(l.ts)}寄出）——\n标题：${l.title || "（没有标题）"}\n${l.body}\n${l.sign ? `——${l.sign}` : ""}`);
     if (!peek && !brief) l.readAt = Date.now();
   }
-  // 他寄的、她还没拆的：一直挂着，直到她拆开
+  // ta寄的、她还没拆的：一直挂着，直到她拆开
   for (const l of all.filter(l => l.from !== "me" && !l.readAt)) {
     shown.add(l.id);
     parts.push(`你寄给${who}的信「${l.title}」（${ago(l.ts)}寄出），${who}还没拆开。`);
@@ -123,7 +123,7 @@ export function readingMoment(role, who, { peek = false } = {}) {
     }
     blocks.push(lines.join("\n"));
   }
-  // 读后感：不管什么时候写的，他没看过就给他看一次
+  // 读后感：不管什么时候写的，ta没看过就给ta看一次
   for (const b of store.books || []) {
     if (b.mine?.text && !b.mine.seen) {
       blocks.push(`${who}读完了《${b.title}》，打了 ${b.mine.stars} 颗星，写了读后感：${b.mine.text.slice(0, 500)}`);

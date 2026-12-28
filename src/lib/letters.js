@@ -1,7 +1,7 @@
-// 信箱：你和他互相写信。
-//   你的信：自己挑信纸。可以上锁——上锁的他只知道有这封信，你开锁后他才读得到。
-//   他的信：他在回复里写 [写信:标题|正文] 或 [写信:标题|正文|信纸名]，没写信纸就用星夜（醒来时写的也算）
-// 他读信：没上锁、他还没读过的信，下一次聊天时附在【此刻】里给他看，看过就记下来（见 moment.js）
+// 信箱：你和ta互相写信。
+//   你的信：自己挑信纸。可以上锁——上锁的ta只知道有这封信，你开锁后ta才读得到。
+//   ta的信：ta在回复里写 [写信:标题|正文] 或 [写信:标题|正文|信纸名]，没写信纸就用星夜（醒来时写的也算）
+// ta读信：没上锁、ta还没读过的信，下一次聊天时附在【此刻】里给ta看，看过就记下来（见 moment.js）
 import { store, uid, MAIN } from "../store/index.js";
 import { todayYmd, ymd } from "./dates.js";
 import { PAPERS, paperByName, DEFAULT_HIS } from "./stationery.js";
@@ -17,7 +17,7 @@ export function writeLetter({ title, body, sign, date, locked, paper }, roleId =
   return l;
 }
 
-// 他回复里的 [写信:标题|正文]：存成他的信，返回提示
+// ta回复里的 [写信:标题|正文]：存成ta的信，返回提示
 export function applyLetterTags(role, text, originalTs = null) {
   const notes = [];
   const clean = text.replace(LETTER_RE, (_, inner) => {
@@ -41,7 +41,7 @@ export function applyLetterTags(role, text, originalTs = null) {
   return { text: clean.replace(/\n{3,}/g, "\n\n").trim(), notes };
 }
 
-// 给他看的说明（不常变，放系统提示里）
+// 给ta看的说明（不常变，放系统提示里）
 export function lettersForAI(role, who) {
   return [
     `\n# 写信`,

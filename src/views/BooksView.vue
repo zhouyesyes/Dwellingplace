@@ -109,7 +109,7 @@ const finished = computed(() => books.value.filter(b => b.mine).length);
       <h1>共读</h1>
       <span class="side">margins<br />we share</span>
     </div>
-    <p class="lead"><i />同一本书，两个人的页边 · 和{{ role?.name || "他" }}</p>
+    <p class="lead"><i />同一本书，两个人的页边 · 和{{ role?.name || "ta" }}</p>
 
     <nav class="tabs">
       <button v-for="(l, k) in TABS" :key="k" :class="{ on: tab === k }" @click="tab = k">{{ l }}</button>
@@ -158,7 +158,7 @@ const finished = computed(() => books.value.filter(b => b.mine).length);
         <div><b>{{ finished }}</b><span>读完了</span></div>
         <div><b>{{ (store.bookNotes || []).length }}</b><span>张便利贴</span></div>
       </div>
-      <p class="hint">每本书的进度（你和{{ role?.name || "他" }}各读到哪）、读了多久，长按封面就能看到。</p>
+      <p class="hint">每本书的进度（你和{{ role?.name || "ta" }}各读到哪）、读了多久，长按封面就能看到。</p>
     </template>
 
     <TxtPreview v-if="txt" :file="txt.file" :bytes="txt.bytes" :force="txt.force" :busy="busy" @cancel="txt = null" @confirm="confirmTxt" />

@@ -1,7 +1,7 @@
 // 只负责 TXT 字节与正文之间的转换，不参与分章。
 export const TXT_ENCODINGS = ['utf-8', 'gb18030', 'utf-16le', 'utf-16be'];
 export const encodingLabel = encoding => encoding.toUpperCase();
-const common = /[的一是在不了有和人这中大为上个国我以要他时来用们生到作地于出就分对成会可主发年动同工也能下过子说产种面而方后多定行学法所民得经之进着等部度家里如水天书你她]/gu;
+const common = /[的一是在不了有和人这中大为上个国我以要ta时来用们生到作地于出就分对成会可主发年动同工也能下过子说产种面而方后多定行学法所民得经之进着等部度家里如水天书你她]/gu;
 function inspect(text) {
   const replacements = (text.match(/\uFFFD/gu) || []).length;
   const controls = (text.match(/[\u0000-\u0008\u000b\u000e-\u001f\u007f-\u009f\uFDD0-\uFDEF\uFFFE\uFFFF]/gu) || []).length;

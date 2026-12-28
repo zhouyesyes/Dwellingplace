@@ -10,7 +10,7 @@ const router = useRouter();
 import SubHeader from "../components/SubHeader.vue";
 
 // 两张卡片的称呼：读她在设置里给两个 AI 起的名字，改名后跟着变
-const heName = computed(() => roleById(MAIN)?.name || "他");
+const heName = computed(() => roleById(MAIN)?.name || "ta");
 const crabName = computed(() => roleById(CRAB)?.name || "小螃蟹");
 // ---------- ChatGPT 订阅额度：放在最上面 ----------
 const planApis = computed(() => store.apis.filter(a => a.type === "openai" && isPlan(a)));

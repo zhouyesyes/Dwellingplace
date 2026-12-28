@@ -1,5 +1,5 @@
 <script setup>
-// 「看看发给他的」：把某个地方会发给他的东西一段一段摆出来（标题、多少字），方便查错
+// 「看看发给ta的」：把某个地方会发给ta的东西一段一段摆出来（标题、多少字），方便查错
 import { computed } from "vue";
 import Sheet from "../Sheet.vue";
 
@@ -12,7 +12,7 @@ const tok = n => (n < 1000 ? `${n} 字` : `${(n / 1000).toFixed(1)} 千字`);
 
 <template>
   <Sheet :open="open" :title="title" @close="$emit('close')">
-    <p class="sum">一共约 {{ tok(total) }}，按发给他的先后排。</p>
+    <p class="sum">一共约 {{ tok(total) }}，按发给ta的先后排。</p>
     <details v-for="(p, i) in parts || []" :key="i" class="part" :open="i === 0 && (parts || []).length < 3">
       <summary><b>{{ i + 1 }}. {{ p.label }}</b><span>{{ tok((p.text || "").length) }}</span></summary>
       <pre>{{ p.text }}</pre>

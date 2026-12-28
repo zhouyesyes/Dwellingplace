@@ -1,5 +1,5 @@
 <script setup>
-// 日历：现在只是一张月历（「每日记录」不用了，以前记的还在 store.events 里没删）；接了心潮的，日期上有他记住的小星星
+// 日历：现在只是一张月历（「每日记录」不用了，以前记的还在 store.events 里没删）；接了心潮的，日期上有ta记住的小星星
 import { ref, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { store, uid, authorInfo, PALETTE } from "../../store/index.js";
@@ -38,7 +38,7 @@ const byDate = computed(() => {
   for (const e of store.events) (m[e.date] ??= []).push(e);
   return m;
 });
-// 接了心潮的 AI：这一天他记住了什么（日期右上角一颗小星星）
+// 接了心潮的 AI：这一天ta记住了什么（日期右上角一颗小星星）
 const router = useRouter();
 const xcRoles = computed(() => store.roles.filter(r => hasXinchao(r) && dashToken(r)));
 onMounted(() => xcRoles.value.forEach(r => loadMemoryMap(r)));
@@ -125,7 +125,7 @@ function removeEvent() {
 
     <div v-if="shownMems.length" class="events">
       <template v-if="shownMems.length">
-        <div class="mem-head">这一天他记住的</div>
+        <div class="mem-head">这一天ta记住的</div>
         <div v-for="s in shownMems" :key="s.role.id + s.id" class="ev mem" @click.stop="openMem(s)">
           <i class="spark" :style="{ color: s.role.color }">✦</i>
           <span class="text">{{ s.title }}</span>

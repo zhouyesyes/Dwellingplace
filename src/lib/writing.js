@@ -3,11 +3,11 @@ import { applySelfMemoTags } from "./selfMemo.js";
 // 共写：书桌上的书。一本书一个项目，里面是一张张卡片（人物、设定、大纲、灵感、片段……），不一定按章节。
 //   store.writings   [{ id, title, color, pitch, synopsis, cover, banner, bg, bubbleMe, bubbleAi, createdAt, updatedAt, memId, talkSum, folders }]
 //                    pitch：一句话的定位；synopsis：简介；cover / banner / bg：封面、页头图、讨论页背景（图片 id）；bubbleMe / bubbleAi：气泡颜色
-//                    color：书脊颜色的编号；memId：这本书在他记忆库里那张总结卡（手动记的）；talkSum：讨论摘要（只在这本书里）；folders：资料夹的顺序
-//   store.writeCards [{ id, projectId, type, title, content, atts, from, ts }]   from："me" 或 "ai"（他提的新卡片）
+//                    color：书脊颜色的编号；memId：这本书在ta记忆库里那张总结卡（手动记的）；talkSum：讨论摘要（只在这本书里）；folders：资料夹的顺序
+//   store.writeCards [{ id, projectId, type, title, content, atts, from, ts }]   from："me" 或 "ai"（ta提的新卡片）
 //                    atts：卡片上的图片、文件 [{ kind: "image", img } | { kind: "pdf" | "text", name, … }]（和聊天里的附件一样）
 //   store.writeNotes [{ id, projectId, cardId, from, text, ts, seen }]     便利贴：贴在卡片上
-//   wtalk:<项目 id>  和他讨论的记录 [{ id, from, text, atts, ts }]（单独存，会同步）
+//   wtalk:<项目 id>  和ta讨论的记录 [{ id, from, text, atts, ts }]（单独存，会同步）
 import { tail, keepCount, sumTokens, writeTokens, AUTO, snapshotSum } from "./budget.js";
 import { applyBoardTags, PROGRESS_MAX } from "./board.js";
 import { reactive } from "vue";
@@ -39,7 +39,7 @@ export const projectById = id => (store.writings || []).find(p => p.id === id);
 // ---------- 灵感抽屉 ----------
 // 书桌外面一个单独的地方（p.kind = "ideas"，只有一个），不属于哪本在写的书：
 //   杂乱的灵感卡片（c.groupId 为空），和以前的书的复盘——一本一个小集子（p.groups [{ id, title, tags, ts }]），里面只有卡片，没有资料夹。
-//   卡片和集子都能加标签（c.tags / g.tags，只有这里有）。打开也是和他聊，东西都在右边半开的抽屉里。
+//   卡片和集子都能加标签（c.tags / g.tags，只有这里有）。打开也是和ta聊，东西都在右边半开的抽屉里。
 //   大概的样子（几张灵感、常用的标签、有哪些以前的书）放进全局记忆的板块里
 export const ideaBox = () => (store.writings || []).find(p => p.kind === "ideas") || null;
 export function openIdeaBox() {
@@ -204,7 +204,7 @@ async function cutTalkAfter(pid, id, keep) {
   const i = list.findIndex(m => m.id === id);
   if (i >= 0) list.splice(keep ? i + 1 : i);
 }
-// 他这条重新说一遍
+// ta这条重新说一遍
 export async function regenTalk(role, p, id, onPreview, onThinking) {
   await cutTalkAfter(p.id, id, false);
   return talk(role, p, "", [], onPreview, onThinking);
@@ -219,7 +219,7 @@ export async function editTalkAndResend(role, p, id, text, onPreview, onThinking
   return talk(role, p, "", [], onPreview, onThinking);
 }
 
-// 这本书给他看的样子：标题 + 每张卡片（太长的截断）
+// 这本书给ta看的样子：标题 + 每张卡片（太长的截断）
 function projectText(p, limit = 9000) {
   const out = [];
   let n = 0;
@@ -239,7 +239,7 @@ function projectText(p, limit = 9000) {
 
 const NOTE_TAG = /\[便签[:：]([^\]]{2,1200})\]/g;
 const CARD_TAG = /\[新卡片[:：]([^\]]{2,2000})\]/g;
-// 他回复里的便签、新卡片：贴上去、放上桌，返回剩下的话和提示
+// ta回复里的便签、新卡片：贴上去、放上桌，返回剩下的话和提示
 function applyTags(p, text) {
   const notes = [];
   text = text.replace(NOTE_TAG, (_, inner) => {
@@ -305,7 +305,7 @@ function ideaSceneParts(p, list, me) {
   if (books.length) out.push({ key: "others", label: "书桌上在写的书", text: `（书桌上在写的，别弄混）${books.map(x => `《${x.title}》`).join("、")}` });
   return out;
 }
-// 讨论时给他看的全部：场景记忆在前，全局记忆在后（记忆库里「看看发给他的」也是这一份）
+// 讨论时给ta看的全部：场景记忆在前，全局记忆在后（记忆库里「看看发给ta的」也是这一份）
 export async function writingPrompt(role, p, atts = [], alone = false) {
   const { meName } = await import("./chat.js");
   const { globalMemoryForScene } = await import("./memoryTags.js");
@@ -351,7 +351,7 @@ export async function compressTalk(role, p, { keep, why = "manual" } = {}) {
       p.kind === "ideas" ? `你和${me}在翻${me}的灵感抽屉（还没成书的灵感、以前的书的复盘）。` : `你和${me}一起在琢磨${me}写的小说《${p.title}》。`,
       prev ? `已有的完整摘要：\n${prev}\n` : "",
       `下面是你们${prev ? "接着" : ""}讨论的：\n${old.map(m => `${m.from === "me" ? me : "你"}：${(m.text || "").slice(0, 600)}`).join("\n")}\n`,
-      `结合已有完整摘要和下面的新讨论，重新整理整份摘要，写给以后接着讨论的自己看：定下了什么、改了什么、还没想好什么、${me}在意什么、你提过的建议。书里的人物写名字，别用含糊的「他」「她」。按先后，简洁，保留已有摘要中的重要事实、约定和未完成事项，合并重复内容，并根据新内容更新已变化的情况。保留重要事件的日期和先后关系。`,
+      `结合已有完整摘要和下面的新讨论，重新整理整份摘要，写给以后接着讨论的自己看：定下了什么、改了什么、还没想好什么、${me}在意什么、你提过的建议。书里的人物写名字，别用含糊的「ta」「她」。按先后，简洁，保留已有摘要中的重要事实、约定和未完成事项，合并重复内容，并根据新内容更新已变化的情况。保留重要事件的日期和先后关系。`,
       p.kind === "ideas" ? "" : `然后另起一行写这本书现在的进度：[写书进度:现在到哪了|下一步]，各 ${PROGRESS_MAX} 字以内。`,
       summaryTemplate(me),
       roomSuggestRule(role, me, { not: "书里的设定" }),
@@ -370,7 +370,7 @@ export async function compressTalk(role, p, { keep, why = "manual" } = {}) {
   }
 }
 
-// 在书桌前和他讨论：说一句，他回一句
+// 在书桌前和ta讨论：说一句，ta回一句
 export async function talk(role, p, text, atts = [], onPreview, onThinking, continueId) {
   const { oneShot, visibleText, describeError } = await import("./chat.js");
   const list = await loadTalk(p.id);
@@ -455,7 +455,7 @@ export async function talk(role, p, text, atts = [], onPreview, onThinking, cont
   return { reply, notes };
 }
 
-// 请他看一张卡片：贴一张便利贴
+// 请ta看一张卡片：贴一张便利贴
 export async function reviewCard(role, c) {
   const { oneShot, meName, visibleText } = await import("./chat.js");
   const p = projectById(c.projectId);
@@ -468,13 +468,13 @@ export async function reviewCard(role, c) {
     `\n写一张便利贴贴在这张卡片上：具体的想法、建议或者疑问，用你自己的口吻，150 字以内。只写便利贴上的字。`,
   ].filter(Boolean).join("\n");
   const text = visibleText(await oneShot(role, prompt, { attachments: c.atts || [] })).trim();
-  if (!text) throw new Error("他没有写什么");
+  if (!text) throw new Error("ta没有写什么");
   const n = addNote(c, text, "ai");
   n.seen = true;
   return n;
 }
 
-// 把这本书最近的讨论总结一小段，放进他的记忆库（每本书一张，后来的覆盖前面的）
+// 把这本书最近的讨论总结一小段，放进ta的记忆库（每本书一张，后来的覆盖前面的）
 export async function summarize(role, p) {
   const { oneShot, meName } = await import("./chat.js");
   const list = await loadTalk(p.id);
@@ -497,7 +497,7 @@ export async function summarize(role, p) {
   p.sinceSum = 0;
 }
 
-// 聊天时他知道你们在写什么（系统提示里一行）
+// 聊天时ta知道你们在写什么（系统提示里一行）
 export function writingForAI(who) {
   const list = projects().filter(p => !p.archived);
   if (!list.length) return "";

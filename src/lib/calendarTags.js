@@ -4,7 +4,7 @@
 //   [删日历:#ab12]
 //
 // 规则：一条回复里最多 5 条，超出的不会丢掉，会变成「待确认」的提示，由你决定要不要帮 TA 记上。
-// （每天能整理几次的上限 10/18 去掉了；现在也不在系统提示里教他记日历，见 chat.js）
+// （每天能整理几次的上限 10/18 去掉了；现在也不在系统提示里教ta记日历，见 chat.js）
 import { store, uid } from "../store/index.js";
 import { todayYmd } from "./dates.js";
 
@@ -44,7 +44,7 @@ export function describeOp(role, op) {
   if (op.op === "del") return `${role.name} 想删掉日历上的${name}`;
   return `${role.name} 想把日历上的${name}改成：${op.text || ""}`;
 }
-export const opButton = op => (op.op === "add" ? "帮他记上" : op.op === "del" ? "帮他删掉" : "帮他改上");
+export const opButton = op => (op.op === "add" ? "帮ta记上" : op.op === "del" ? "帮ta删掉" : "帮ta改上");
 
 function parse(op, body) {
   const parts = body.split(/[|｜]/).map(s => s.trim());

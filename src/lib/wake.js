@@ -56,7 +56,7 @@ export function scheduleText(role) {
   const parts = [];
   if (w.intervalOn) parts.push(`每 ${everyText(w.every)}`);
   if (w.times?.length) parts.push(w.times.join("、"));
-  return parts.join(" · ") || "只在他自己定的闹钟时醒";
+  return parts.join(" · ") || "只在ta自己定的闹钟时醒";
 }
 
 // 这个人醒来时能不能进共读 / 共写（没写过的当作能，小螃蟹在 newWake 和迁移里已经写成不能）
@@ -96,7 +96,7 @@ export async function applyAlarmTags(role, text) {
   for (const [, op, body] of ops) {
     const add = op === "定闹钟";
     if (!wakeOn(role)) {
-      notes.push(`${role.name} 想${add ? "定" : "取消"}闹钟，但他的唤醒还没有打开`);
+      notes.push(`${role.name} 想${add ? "定" : "取消"}闹钟，但ta的唤醒还没有打开`);
       continue;
     }
     try {
@@ -152,10 +152,10 @@ const serverPack = list => list
     docs: Object.fromEntries(enabledTools(s).map(t => [t.name, toolDoc(s, t)])) }));
 
 // ---------- 自由时间的几间屋子 ----------
-// 到了自由时间，他先在「门厅」看一眼这张小清单（很小的一次请求），自己挑去哪；挑好了再带着那间屋子的小背包进去（第二次请求）。
+// 到了自由时间，ta先在「门厅」看一眼这张小清单（很小的一次请求），自己挑去哪；挑好了再带着那间屋子的小背包进去（第二次请求）。
 // 聊天、信箱：和平时醒来一样（能用那里的工具）；一起读：接着往后读一段、留批注；讨论室、共写：留一段话等她来看
 const ago = ts => { const m = Math.round((Date.now() - ts) / 60000); return m < 60 ? `${m} 分钟前` : m < 1440 ? `${Math.round(m / 60)} 小时前` : `${Math.round(m / 1440)} 天前`; };
-// 他还没看到的事（事件唤醒用）：上一次他回你、或者上一次因为这些醒来之后，你写的信、在书里的批注、共写里改的卡片和便利贴
+// ta还没看到的事（事件唤醒用）：上一次ta回你、或者上一次因为这些醒来之后，你写的信、在书里的批注、共写里改的卡片和便利贴
 function eventsOf(role, path) {
   const on = role.wake?.events || {};
   if (!Object.values(on).some(Boolean)) return [];
@@ -205,8 +205,8 @@ async function roomsOf(role, thread, path, extra = []) {
     rooms.push({ key: "mail", kind: "thread", label: "信箱", status: visitText(role, "mail"), threadId: mt.id,
       system: buildSystem(role, mpath, { wake: true, mail: true, thread: mt }), history: historyOf(mt, mpath), servers: serverPack(mailServers) });
   }
-  // 自己读书：最近在读、还没读完的那本，按他自己的进度往后（他上次说了下次从哪，就从那），最多 8000 token；
-  // 读到哪停、下次从哪开始，他自己在回复里说（醒来时拿不到别处的原文，所以跳章下一次才生效）
+  // 自己读书：最近在读、还没读完的那本，按ta自己的进度往后（ta上次说了下次从哪，就从那），最多 8000 token；
+  // 读到哪停、下次从哪开始，ta自己在回复里说（醒来时拿不到别处的原文，所以跳章下一次才生效）
   const { forwardSlice, alongPrompt, hisNextFrom, READ_MAX } = await import("./reading.js");
   const { progressOf, loadBook } = await import("./books.js");
   const { estTokens } = await import("./budget.js");
@@ -277,7 +277,7 @@ async function snapshotRole(role) {
     mainThreadId: thread?.id || null,
     system: ordinaryWake ? buildSystem(role, path, { wake: true, thread }) : `你是「${role.name}」。\n${role.persona || ""}\n${role.style || ""}`,
     history: ordinaryWake ? history : [],
-    style: (role.style || "").trim().slice(0, 1500), // 门厅里只带这个（他是谁）
+    style: (role.style || "").trim().slice(0, 1500), // 门厅里只带这个（ta是谁）
     events,
     rooms: ordinaryWake && (role.wake?.freeTimes?.length || events.length) ? await roomsOf(role, thread, path, events.map(e => e.room)) : [], // 开了自由时间、或者有事件才带
     api: !ordinaryWake ? specialApi : api && { id: api.id, type: api.type, baseUrl: api.baseUrl, key: api.key, model: modelFor(thread, role), maxTokens: api.maxTokens, effort: api.effort, temperature: api.temperature },
@@ -374,7 +374,7 @@ function shortError(err) {
   return s.length > 40 ? s.slice(0, 40) + "…" : s;
 }
 
-// 自由时间走进了花园的一间房（逛 / 玩 / 雾潮群岛）：他说的、用工具做的都放进那间房的对话框，主聊天里只留一条小记
+// 自由时间走进了花园的一间房（逛 / 玩 / 雾潮群岛）：ta说的、用工具做的都放进那间房的对话框，主聊天里只留一条小记
 async function ingestGardenWake(role, item, key) {
   if ((role.wakeLog || []).some(x => x.id === item.id)) return; // 已经取过了
   logWake(role, item);
@@ -397,7 +397,7 @@ async function ingestGardenWake(role, item, key) {
   }
 }
 
-// 自由时间去了一间屋子：他写的放进那间屋子（书里的批注、讨论室、共写的讨论），主聊天里留一条小记
+// 自由时间去了一间屋子：ta写的放进那间屋子（书里的批注、讨论室、共写的讨论），主聊天里留一条小记
 async function ingestRoom(role, item) {
   if ((role.wakeLog || []).some(x => x.id === item.id)) return; // 已经取过了
   logWake(role, item);
@@ -416,7 +416,7 @@ async function ingestRoom(role, item) {
         await R.placeAlong(b, p.notes);
         markHisPos(b, p.upTo.ch, p.upTo.p);
         b.alongTo = p.upTo;
-        if (p.next) b.hisNext = p.next; else delete b.hisNext; // 他说下次从哪开始
+        if (p.next) b.hisNext = p.next; else delete b.hisNext; // ta说下次从哪开始
         R.clearHerPin(b, role.id); // 她定的「下次从这章」用过一次就清
         R.maybeGist(role, b, { ch: p.upTo.ch, p: p.upTo.p + 1 }).catch(() => {});
         R.maybeImpression(role, b, { ch: p.upTo.ch, p: p.upTo.p + 1 }).catch(() => {});
@@ -470,7 +470,7 @@ async function ingest(item) {
   if (!role) return;
   // 事件的原因很长：提示条里只留一行（「离开前做了这些：」后面接第一件事）
   item.reasons = (item.reasons || []).map(r => { const ls = r.split("\n"); const t = ls.length > 1 ? ls[0] + ls[1].replace(/^· /, "") : r; return t.length > 60 || ls.length > 2 ? t.slice(0, 60) + "…" : t; });
-  // 因为事件醒来过：这些事算他看过了（信也标成读过）
+  // 因为事件醒来过：这些事算ta看过了（信也标成读过）
   if (item.events) {
     role.wakeEvSeen = Math.max(role.wakeEvSeen || 0, item.events.upTo || 0);
     for (const id of item.events.letters || []) { const l = (store.letters || []).find(x => x.id === id); if (l && !l.readAt) l.readAt = item.ts; }
@@ -497,7 +497,7 @@ async function ingest(item) {
     const parent = last ? last.id : ROOT;
     const msg = {
       id: `w${item.id}`, parentId: parent, from: "ai", text: item.text, ts: item.ts, ...(role.id === CRAB ? { where: "wake" } : {}), // 小螃蟹的：标「自己醒来」，和对话本里一致； // 固定的 id：两台设备都取到了，同步时也只算一条
-      notes: [{ text: item.direct ? `到点了 · ${item.reasons.join("；")}（直接发的，没有叫醒他）` : `${role.name} 醒来了 · ${item.reasons.join("；")}`, before: true, wakeId: item.id }, ...before],
+      notes: [{ text: item.direct ? `到点了 · ${item.reasons.join("；")}（直接发的，没有叫醒ta）` : `${role.name} 醒来了 · ${item.reasons.join("；")}`, before: true, wakeId: item.id }, ...before],
       apiId: item.apiId, model: item.model, usage: item.usage, wakeId: item.id,
       ctx: item.usage?.ctx, ctx0: item.usage?.ctx0, // 上下文多大（usage.input 是用工具来回几次加起来的，不是上下文）
     };
@@ -530,7 +530,7 @@ export async function checkInbox(force = false) {
   if (!wakeReady() || wakeStatus.checking) return 0;
   wakeStatus.checking = true;
   try {
-    // 栖所在前台：顺便告诉中转「她在」（她 2 小时内在，就不额外叫醒他；主动找了两次没回应的，也从这里知道她回来了）
+    // 栖所在前台：顺便告诉中转「她在」（她 2 小时内在，就不额外叫醒ta；主动找了两次没回应的，也从这里知道她回来了）
     const active = document.visibilityState === "visible" ? "&active=1" : "";
     const r = await relayCall(`/wake/inbox?since=${force ? 0 : wakeStatus.latest}&specialSince=${specialStatus.latest}${active}`);
     wakeStatus.busy = r.busy || {};

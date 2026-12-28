@@ -46,7 +46,7 @@ const oldPersona = computed(() => [form.persona?.trim(), form.me?.about?.trim() 
 function useOld() {
   form.style = [form.style.trim(), oldPersona.value].filter(Boolean).join("\n\n").slice(0, 2000);
 }
-// 说话方式：让他照着最近的聊天自己写一份，写完你再改
+// 说话方式：让ta照着最近的聊天自己写一份，写完你再改
 const drafting = ref(false);
 async function draft() {
   if (!original) return;
@@ -76,7 +76,7 @@ form.avatarAuto ??= true;
 async function addAvatar() {
   const id = await pickAndCrop({ aspect: 1, round: true, title: "加进头像库", maxSize: 500 });
   if (!id) return;
-  const name = (prompt("给这张头像起个名字（他换的时候写这个，比如「晴天」「困了」）", "") || "").trim().slice(0, 20) || `头像${form.avatars.length + 1}`;
+  const name = (prompt("给这张头像起个名字（ta换的时候写这个，比如「晴天」「困了」）", "") || "").trim().slice(0, 20) || `头像${form.avatars.length + 1}`;
   form.avatars.push({ id, name, img: id });
   if (!form.avatar) form.avatar = id;
 }
@@ -142,14 +142,14 @@ function save() {
 }
 
 async function remove() {
-  if (!confirm(`确定删除「${original.name}」？和他的所有对话都会被删除，无法恢复。`)) return;
+  if (!confirm(`确定删除「${original.name}」？和ta的所有对话都会被删除，无法恢复。`)) return;
   try{await deleteRole(original.id);goHome(router);}catch(e){toast(e.message,5000);}
 }
 </script>
 
 <template>
   <div class="page">
-    <SubHeader :title="'他的设定'">
+    <SubHeader :title="'ta的设定'">
       <button class="btn small" :disabled="!valid" @click="save">保存</button>
     </SubHeader>
 
@@ -162,7 +162,7 @@ async function remove() {
       </div>
 
       <div class="field">
-        <span>头像库<small>（放两张以上，他会按心情自己换；点一张就换成它；长按拖动排顺序）</small></span>
+        <span>头像库<small>（放两张以上，ta会按心情自己换；点一张就换成它；长按拖动排顺序）</small></span>
         <div ref="avLib" class="av-lib" :class="{ dragging }" @pointermove="avMove" @pointerup="avUp" @pointercancel="avUp">
           <button v-for="a in form.avatars" :key="a.id" :data-av="a.id" class="av" :class="{ cur: a.img === form.avatar, lifted: dragging === a }" @pointerdown="avDown($event, a)" @click="pickAvatar(a)" @contextmenu.prevent>
             <Avatar :img="a.img" :name="a.name" :color="form.color" :size="52" />
@@ -175,7 +175,7 @@ async function remove() {
           <button class="btn soft small" @click="renameAvatar(picked)">改名字</button>
           <button class="btn soft small" @click="dropAvatar(picked)">从头像库删掉</button>
         </div>
-        <label v-if="form.avatars.length >= 2" class="switch-row"><span>让他自己换头像<small class="sub-note">最多 6 小时换一次</small></span><input v-model="form.avatarAuto" type="checkbox" /></label>
+        <label v-if="form.avatars.length >= 2" class="switch-row"><span>让ta自己换头像<small class="sub-note">最多 6 小时换一次</small></span><input v-model="form.avatarAuto" type="checkbox" /></label>
       </div>
 
       <label class="field"><span>名字</span><input v-model="form.name" class="input" placeholder="例如：小机" /></label>
@@ -192,15 +192,15 @@ async function remove() {
 
     <div class="section-label">戳一戳</div>
     <div class="card body">
-      <label v-for="(label, key) in { user: '你戳他', ai: '他戳你' }" :key="key" class="field">
+      <label v-for="(label, key) in { user: '你戳ta', ai: 'ta戳你' }" :key="key" class="field">
         <span>{{ label }}</span>
         <input v-model="form.poke[key]" class="input" maxlength="60" :placeholder="POKE_DEFAULTS[key]" />
         <small class="field-hint">{{ pokeText(form, key) }}</small>
       </label>
-      <small class="field-hint">最多 60 字；{他}、{我} 随昵称变化。留空用默认文案。聊天中双击他的头像即可戳一戳。</small>
+      <small class="field-hint">最多 60 字；{ta}、{我} 随昵称变化。留空用默认文案。聊天中双击ta的头像即可戳一戳。</small>
     </div>
 
-    <div class="section-label">在他面前的我</div>
+    <div class="section-label">在ta面前的我</div>
     <div class="card body">
       <div class="me-row">
         <button class="ava-btn" @click="changeMyAvatar">
@@ -208,7 +208,7 @@ async function remove() {
           <span>我的头像</span>
         </button>
         <label class="field grow">
-          <span>他怎么称呼我</span>
+          <span>ta怎么称呼我</span>
           <input v-model.trim="form.me.name" class="input" placeholder="例如：存在" />
         </label>
       </div>
@@ -216,14 +216,14 @@ async function remove() {
 
     <div class="section-label">我是谁 · 说话的样子</div>
     <div class="card body">
-      <textarea v-model="form.style" class="input style-box" rows="8" maxlength="2000" placeholder="用他自己的口吻写：我是什么样的人、在意什么，我和你是什么关系，我平时怎么说话，再加几句例句。每次聊天他都会先看这里，记起自己是谁" />
+      <textarea v-model="form.style" class="input style-box" rows="8" maxlength="2000" placeholder="用ta自己的口吻写：我是什么样的人、在意什么，我和你是什么关系，我平时怎么说话，再加几句例句。每次聊天ta都会先看这里，记起自己是谁" />
       <div class="style-row">
-        <small>放在他看到的最前面，每次都带上（几乎都能命中缓存）。可以让他自己写，你再改；他变了就一起改。</small>
+        <small>放在ta看到的最前面，每次都带上（几乎都能命中缓存）。可以让ta自己写，你再改；ta变了就一起改。</small>
       </div>
       <div class="style-row">
         <button v-if="oldPersona" class="btn soft small" @click="useOld">放进以前的设定</button>
         <span class="grow" />
-        <button class="btn soft small" :disabled="!original || drafting" @click="draft">{{ drafting ? "他在写…" : "让他自己写" }}</button>
+        <button class="btn soft small" :disabled="!original || drafting" @click="draft">{{ drafting ? "ta在写…" : "让ta自己写" }}</button>
       </div>
     </div>
 
@@ -231,14 +231,14 @@ async function remove() {
     <div class="card body">
       <label class="field">
         <span>当前签名</span>
-        <input v-model="form.signature" class="input" placeholder="由他自己决定，也可以手动写" />
+        <input v-model="form.signature" class="input" placeholder="由ta自己决定，也可以手动写" />
       </label>
       <label class="field">
         <span>最快多久能改一次（小时）</span>
         <input v-model.number="form.sigCooldownHours" class="input" type="number" min="0" step="1" />
       </label>
       <label class="switch-row">
-        <span>锁定签名，不让他改</span>
+        <span>锁定签名，不让ta改</span>
         <input v-model="form.sigLocked" type="checkbox" />
       </label>
     </div>

@@ -88,7 +88,7 @@ async function renameHome() {
   if (name === null) return;
   await renameBench(name);
 }
-const aiName = id => store.roles.find(r => r.id === id)?.name || "他";
+const aiName = id => store.roles.find(r => r.id === id)?.name || "ta";
 </script>
 
 <template>
@@ -132,7 +132,7 @@ const aiName = id => store.roles.find(r => r.id === id)?.name || "他";
       </div>
 
       <section v-if="!inSub && withTips.length" class="tipbox">
-        <p class="cap">他们挂了小纸条，等你点好或不要</p>
+        <p class="cap">ta们挂了小纸条，等你点好或不要</p>
         <button v-for="n in withTips" :key="n.id" class="row" @click="go(n)">
           <span class="ic note"><Icon name="bulb" :size="20" /></span>
           <span class="tx"><b>{{ n.title }}</b><small>{{ tipsOf(n.id).map(t => aiName(t.by)).filter((v, i, a) => a.indexOf(v) === i).join("、") }} 提了 {{ tipsOf(n.id).length }} 条建议</small></span>

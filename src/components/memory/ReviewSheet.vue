@@ -1,5 +1,5 @@
 <script setup>
-// 他的整理建议：每隔两周他把记忆卡片从头看一遍，提出合并、改写、标过时、归档、常驻……你一条条采纳或跳过，采纳了也能撤回
+// ta的整理建议：每隔两周ta把记忆卡片从头看一遍，提出合并、改写、标过时、归档、常驻……你一条条采纳或跳过，采纳了也能撤回
 import { ref, computed } from "vue";
 import { reviewsOf, cardsFor, applyItem, undoItem, skipItem, applyAll, runReview, reviewEvery, OPS } from "../../lib/review.js";
 import { describeError } from "../../lib/chat.js";
@@ -24,7 +24,7 @@ const showOld = ref(false);
 </script>
 
 <template>
-  <Sheet :open="open" title="他的整理建议" @close="emit('close')">
+  <Sheet :open="open" title="ta的整理建议" @close="emit('close')">
     <div class="rv">
       <p class="lead">{{ role?.name }}每隔 {{ reviewEvery() || "—" }} 天把记忆卡片从头看一遍：合并重复的、改掉过时的、挑出要常驻的。都是建议，你同意了才算数；采纳了也能撤回。{{ reviewEvery() ? "" : "（现在关着自动整理，⚙ 里能开）" }}</p>
       <button class="btn" :disabled="busy" @click="runNow">{{ busy ? `${role?.name}在整理……` : `现在让${role?.name}整理一遍` }}</button>
@@ -32,7 +32,7 @@ const showOld = ref(false);
 
       <template v-for="(r, ri) in list" :key="r.id">
         <section v-if="ri === 0 || showOld" class="round">
-          <div class="rh"><b>{{ when(r.at) }}</b><span>{{ r.why === "manual" ? "你让他整理的" : "到时候自己整理的" }}{{ r.model ? ` · ${r.model}` : "" }}</span></div>
+          <div class="rh"><b>{{ when(r.at) }}</b><span>{{ r.why === "manual" ? "你让ta整理的" : "到时候自己整理的" }}{{ r.model ? ` · ${r.model}` : "" }}</span></div>
           <p v-if="r.note" class="note">{{ r.note }}</p>
           <button v-if="pending(r) > 1" class="btn soft small" @click="okAll(r)">剩下的 {{ pending(r) }} 条都照做</button>
           <article v-for="x in r.items" :key="x.id" class="it" :class="x.state">

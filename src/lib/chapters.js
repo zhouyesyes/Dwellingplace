@@ -1,6 +1,6 @@
 // 章节管理（目录的「编辑」里）：改名、移除（先放进「已移除章节」，能恢复）、合并、从某一段切开、换一种规则重新分章。
 // 还有改正文（选中一句的小卡片里「改正文」）：改字、改标点、拆段、并段，原文留着能恢复。
-// 每样操作都是：拼出新的章节表（每一段记着原来是第几章第几段），再把笔记、读到哪（你和他）、前情、印象……的位置挪过去，
+// 每样操作都是：拼出新的章节表（每一段记着原来是第几章第几段），再把笔记、读到哪（你和ta）、前情、印象……的位置挪过去，
 // 正文和书架一起存（一个事务，失败就都不变）。
 //   章节 id 不变：改名只改名字；切开时前半截留原来的 id，后半截新给一个；合并留第一章的 id
 //   移除的章节：body.removed [{ id, title, paras, media, at（原来排第几）, removedAt }]；上面的笔记 ch 记成 -1、removedCh 记着章节 id
@@ -62,7 +62,7 @@ async function commit(bookId, build) {
   if (bi < 0) throw Error("这本书已不在书架上");
   const { chapters: _, ...rest } = next.books[bi];
   const moved = walk(rest);
-  // 「下次从这章读」（herNext）和他说的下次从哪（hisNext）有的只记章号、没记段号，上面的 walk 认不出来：这里单独挪
+  // 「下次从这章读」（herNext）和ta说的下次从哪（hisNext）有的只记章号、没记段号，上面的 walk 认不出来：这里单独挪
   for (const key of ["herNext", "hisNext"]) {
     const v = rest[key];
     if (!v || !Number.isInteger(v.ch) || v.ch < 0 || Number.isInteger(v.p)) continue;

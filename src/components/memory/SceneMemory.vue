@@ -1,5 +1,5 @@
 <script setup>
-// 场景记忆：只在共读、共写里才带给他的东西。每本书一张卡：他在那里能看见什么、各多少字，点开看原样发过去的
+// 场景记忆：只在共读、共写里才带给ta的东西。每本书一张卡：ta在那里能看见什么、各多少字，点开看原样发过去的
 import { ref, reactive, computed, onMounted } from "vue";
 import { store } from "../../store/index.js";
 import { meName } from "../../lib/chat.js";
@@ -15,7 +15,7 @@ const me = computed(() => (props.role ? meName(props.role) : "我"));
 const books = computed(() => [...(store.books || [])].sort((a, b) => (b.readAt || 0) - (a.readAt || 0)));
 const pros = computed(() => [...projects().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)), ...(ideaBox() ? [ideaBox()] : [])]); // 灵感抽屉排最后
 const talks = reactive({});
-// 上次整理前情之后读过的原文（他每次都看得见）
+// 上次整理前情之后读过的原文（ta每次都看得见）
 const raws = reactive({});
 onMounted(async () => {
   for (const p of pros.value) talks[p.id] = await loadTalk(p.id);
@@ -26,8 +26,8 @@ const len = s => num(s.length);
 const posOf = (b, pos) => (pos ? `${b.chapters[pos.ch]?.title || `第 ${pos.ch + 1} 章`}` : "还没开始");
 
 const preview = ref(null);
-async function showBook(b) { preview.value = { title: `共读《${b.title}》发给他的`, parts: await readingPreview(props.role, b) }; }
-async function showProject(p) { preview.value = { title: `共写《${p.title}》发给他的`, parts: [{ label: "讨论时给他看的全部（场景记忆在前，全局记忆在后）", text: await writingPrompt(props.role, p) }, { label: "然后", text: "你这次说的话（和图片、文件）。" }] }; }
+async function showBook(b) { preview.value = { title: `共读《${b.title}》发给ta的`, parts: await readingPreview(props.role, b) }; }
+async function showProject(p) { preview.value = { title: `共写《${p.title}》发给ta的`, parts: [{ label: "讨论时给ta看的全部（场景记忆在前，全局记忆在后）", text: await writingPrompt(props.role, p) }, { label: "然后", text: "你这次说的话（和图片、文件）。" }] }; }
 
 // 改「读到这里的印象」
 const gistEdit = ref(null);
@@ -57,7 +57,7 @@ function saveGist() {
         <li v-for="x in readingSceneParts(b, me)" :key="x.key"><span>{{ x.label }}</span><em>{{ len(x.text) }}</em></li>
         <li><span>上次整理之后读过的原文</span><em>{{ num(raws[b.id] || 0) }} · 读完一章整理（长章可在 {{ num(longChapterChars()) }} 字时先整理）</em></li>
       </ul>
-      <button class="btn soft small" @click="showBook(b)">看看发给{{ role?.name || "他" }}的</button>
+      <button class="btn soft small" @click="showBook(b)">看看发给{{ role?.name || "ta" }}的</button>
     </article>
 
     <h3>共写</h3>
@@ -67,7 +67,7 @@ function saveGist() {
       <ul class="parts">
         <li v-for="x in writingSceneParts(p, talks[p.id] || [], me)" :key="x.key"><span>{{ x.label }}</span><em>{{ len(x.text) }}</em></li>
       </ul>
-      <button class="btn soft small" @click="showProject(p)">看看发给{{ role?.name || "他" }}的</button>
+      <button class="btn soft small" @click="showProject(p)">看看发给{{ role?.name || "ta" }}的</button>
     </article>
 
     <PromptPreview :open="!!preview" :title="preview?.title" :parts="preview?.parts" @close="preview = null" />

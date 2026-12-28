@@ -14,9 +14,9 @@ watch(role, member => {
 const media = computed(() => ({ ...mediaFor(role.value), stt: store.media.stt }));
 
 const SECTIONS = [
-  { k: "stt", title: "语音转文字", sub: "你发的语音转成文字，他才听得懂。不开的话，会试试浏览器自带的听写（不一定有、也不一定准）", model: "例如 whisper-1、gpt-4o-mini-transcribe、FunAudioLLM/SenseVoiceSmall" },
-  { k: "tts", title: "他的声音", sub: "他写 [语音:…] 会变成语音消息；点他的消息也能「朗读」", model: "例如 gpt-4o-mini-tts、tts-1、FunAudioLLM/CosyVoice2-0.5B", extra: { key: "voice", label: "声音（voice）", ph: "例如 alloy、nova、onyx；硅基流动是 模型:声音名" } },
-  { k: "image", title: "画画", sub: "他写 [画:…] 会画一张图发给你（按张收费，看服务商）", model: "例如 gpt-image-1、dall-e-3、Kwai-Kolors/Kolors", extra: { key: "size", label: "尺寸", ph: "例如 1024x1024；不填用默认" } },
+  { k: "stt", title: "语音转文字", sub: "你发的语音转成文字，ta才听得懂。不开的话，会试试浏览器自带的听写（不一定有、也不一定准）", model: "例如 whisper-1、gpt-4o-mini-transcribe、FunAudioLLM/SenseVoiceSmall" },
+  { k: "tts", title: "ta的声音", sub: "ta写 [语音:…] 会变成语音消息；点ta的消息也能「朗读」", model: "例如 gpt-4o-mini-tts、tts-1、FunAudioLLM/CosyVoice2-0.5B", extra: { key: "voice", label: "声音（voice）", ph: "例如 alloy、nova、onyx；硅基流动是 模型:声音名" } },
+  { k: "image", title: "画画", sub: "ta写 [画:…] 会画一张图发给你（按张收费，看服务商）", model: "例如 gpt-image-1、dall-e-3、Kwai-Kolors/Kolors", extra: { key: "size", label: "尺寸", ph: "例如 1024x1024；不填用默认" } },
 ];
 const state = ref({}); // k -> { busy, ok, text, url }
 async function test(k) {
