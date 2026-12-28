@@ -1,4 +1,5 @@
 <script setup>
+import { memoryActivity } from "../lib/memoryActivity.js";
 import { chatSummary, summaryOwner, summaryProgress } from "../lib/chatSummary.js";
 import MirrorDraft from "../components/MirrorDraft.vue";
 import { mirrorOf } from "../lib/mirrorDraft.js";
@@ -143,6 +144,12 @@ const draftMessage = ref(null);
 const privateChatTools = computed(() => !isGroup && thread.value && !thread.value.mail && !thread.value.studio && !role.value?.externalAgent);
 
 const busy = computed(() => !!generating[threadId.value]);
+const memoryStatus = computed(() => {
+  const activity = memoryActivity[isGroup ? `group-${threadId.value}` : realRole.value?.id];
+  if (!activity) return "";
+  const name = isGroup ? "群聊" : realRole.value?.name || "ta";
+  return activity.phase === "running" ? `${name}正在整理记忆…` : activity.phase === "done" ? `${name}整理好记忆了` : `${name}这次没能整理好记忆，可以稍后再试`;
+});
 // 桌宠现在在干什么：还没开口在想；在用工具；回复短的两条敲、长的四条敲；最后一条出错了就着急
 const petWork = computed(() => {
   const last = messages.value[messages.value.length - 1];
@@ -1284,6 +1291,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     <button v-if="win" class="latest-btn" @click="backToLatest">回到最新 ↓</button>
 
     <div ref="dock" v-show="!selecting" class="chat-dock">
+      <p v-if="memoryStatus" class="memory-status" role="status" aria-live="polite">{{ memoryStatus }}</p>
       <MirrorDraft v-if="draftMessage && privateChatTools" :key="draftMessage.id" :trace="mirrorOf(draftMessage)" :role="role"
         :class="{ 'above-pets': !winterEnabled && (selectedPet || thread.showUserFigure) }" @close="draftMessage = null" />
       <WinterPlayground v-if="winterEnabled" :state="thread?.snowPlay" @state="saveWinterState" @request-throw="requestSnowThrow" @assembled="recordSnowman" @collapsed="recordCollapsedSnowman" @hint="toast" :group="isGroup" :show-user="thread?.showUserFigure === true" :companions="groupCompanions" :work-role="groupWorkRole" :work="petWork" :thread-id="threadId" :ready="!!thread && !openingThread" :busy="busy" :messages="messages" :kind="selectedPet" @active="winterActive=$event" />
@@ -1581,6 +1589,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
 
 .event { text-align: center; }
 .event span.link { cursor: pointer; }
+.memory-status { margin: 0; padding: 5px 12px; text-align: center; font-size: .75rem; color: var(--text-3); }
 .wake-busy span { animation: breathe 1.6s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: .55; } }
 .ver { display: inline-flex; align-items: center; gap: 2px; font-size: 0.8rem; color: var(--text-2); background: rgba(var(--glass-rgb), .85); border-radius: 999px; padding: 0 2px; box-shadow: 0 1px 3px rgba(40, 40, 60, .08); }

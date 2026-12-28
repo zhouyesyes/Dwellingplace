@@ -1,3 +1,4 @@
+import { beginMemoryActivity } from "./memoryActivity.js";
 import { chatSummary } from "./chatSummary.js";
 // 记忆卡片的大整理：每隔两周（可以调），ta把自己的记忆卡片从头看一遍，提出整理建议——你来把关，一条条采纳或跳过，采纳了也能撤回
 //   用ta自己的模型（这是ta的记忆，ta自己判断）。给ta看：所有有效的卡（常驻、普通、归档）、待确认的、已过时的、
@@ -39,6 +40,8 @@ const running = {};
 export async function runReview(role, { why = "auto" } = {}) {
   if (running[role.id]) throw new Error("ta正在整理，等一下");
   running[role.id] = true;
+  const finishActivity = beginMemoryActivity(role.id);
+  let saved = false;
   try {
     const { oneShot, meName } = await import("./chat.js");
     const { healthOf } = await import("./health.js");
@@ -93,8 +96,10 @@ export async function runReview(role, { why = "auto" } = {}) {
     store.reviews.push(r);
     if (store.reviews.length > 20) store.reviews.splice(0, store.reviews.length - 20);
     role.lastReview = Date.now();
+    saved = true;
     return r;
   } finally {
+    finishActivity(saved);
     delete running[role.id];
   }
 }

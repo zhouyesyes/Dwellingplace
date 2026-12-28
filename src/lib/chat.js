@@ -1,3 +1,4 @@
+import { beginMemoryActivity } from "./memoryActivity.js";
 import { chatSummary, summaryOwner, summaryProgress } from "./chatSummary.js";
 import { summaryTemplate } from "./summaryTemplate.js";
 import { finishMirror, mirrorPrompt, readMirror, startMirror } from "./mirrorDraft.js";
@@ -1222,12 +1223,14 @@ export async function summarizeThread(thread, role, { keep, path, why = "manual"
   const owner = summaryOwner(thread);
   if (compressing[lock]) throw new Error("正在整理，等一下");
   compressing[lock] = true;
+  let finishActivity, saved = false;
   try {
     path ??= pathOf(thread, await loadMessages(thread.id)).filter(m => m.from !== "event" && !m.pending && !m.error);
     const rest = afterSummary(thread, path);
     keep ??= keepCount(rest, chatTokens());
     const old = rest.slice(0, Math.max(0, rest.length - keep));
     if (old.length < 2 && !(why === "manual" && owner.summary?.text)) return 0;
+    finishActivity = beginMemoryActivity(thread.group ? `group-${thread.id}` : role.id);
     const me = meName(role);
     const lines = [];
     let day = "";
@@ -1273,8 +1276,10 @@ export async function summarizeThread(thread, role, { keep, path, why = "manual"
       model: helperApi(role, thread).model, tokens: sumTokens(old),
       ...(owner === thread ? checkpoint : { progress: { ...owner.summary?.progress, [thread.id]: checkpoint },
         count: Object.entries(owner.summary?.progress || {}).reduce((sum, [id, p]) => sum + (id === thread.id ? 0 : p.count || 0), checkpoint.count || 0) }) };
+    saved = true;
     return old.length;
   } finally {
+    finishActivity?.(saved);
     delete compressing[lock];
   }
 }
