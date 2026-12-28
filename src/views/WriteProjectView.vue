@@ -4,7 +4,7 @@
 // 卡片上可以贴便利贴：你的黄色，他的蓝色；他的可以「采纳」（接到卡片里）或撕掉。讨论页的背景、气泡颜色可以自己换
 import { ref, computed, nextTick, onMounted, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { store, MAIN, roleById, modelFor, BUBBLE_COLORS } from "../store/index.js";
+import { store, MAIN, roleById, apiFor, modelFor, replySettingsFor, setRoleModelSettings, BUBBLE_COLORS } from "../store/index.js";
 import { projectById, cardsOf, notesOfCard, addCard, removeCard, addNote, removeNote, adoptNote, loadTalk, talk, saveTalk, dropTalkMsg, regenTalk, editTalkAndResend, reviewCard, removeProject, summarize, compressTalk, talkLimit, talkAutoAt, talkAfterSum, toAtt, importFiles, tagsOf, CARD_TYPES, SPINES, TINTS } from "../lib/writing.js";
 import { pickFile, pickAndCrop, deleteImage, useImage } from "../lib/images.js";
 import AttList from "../components/write/AttList.vue";
@@ -153,7 +153,18 @@ const draftAtts = ref([]);
 const sending = ref(false);
 const replyPreview = ref("");
 const replyStatus = ref("");
-const writingModel = computed(() => role.value ? modelFor(null, role.value) : "");
+const modelOpen = ref(false);
+const modelGroups = computed(() => store.apis.map(api => ({ api, models: [...new Set([api.model, ...(api.favModels || [])].filter(Boolean))] })));
+const writingSettings = computed(() => replySettingsFor(null, role.value));
+const writingModel = computed(() => writingSettings.value?.replyBackend === "codex" ? "Codex" : writingSettings.value?.replyBackend === "dsh" ? "DSH" : modelFor(null, role.value));
+function pickWritingModel(api, model) {
+  setRoleModelSettings(role.value, { apiId: api?.id || null, model: model || null, replyBackend: "chat" });
+  modelOpen.value = false;
+}
+function pickWritingBackend(backend) {
+  setRoleModelSettings(role.value, { replyBackend: backend, cliProduct: backend });
+  modelOpen.value = false;
+}
 async function attachToTalk() {
   const files = await pickFile(ACCEPT, true);
   for (const f of files) {
@@ -430,8 +441,22 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { month: "numeric", day:
       </template>
     </Sheet>
 
+    <Sheet :open="modelOpen" title="切换模型" @close="modelOpen = false">
+      <p class="rule">{{ him }}的所有聊天窗口、共写和记忆整理一起使用这里选择的模型。</p>
+      <div class="list-card">
+        <button class="list-row" @click="pickWritingModel(null)"><span class="grow">跟随默认 API</span></button>
+        <button v-for="backend in ['codex', 'dsh']" :key="backend" class="list-row" @click="pickWritingBackend(backend)"><span class="grow">{{ backend === 'codex' ? 'Codex' : 'DSH' }}</span><Icon v-if="writingSettings?.replyBackend === backend" name="check" :size="18" /></button>
+      </div>
+      <template v-for="g in modelGroups" :key="g.api.id">
+        <div class="section-label">{{ g.api.name }}</div>
+        <div class="list-card"><button v-for="model in g.models" :key="model" class="list-row" @click="pickWritingModel(g.api, model)"><span class="grow">{{ model }}</span><Icon v-if="writingSettings?.replyBackend !== 'codex' && writingSettings?.replyBackend !== 'dsh' && apiFor(null, role)?.id === g.api.id && writingModel === model" name="check" :size="18" /></button></div>
+      </template>
+      <p v-if="!store.apis.length" class="rule">先在「设置 → API」添加接口。</p>
+    </Sheet>
+
     <Sheet :open="menu" :title="`《${p.title}》`" @close="menu = false">
       <div class="menu">
+        <button class="list-row" @click="menu = false; modelOpen = true"><Icon name="settings" :size="20" /><span class="grow">切换模型<small class="sub">{{ writingModel || '选择模型' }} · 所有窗口共用</small></span></button>
         <button class="list-row" @click="menu = false; openTalkSum()"><Icon name="memory" :size="20" /><span class="grow">讨论摘要<small class="sub">{{ p.talkSum?.text ? `${p.talkSum.count} 句讨论整理成的，只在这本书里` : "讨论多了会自己整理，只在这本书里" }}</small></span></button>
         <div class="section-label">{{ him }}每次带多少讨论原文（到八成就整理）</div>
         <div class="seg"><button v-for="n in [10000, 20000, 30000, 50000]" :key="n" :class="{ on: talkLimit() === n }" @click="store.settings.writeTokens = n">{{ fmtTok(n) }}</button></div>

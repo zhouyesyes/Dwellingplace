@@ -120,7 +120,7 @@ function octOf(m) {
   // 还没分类的：从共读、共写来的捧书，其他先当日常
   return m.bookId || m.writingId || /讨论室|^共写/.test(m.source?.label || "") ? "book" : "daily";
 }
-// 给还没分类的卡片分类（整理模型过一遍）
+// 给还没分类的卡片分类（他自己过一遍）
 const unsorted = computed(() => all.value.filter(m => memKind(m) === "card" && m.status !== "deleted" && !m.cat).length);
 const sorting = ref("");
 async function sortCats() {
@@ -151,7 +151,7 @@ function drawerCount(k) {
   if (k === "letters") return `${letterLines.value ? letterLines.value.split("\n").length : 0} 封`;
   return `${derived.value.length} 条`;
 }
-// 谁记的：他聊天时自己记的 / 整理模型从哪挑出来的 / 他整理时改的 / 你写的
+// 谁记的：他聊天时自己记的 / 他自己从哪挑出来的 / 他整理时改的 / 你写的
 function whoOf(m) {
   const t = m.source?.type;
   if (t === "manual" || m.author === "me") return "你写的";
@@ -496,7 +496,7 @@ function remove() {
     <Sheet :open="!!viewing" @close="viewing = null">
       <template v-if="viewing">
         <img v-if="imgOf(viewing)" :src="imgOf(viewing)" alt="" class="view-pic" />
-        <div class="view-meta">{{ viewing.date }} · {{ viewing.source?.by === "system" ? "系统保存" : viewing.source?.by === "helper" ? "整理模型建议的" : viewing.author === "me" ? "我写的" : `${roleById(viewing.roleId)?.name} 写的` }}{{ viewing.tags?.length ? ` · #${viewing.tags.join(" #")}` : "" }}{{ viewing.importance && viewing.importance !== 3 ? ` · ${"★".repeat(viewing.importance)}` : "" }}</div>
+        <div class="view-meta">{{ viewing.date }} · {{ viewing.source?.by === "system" ? "系统保存" : viewing.source?.by === "helper" ? "他整理时记下的" : viewing.author === "me" ? "我写的" : `${roleById(viewing.roleId)?.name} 写的` }}{{ viewing.tags?.length ? ` · #${viewing.tags.join(" #")}` : "" }}{{ viewing.importance && viewing.importance !== 3 ? ` · ${"★".repeat(viewing.importance)}` : "" }}</div>
         <div v-if="viewing.editOf" class="edit-tag">建议修改这张卡 · 同意后才会改</div>
         <h2 class="view-title">{{ viewing.title }}</h2>
         <p class="view-body">{{ viewing.content }}</p>

@@ -1,5 +1,5 @@
 <script setup>
-// 记忆设置：几个和记忆有关的数字、整理用的模型，放在一起（别的地方也还能改，改的是同一个）
+// 记忆设置：几个和记忆有关的数字、他使用的模型，放在一起（别的地方也还能改，改的是同一个）
 import { store } from "../../store/index.js";
 import { fmtTok } from "../../lib/budget.js";
 import { longChapterChars } from "../../lib/reading.js";
@@ -27,7 +27,7 @@ const val = r => Number(store.settings[r.key] ?? r.def);
         <div class="seg"><button v-for="n in r.opts" :key="n" :class="{ on: val(r) === n }" @click="store.settings[r.key] = n">{{ r.fmt ? r.fmt(n) : n }} {{ r.unit }}</button></div>
         <small>{{ r.note }}</small>
       </div>
-      <div class="row"><small>摘要、前情、总结和候选记忆使用来源对话的模型；共读、共写沿用角色的模型配置。</small></div>
+      <div class="row"><small>摘要、前情、总结和候选记忆都由他自己整理，和所有聊天窗口、共读、共写使用同一份模型配置。</small></div>
     </div>
   </Sheet>
 </template>

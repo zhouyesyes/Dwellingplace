@@ -2,7 +2,7 @@ import { readingPageParts } from "./readingImages.js";
 // 共读里给他看的东西
 //   系统提示：有个书架；他可以写 [便利贴:书名|原文里的一小句|想说的话]，贴在那句话旁边
 //   【此刻】：24 小时里读过的书、来往的划线批注（见 moment.js）
-//   前情（整理模型，客观的梗概，一段段接起来）和他自己的中途印象（每 2 万字一句），见下面「前情和中途印象」。
+//   前情（他自己，客观的梗概，一段段接起来）和他自己的中途印象（每 2 万字一句），见下面「前情和中途印象」。
 //   一起读、问问他、写读后感，都带着它们（和这本书最近的便利贴），他才接得上前面
 import { store, uid, apiFor, modelFor } from "../store/index.js";
 import { loadBook, addNote, markHisPos } from "./books.js";
@@ -30,7 +30,7 @@ export function readingForAI(role, who) {
   ].join("\n");
 }
 
-// ---------- 前情（整理模型）和他的中途印象（他自己） ----------
+// ---------- 前情（他自己）和他的中途印象（他自己） ----------
 // 前情 b.gist = { segs: [{ text, from, upTo, at, model, chars }], text, upTo, at }
 //   读完一章就整理。长章读到所选字数时，可以提前整理已读的部分。
 //   每次只整理新读的那一段，写成客观的故事梗概（不带感情），一段段接起来；整理到哪之后的原文，他每次都看得见。

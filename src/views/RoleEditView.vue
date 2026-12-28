@@ -1,7 +1,7 @@
 <script setup>
 import { reactive, computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { store, newRole, roleById, deleteRole, PALETTE } from "../store/index.js";
+import { store, newRole, roleById, deleteRole, roleModelSettings, setRoleModelSettings, PALETTE } from "../store/index.js";
 import { deleteImage, pickAndCrop } from "../lib/images.js";
 import { toast } from "../lib/toast.js";
 import { POKE_DEFAULTS, cleanPoke, pokeText } from "../lib/poke.js";
@@ -15,7 +15,7 @@ const route = useRoute();
 const router = useRouter();
 // 只有一个 AI：不再新建角色
 const isNew = false;
-const original = roleById(route.params.id);
+const original = roleModelSettings(roleById(route.params.id));
 if (!original) goHome(router);
 
 const form = reactive(JSON.parse(JSON.stringify(original || newRole({ color: PALETTE[store.roles.length % PALETTE.length] }))));
@@ -133,6 +133,7 @@ function save() {
     if (original.avatar && original.avatar !== form.avatar && !form.avatars.some(a=>a.img===original.avatar)) deleteImage(original.avatar);
     if (original.me?.avatar && original.me.avatar !== form.me.avatar) deleteImage(original.me.avatar);
     Object.assign(original, form);
+    setRoleModelSettings(original, { apiId: form.apiId, model: form.model });
   } else {
     store.roles.push(form);
   }

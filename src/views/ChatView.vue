@@ -8,7 +8,7 @@ import { LETTER_RE, applyLetterTags } from "../lib/letters.js";
 import { bridgeState, bridgeThread, externalThread, syncBridge, inviteBridgeGroup, removeBridgeRoom, createBridgeTest } from "../lib/musiBridge.js";
 import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { store, MAIN, CRAB, GROUP, GROUP_TID, solo, roleById, threadsOf, createThread, deleteThread, loadMessages, messageCache, saveMessages, flushStore, replySettingsFor, apiFor, modelFor, BUBBLE_COLORS, fmtTokens } from "../store/index.js";
+import { store, MAIN, CRAB, GROUP, GROUP_TID, solo, roleById, threadsOf, createThread, deleteThread, loadMessages, messageCache, saveMessages, flushStore, setRoleModelSettings, replySettingsFor, apiFor, modelFor, BUBBLE_COLORS, fmtTokens } from "../store/index.js";
 import { generating, following, generate, sendMessage, resumeCodexChat, regenerate, editAndResend, deleteMessage, deleteAllVersions, selectVersion, pathOf, splitBubbles, isCodeBubble, fileToAttachment, CODEX_FILE_EXT, CODEX_FILE_LIMIT, summarizeThread, describeError, afterSummary, visibleText } from "../lib/chat.js";
 import { chatRepoSelections, loadRepos, repoState } from "../lib/repos.js";
 import { codexBase } from "../lib/codexJobs.js";
@@ -691,9 +691,7 @@ const modelGroups = computed(() =>
 );
 function pickModel(api, model) {
   modelOpen.value = false;
-  if (!api) { thread.value.apiId = null; thread.value.model = null; return; }
-  thread.value.apiId = api.id;
-  thread.value.model = model;
+  setRoleModelSettings(realRole.value, { apiId: api?.id || null, model: model || null });
 }
 const isPicked = (api, m) => currentApi.value?.id === api.id && currentModel.value === m;
 
@@ -801,14 +799,12 @@ const cliProduct = computed(() => {
 function setReplyMode(mode) {
   const t = thread.value;
   if (!t || busy.value) return;
-  t.cliProduct = cliProduct.value;
-  t.replyBackend = mode === "cli" ? t.cliProduct : "chat";
+  setRoleModelSettings(realRole.value, { cliProduct: cliProduct.value, replyBackend: mode === "cli" ? cliProduct.value : "chat" });
 }
 function setCliProduct(product) {
   const t = thread.value;
   if (!t || busy.value || replyMode.value !== "cli") return;
-  t.cliProduct = product;
-  t.replyBackend = product;
+  setRoleModelSettings(realRole.value, { cliProduct: product, replyBackend: product });
 }
 const dshReady = computed(() => dshMode.value && !!dshApi(realRole.value, thread.value));
 const ctxInfo = computed(() => {
@@ -1384,7 +1380,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     <Sheet v-if="!isGroup" :open="modelOpen" title="切换模型" @close="modelOpen = false">
       <div class="list-card flat">
         <button class="list-row" :class="{ cur: !thread?.apiId }" @click="pickModel(null)">
-          <span class="grow">跟随默认<span class="sub">角色设置或全局默认的 API</span></span>
+          <span class="grow">跟随默认<span class="sub">使用全局默认的 API</span></span>
           <Icon v-if="!thread?.apiId" name="check" :size="18" />
         </button>
       </div>
@@ -1398,7 +1394,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
         </div>
       </template>
       <p v-if="!store.apis.length" class="empty-hint">还没有 API，先去「设置 → API」添加</p>
-      <p v-else class="tip">在「设置 → API」里给模型点星标，就会出现在这里</p>
+      <p v-else class="tip">切换后，这个小机的所有窗口和共写一起使用。星标模型会出现在这里</p>
     </Sheet>
 
     <SideDrawer :open="chatControlsOpen" :title="isGroup ? 'Settings' : 'Chat'" @close="chatControlsOpen = false">

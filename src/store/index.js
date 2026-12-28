@@ -490,28 +490,51 @@ export function mailThreadOf(roleId) {
   return t;
 }
 
-// 群聊每位成员跟随自己当前的私聊设置，群聊旧的统一模型设置不再参与选择。
+// 小机的接口、模型和回复通道在所有窗口共用。旧配置优先从上次使用的窗口收录。
+export function roleModelSettings(role) {
+  if (!role || role.sharedModelSettings) return role;
+  const windows = threadsOf(role.id).filter(t => !t.group && !t.studio);
+  const previous = windows.find(t => t.id === role.lastThreadId)
+    || [...windows].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).find(t => t.apiId || t.replyBackend);
+  if (previous) {
+    const changedApi = previous.apiId && previous.apiId !== role.apiId;
+    role.apiId = previous.apiId || role.apiId;
+    role.model = previous.model || (changedApi ? null : role.model);
+    role.replyBackend = previous.replyBackend || "chat";
+    role.cliProduct = previous.cliProduct || "codex";
+  }
+  role.sharedModelSettings = true;
+  setRoleModelSettings(role, {});
+  return role;
+}
+
+export function setRoleModelSettings(role, patch) {
+  if (!role) return;
+  if (!role.sharedModelSettings) roleModelSettings(role);
+  Object.assign(role, patch);
+  for (const t of store.threads.filter(t => t.roleId === role.id && !t.group)) {
+    for (const key of ["apiId", "model", "replyBackend", "cliProduct"]) t[key] = role[key] ?? null;
+  }
+}
+
 export function replySettingsFor(thread, role) {
-  if (!thread?.group) return thread;
-  const chats = threadsOf(role?.id).filter(t => !t.group);
-  return chats.find(t => t.id === role?.lastThreadId) || chats[0] || null;
+  const settings = roleModelSettings(role);
+  if (!settings) return thread;
+  const current = thread?.group ? threadsOf(role.id).find(t => t.id === role.lastThreadId) : thread;
+  return { ...current, apiId: settings.apiId, model: settings.model,
+    replyBackend: settings.replyBackend, cliProduct: settings.cliProduct };
 }
 
-// 对话使用的 API：对话单独指定 > 角色指定 > 全局默认 > 第一个
 export function apiFor(thread, role) {
-  thread = replySettingsFor(thread, role);
-  return apiById(thread?.apiId) || apiById(role?.apiId) || apiById(store.defaultApiId) || store.apis[0] || null;
+  const settings = replySettingsFor(thread, role);
+  return apiById(settings?.apiId) || apiById(store.defaultApiId) || store.apis[0] || null;
 }
 
-// 对话使用的模型：对话里单独选过的模型 > 这个 API 的默认模型
 export function modelFor(thread, role) {
-  thread = replySettingsFor(thread, role);
+  const settings = replySettingsFor(thread, role);
   const api = apiFor(thread, role);
   if (!api) return "";
-  if (thread?.apiId === api.id && thread.model) return thread.model;
-  // 角色设置里选的模型（API 里标星的那些）
-  if (role?.apiId === api.id && role.model) return role.model;
-  return api.model;
+  return settings?.apiId === api.id && settings.model ? settings.model : api.model;
 }
 
 // ---------- 对话 ----------
@@ -519,6 +542,7 @@ export function modelFor(thread, role) {
 export function createThread(roleId, carry = null) {
   const t = { id: uid(), roleId, title: "新的对话", createdAt: Date.now(), updatedAt: Date.now(), bg: null, apiId: null, model: null, preview: "", sel: {} };
   store.threads.push(t);
+  setRoleModelSettings(roleById(roleId), {});
   messageCache[t.id] = [];
   return t;
 }

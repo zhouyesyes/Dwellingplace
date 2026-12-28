@@ -1378,9 +1378,9 @@ export async function draftStyle(role) {
 }
 
 // raw：原样给回去（标签还在，调用的地方自己处理）；attachments：一起给他看的图片、文件；parts：已经备好的内容（比如共读那一页的图）
-// 整理跟随来源对话的接口和模型；共读、共写没有独立窗口配置时沿用角色配置。
+// 聊天、共读、共写和记忆整理共用小机当前的模型配置。
 export function helperApi(role, thread = null) {
-  const settings = thread ? replySettingsFor(thread, role) : null;
+  const settings = replySettingsFor(thread, role);
   const backend = settings?.replyBackend;
   return { api: apiFor(thread, role), model: backend === "codex" ? settings.codexModel?.name || "Codex" : backend === "dsh" ? "DSH" : modelFor(thread, role) };
 }
@@ -1388,20 +1388,30 @@ export async function oneShot(role, prompt, { raw = false, attachments = [], par
   if(role?.externalAgent)throw new Error("慕斯在Muse里处理任务，不能通过栖所的模型接口代替她回复");
   const { api, model } = helperApi(role, thread);
   const system = `你是「${role.name}」。`;
-  // 摘要单独请求，沿用来源窗口的后端，不接续窗口正在进行的聊天任务。
-  const settings = helper && thread ? replySettingsFor(thread, role) : null;
-  if (settings?.replyBackend === "codex" || settings?.replyBackend === "dsh") {
-    const taskThread = { ...settings, id: thread.id };
+  // 各场景单独请求，使用小机当前的通道，不接续窗口正在进行的聊天任务。
+  const settings = replySettingsFor(thread, role);
+  const cli = settings?.replyBackend === "codex" || settings?.replyBackend === "dsh";
+  const messages = [{ role: "user", parts: [...(await partsOf({ attachments }, { pdfAsText: cli })), ...parts, { type: "text", text: prompt }] }];
+  if (cli) {
+    const taskThread = { ...settings, id: thread?.id || `task-${role.id}` };
     const taskSignal = signal || new AbortController().signal;
-    const messages = [{ role: "user", parts: [{ type: "text", text: prompt }] }];
+    let streamed = "";
+    const update = text => {
+      if (onTextReplace) onTextReplace(text);
+      else onText?.(text.slice(streamed.length));
+      streamed = text;
+    };
     const result = settings.replyBackend === "codex"
-      ? await codexReply(role, taskThread, uid(), codexTurnInput(system, messages, null, null, false, []), taskSignal, () => {}, onText)
-      : await dshReply(role, taskThread, dshApi(role, thread), system, messages, taskSignal, () => {});
+      ? await codexReply(role, taskThread, uid(), codexTurnInput(system, messages, null, null, false, []), taskSignal, () => {}, update)
+      : await dshReply(role, taskThread, dshApi(role, thread), system, messages, taskSignal, (event, text) => {
+        if (event.type === "text") update(text);
+      });
+    onFinish?.("stop", result.model || model, result.usage?.output || 0);
     return (raw ? result.text || "" : visibleText(result.text || "")).trim();
   }
   const { text, usage } = await streamChat({
     api, model, system, requireComplete, forceStream, signal, cacheKey: `qisuo-${role.id}`,
-    messages: [{ role: "user", parts: [...(await partsOf({ attachments })), ...parts, { type: "text", text: prompt }] }],
+    messages,
     onText, onTextReplace, onThinking, onFinish,
   });
   if (api) recordUsage(api.id, model, usage.input, usage.output);

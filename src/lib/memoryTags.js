@@ -22,8 +22,8 @@ export const MEM_TAG_RE = /\[(记忆|改记忆|过时记忆|归档记忆|常驻�
 export const PIN_MAX = 20;
 export const ACCESS = { pinned: "常驻", normal: "普通", archived: "归档" };
 export const SRC = { avatar: "头像资料更新", orientation: "此刻定位", appearance: "桌宠形象更新", chat: "聊天", read: "共读", write: "共写", letter: "信件", manual: "你手动写的", helper: "整理时挑出来的", calendar: "日历", review: "他整理时改的", work: "工作间" };
-export const BY = { system: "系统保存", ai: "他自己记的", helper: "整理模型建议的", me: "你写的" };
-// 记忆讲的是什么（记忆页时间轴上每一类一只小章鱼）：新卡片由整理模型或他自己标，旧卡片在记忆页 ⋯ 里让整理模型过一遍
+export const BY = { system: "系统保存", ai: "他自己记的", helper: "他整理时记下的", me: "你写的" };
+// 记忆讲的是什么（记忆页时间轴上每一类一只小章鱼）：新卡片由他自己标，旧卡片在记忆页 ⋯ 里让他自己过一遍
 import { CATS, CAT_HINT } from "./memoryCategories.js";
 export { CATS, CAT_HINT };
 // [类别|标题|内容]：第一段是类别就拿出来
@@ -123,7 +123,7 @@ export function lettersLog(role, meName, n = 5) {
 }
 
 // ---------- 候选记忆（待确认）----------
-// 整理摘要、前情、讨论摘要的时候，整理模型顺手挑出值得单独记住的事，写成 [候选记忆:标题|内容]；
+// 整理摘要、前情、讨论摘要的时候，他自己顺手挑出值得单独记住的事，写成 [候选记忆:标题|内容]；
 // 变成一张「待确认」的卡片：不发给他、不自动想起，你确认了才生效
 export const SUGGEST_RE = /\[候选记忆[:：]([^\]]{2,600})\]/g;
 export const suggestRule = me => `另外：如果这些里面有值得单独长久记住的事（${me}的喜好、经历、约定、重要的时刻），在最后另起一行写 [候选记忆:类别|标题|内容]，最多 3 条，一两句话；类别从这几个里选一个：${CAT_HINT}；没有就不写。`;
@@ -275,7 +275,7 @@ export function applyMemoryTags(role, text) {
 }
 
 // ---------- 给旧卡片分类 ----------
-// 还没有类别的记忆卡片：交给整理模型，一次 30 张，每张回一个类别。onStep(已分, 总共) 报进度
+// 还没有类别的记忆卡片：交给他自己，一次 30 张，每张回一个类别。onStep(已分, 总共) 报进度
 export async function classifyMemories(role, onStep = () => {}) {
   const todo = memoriesOf(role.id).filter(m => memKind(m) === "card" && m.status !== "deleted" && !m.cat);
   const { oneShot } = await import("./chat.js");

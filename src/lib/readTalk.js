@@ -76,7 +76,7 @@ function bookParts(b, me) {
   out.push({ key: "book", label: "这本书", text: `《${b.title}》${b.author ? `（${b.author}）` : ""}：${where(b)}${(b.round || 1) > 1 ? `，这是第 ${b.round} 遍读` : ""}。` });
   const ch = b.pos?.ch ?? b.hisPos?.ch ?? 0;
   const gist = chapterGist(b, ch, 4000);
-  if (gist) out.push({ key: "gist", label: "前情梗概", text: `前情梗概（整理模型客观记的）：\n${gist}` });
+  if (gist) out.push({ key: "gist", label: "前情梗概", text: `前情梗概（他自己客观记的）：\n${gist}` });
   if (b.imprs?.length) out.push({ key: "imprs", label: `你的中途印象（${b.imprs.length} 版）`, text: `你一路读下来写的中途印象（从早到晚，最后一条是你现在的看法；前面的是以前的想法，可能被你推翻过）：\n${b.imprs.map((x, i) => `${i + 1}. ${x.text}`).join("\n")}` });
   const his = [...(b.past || []).filter(x => x.his?.text).map(x => ({ ...x.his, round: x.round })), ...(b.hisOld || []), ...(b.his ? [b.his] : [])];
   if (his.length) out.push({ key: "his", label: "你的读后感", text: his.map(x => `你第 ${x.round || 1} 遍读完写的读后感（${x.stars} 星）：\n${x.text.slice(0, 1500)}`).join("\n\n") });
