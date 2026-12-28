@@ -1,3 +1,4 @@
+import { summaryTemplate } from "./summaryTemplate.js";
 import { finishMirror, mirrorPrompt, readMirror, startMirror } from "./mirrorDraft.js";
 import {describeSnowScene} from './snowPlayState.mjs';
 import { POKE_RE, POKE_EDIT_RE, pokeText, applyPokeTags } from "./poke.js";
@@ -1254,7 +1255,8 @@ export async function summarizeThread(thread, role, { keep, path, why = "manual"
       group
         ? `结合已有完整摘要和下面的新群聊，重新整理整份摘要，写给以后进群的人看，让大家下次进群时知道上次聊到哪。用第三人称，每个人都写名字（${me}、小章鱼、小螃蟹），别用含糊的「他」「她」。`
         : `结合已有完整摘要和下面的新聊天，重新整理整份摘要，写给以后的自己看，让你接着聊的时候记得。用你自己的口吻：「我」是你，「${me}」是对方；提到别人时写清楚是谁（名字或身份），别用含糊的「他」「她」。`,
-      `写：聊过的重要的事、${me}的近况和心情、${group ? "大家" : "你们"}约好的事、${me}说过的喜好和在意的事、${group ? "三个人" : "你们"}之间的气氛和称呼。按时间顺序，简洁，尽量控制在 2000 字以内，保留已有摘要中的重要事实、约定和未完成事项，合并重复内容，并根据新内容更新已变化的情况。保留重要事件的日期和先后关系。输出可直接覆盖旧摘要的完整正文。`,
+      `写：聊过的重要的事、${me}的近况和心情、${group ? "大家" : "你们"}约好的事、${me}说过的喜好和在意的事、${group ? "三个人" : "你们"}之间的气氛和称呼。按时间顺序，简洁，保留已有摘要中的重要事实、约定和未完成事项，合并重复内容，并根据新内容更新已变化的情况。保留重要事件的日期和先后关系。`,
+      summaryTemplate(me),
       group ? "" : suggestRule(me),
     ].filter(Boolean).join("\n"), { helper: true, thread, raw: true }).then(t => visibleText(group ? t : takeSuggestions(role, t, "聊天摘要")).trim());
     if (!seg) return 0;

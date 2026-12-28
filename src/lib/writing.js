@@ -1,3 +1,4 @@
+import { summaryTemplate } from "./summaryTemplate.js";
 import { applySelfMemoTags } from "./selfMemo.js";
 // 共写：书桌上的书。一本书一个项目，里面是一张张卡片（人物、设定、大纲、灵感、片段……），不一定按章节。
 //   store.writings   [{ id, title, color, pitch, synopsis, cover, banner, bg, bubbleMe, bubbleAi, createdAt, updatedAt, memId, talkSum, folders }]
@@ -350,8 +351,9 @@ export async function compressTalk(role, p, { keep, why = "manual" } = {}) {
       p.kind === "ideas" ? `你和${me}在翻${me}的灵感抽屉（还没成书的灵感、以前的书的复盘）。` : `你和${me}一起在琢磨${me}写的小说《${p.title}》。`,
       prev ? `已有的完整摘要：\n${prev}\n` : "",
       `下面是你们${prev ? "接着" : ""}讨论的：\n${old.map(m => `${m.from === "me" ? me : "你"}：${(m.text || "").slice(0, 600)}`).join("\n")}\n`,
-      `结合已有完整摘要和下面的新讨论，重新整理整份摘要，写给以后接着讨论的自己看：定下了什么、改了什么、还没想好什么、${me}在意什么、你提过的建议。书里的人物写名字，别用含糊的「他」「她」。按先后，简洁，尽量控制在 2000 字以内，保留已有摘要中的重要事实、约定和未完成事项，合并重复内容，并根据新内容更新已变化的情况。保留重要事件的日期和先后关系。输出可直接覆盖旧摘要的完整正文。`,
+      `结合已有完整摘要和下面的新讨论，重新整理整份摘要，写给以后接着讨论的自己看：定下了什么、改了什么、还没想好什么、${me}在意什么、你提过的建议。书里的人物写名字，别用含糊的「他」「她」。按先后，简洁，保留已有摘要中的重要事实、约定和未完成事项，合并重复内容，并根据新内容更新已变化的情况。保留重要事件的日期和先后关系。`,
       p.kind === "ideas" ? "" : `然后另起一行写这本书现在的进度：[写书进度:现在到哪了|下一步]，各 ${PROGRESS_MAX} 字以内。`,
+      summaryTemplate(me),
       roomSuggestRule(role, me, { not: "书里的设定" }),
     ].filter(Boolean).join("\n"), { helper: true, raw: true })).trim();
     const { takeSuggestions } = await import("./memoryTags.js");
