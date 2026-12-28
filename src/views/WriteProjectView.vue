@@ -419,7 +419,7 @@ const when = ts => new Date(ts).toLocaleString("zh-CN", { month: "numeric", day:
         <div class="ts-info">
           <p v-if="p.talkSum?.text">已经整理了 <b>{{ p.talkSum.count }}</b> 句讨论{{ p.talkSum.at ? `，上一次 ${new Date(p.talkSum.at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}` : "" }}{{ p.talkSum.why === "limit" ? "（到了上限的八成，自动整理的）" : p.talkSum.why === "manual" ? "（你点「现在整理」整理的）" : "" }}。</p>
           <p v-else>还没有讨论摘要。</p>
-          <p class="rule">这份只在《{{ p.title }}》的讨论里给{{ him }}看，不进记忆库。摘要后面的讨论原文{{ him }}都看得到（现在约 {{ fmtTok(talkRestTok) }} token），到 {{ fmtTok(talkAutoAt()) }} token（{{ fmtTok(talkLimit()) }} 的八成）就自动整理：只把前面这段新的讨论整理成一小段，接在这份后面（以前的不重写），最近约 {{ fmtTok(talkLimit() / 2) }} token 留着原样。用共写对话的模型。</p>
+          <p class="rule">这份只在《{{ p.title }}》的讨论里给{{ him }}看，不进记忆库。摘要后面的讨论原文{{ him }}都看得到（现在约 {{ fmtTok(talkRestTok) }} token），到 {{ fmtTok(talkAutoAt()) }} token（{{ fmtTok(talkLimit()) }} 的八成）就自动整理：结合已有摘要和前面这段新的讨论，重写并覆盖整份摘要，最近约 {{ fmtTok(talkLimit() / 2) }} token 留着原样。用共写对话的模型。</p>
         </div>
         <BigTextarea v-model="talkSumEdit.text" rows="9" title="讨论摘要" placeholder="还没有：讨论多了会自己整理，也可以点「现在整理」" />
         <div class="row edit-actions">

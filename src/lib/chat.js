@@ -1212,8 +1212,8 @@ async function maybeCompress(thread, role, last) {
 // 什么时候自动整理：没整理的聊天快到「每次能看到多少条」（差几条的时候），或者上一次回复看的内容到了模型上限的七成
 export const autoAt = () => Math.round(chatTokens() * AUTO);
 export const SUM_WHY = { limit: "没整理的聊天到了上限的八成，自动整理的", full: "内容快到模型上限的七成，自动整理的", manual: "你点「现在整理」整理的" };
-// 把还没进摘要的聊天（留下最近 keep 条不动，默认留一半）整理成一小段，接在以前的摘要后面——以前的不再重写（一遍遍「摘要的摘要」，人和事会越压越混）。
-// 用「整理用的模型」。返回这次整理进去了几条（0：没有要整理的）
+// 把还没进摘要的聊天（留下最近 keep 条不动，默认留一半）整理成一小段，与已有摘要合并后覆盖整份摘要。
+// 使用来源对话的模型。返回这次整理进去了几条（0：没有要整理的）
 export async function summarizeThread(thread, role, { keep, path, why = "manual" } = {}) {
   if (compressing[thread.id]) throw new Error("正在整理，等一下");
   path ??= pathOf(thread, await loadMessages(thread.id)).filter(m => m.from !== "event" && !m.pending && !m.error);
@@ -1246,22 +1246,21 @@ export async function summarizeThread(thread, role, { keep, path, why = "manual"
       const cap = r.long ? 4000 : 500;
       lines.push(`${r.name}：${r.t.length > cap ? r.t.slice(0, cap) + "…" : r.t}`);
     }
-    // 只整理这一段新的，接在以前的摘要后面——以前的不再重写（一遍遍「摘要的摘要」，人和事会越压越混）
+    // 结合已有完整摘要和新聊天，重写后覆盖保存
     const prev = thread.summary?.text;
     const seg = await oneShot(role, [
-      prev ? `（以前已经整理好的摘要，最后一段是这样的，只是让你接得上，不要改写、不要重复：）\n${prev.length > 1500 ? "……" + prev.slice(-1500) : prev}\n` : "",
+      prev ? `已有的完整摘要：\n${prev}\n` : "",
       group ? `下面是${me}、小章鱼、小螃蟹三个人在群里${prev ? "接着" : ""}聊的内容：\n${lines.join("\n")}\n` : `下面是你和${me}${prev ? "接着" : ""}聊的内容：\n${lines.join("\n")}\n${lines.some(l => l.startsWith("（群聊）")) ? `（带「（群聊）」的是三个人在群里说的话，不是你们私聊说的，写摘要时要标明是群里说的。）\n` : ""}`,
       group
-        ? `只把这一段新的群聊整理成一小段摘要，写给以后进群的人看，让大家下次进群时知道上次聊到哪。用第三人称，每个人都写名字（${me}、小章鱼、小螃蟹），别用含糊的「他」「她」。`
-        : `只把这一段新的聊天整理成一小段摘要，写给以后的自己看，让你接着聊的时候记得。用你自己的口吻：「我」是你，「${me}」是对方；提到别人时写清楚是谁（名字或身份），别用含糊的「他」「她」。`,
-      `写：聊过的重要的事、${me}的近况和心情、${group ? "大家" : "你们"}约好的事、${me}说过的喜好和在意的事、${group ? "三个人" : "你们"}之间的气氛和称呼。按时间顺序，简洁，不超过 800 字。只写这一段摘要本身。`,
+        ? `结合已有完整摘要和下面的新群聊，重新整理整份摘要，写给以后进群的人看，让大家下次进群时知道上次聊到哪。用第三人称，每个人都写名字（${me}、小章鱼、小螃蟹），别用含糊的「他」「她」。`
+        : `结合已有完整摘要和下面的新聊天，重新整理整份摘要，写给以后的自己看，让你接着聊的时候记得。用你自己的口吻：「我」是你，「${me}」是对方；提到别人时写清楚是谁（名字或身份），别用含糊的「他」「她」。`,
+      `写：聊过的重要的事、${me}的近况和心情、${group ? "大家" : "你们"}约好的事、${me}说过的喜好和在意的事、${group ? "三个人" : "你们"}之间的气氛和称呼。按时间顺序，简洁，尽量控制在 2000 字以内，保留已有摘要中的重要事实、约定和未完成事项，合并重复内容，并根据新内容更新已变化的情况。保留重要事件的日期和先后关系。输出可直接覆盖旧摘要的完整正文。`,
       group ? "" : suggestRule(me),
     ].filter(Boolean).join("\n"), { helper: true, thread, raw: true }).then(t => visibleText(group ? t : takeSuggestions(role, t, "聊天摘要")).trim());
     if (!seg) return 0;
     snapshotSum(thread, "summary"); // 旧的那份留一个版本，整理坏了能退回
     const span = [thread.summary?.span?.[0] || (thread.summary?.upTo ? null : old[0].ts), old[old.length - 1].ts];
-    const head = sumSpanHead(old[0].ts, old[old.length - 1].ts);
-    const text = [prev, `${head}\n${seg.slice(0, 2400)}`].filter(Boolean).join("\n\n");
+    const text = seg;
     thread.summary = { text, upTo: old[old.length - 1].id, count: (thread.summary?.count || 0) + old.length, at: Date.now(), from: thread.summary?.from, why, last: old.length,
       lastSpan: [old[0].ts, old[old.length - 1].ts], span, model: helperApi(role, thread).model, tokens: sumTokens(old) };
     return old.length;

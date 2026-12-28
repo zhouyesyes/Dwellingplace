@@ -1444,13 +1444,13 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
       <p class="tip">进群时，每个人都会先看到群摘要和最近 {{ GROUP_TAIL }} 句；群里说的话会按时间记进你们各自主聊天的记录，标「群聊」。</p>
     </Sheet>
 
-    <!-- 摘要记忆：这个对话前面的聊天整理成的，一段一段接在后面（以前的不重写） -->
+    <!-- 摘要记忆：这个对话前面的聊天整理成的，结合新聊天重写整份摘要 -->
     <Sheet :open="!!sumEdit" :title="isGroup ? '群聊摘要' : '摘要记忆'" @close="sumEdit = null">
       <template v-if="sumEdit">
         <SummaryInfo :thread="thread" />
         <BigTextarea v-model="sumEdit.text" rows="10" :title="isGroup ? '群聊摘要' : '摘要记忆'" placeholder="还没有摘要：点下面「现在整理」，或者聊久了会自己整理" />
         <p v-if="isGroup" class="sum-tip">只整理本群聊记录，保存后供本群成员回复时参考。</p>
-        <p v-else class="sum-tip">用这个对话窗口的模型。看到错的可以直接改。换到新对话时，这份摘要会跟着过去。</p>
+        <p v-else class="sum-tip">用这个对话窗口的模型，结合新聊天重写并覆盖整份摘要。看到错的可以直接改。换到新对话时，这份摘要会跟着过去。</p>
         <div class="edit-actions">
           <button class="btn soft" :disabled="sumBusy" @click="compressNow">{{ sumBusy ? "在整理……" : "现在整理" }}</button>
           <button class="btn" @click="saveSummary">保存</button>

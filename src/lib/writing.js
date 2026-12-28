@@ -324,7 +324,7 @@ export async function writingPrompt(role, p, atts = [], alone = false) {
 }
 
 // ---------- 讨论摘要（只在这本书里，不进记忆库）----------
-// 和聊天一样按 token 算：摘要后面的讨论原文每次最多带 talkLimit()（默认 3 万，书页「⋯」里调）；到八成就把前面这段新的整理成一小段，接在旧摘要后面（旧的不重写），最近一半留着。
+// 和聊天一样按 token 算：摘要后面的讨论原文每次最多带 talkLimit()（默认 3 万，书页「⋯」里调）；到八成就把前面这段新的整理成一小段，结合已有摘要重写整份摘要，最近一半留着。
 // 旧的那份留一个版本（p.talkSumVers），能退回
 export const talkLimit = writeTokens;
 export const talkAutoAt = () => Math.round(writeTokens() * AUTO);
@@ -348,9 +348,9 @@ export async function compressTalk(role, p, { keep, why = "manual" } = {}) {
     const { roomSuggestRule } = await import("./memoryTags.js");
     let text = (await oneShot(role, [
       p.kind === "ideas" ? `你和${me}在翻${me}的灵感抽屉（还没成书的灵感、以前的书的复盘）。` : `你和${me}一起在琢磨${me}写的小说《${p.title}》。`,
-      prev ? `（以前已经整理好的讨论摘要，最后一段是这样的，只是让你接得上，不要改写、不要重复：）\n${prev.length > 1500 ? "……" + prev.slice(-1500) : prev}\n` : "",
+      prev ? `已有的完整摘要：\n${prev}\n` : "",
       `下面是你们${prev ? "接着" : ""}讨论的：\n${old.map(m => `${m.from === "me" ? me : "你"}：${(m.text || "").slice(0, 600)}`).join("\n")}\n`,
-      `只把这一段新的讨论整理成一小段摘要，写给以后接着讨论的自己看：定下了什么、改了什么、还没想好什么、${me}在意什么、你提过的建议。书里的人物写名字，别用含糊的「他」「她」。按先后，简洁，不超过 800 字。只写这一段摘要本身。`,
+      `结合已有完整摘要和下面的新讨论，重新整理整份摘要，写给以后接着讨论的自己看：定下了什么、改了什么、还没想好什么、${me}在意什么、你提过的建议。书里的人物写名字，别用含糊的「他」「她」。按先后，简洁，尽量控制在 2000 字以内，保留已有摘要中的重要事实、约定和未完成事项，合并重复内容，并根据新内容更新已变化的情况。保留重要事件的日期和先后关系。输出可直接覆盖旧摘要的完整正文。`,
       p.kind === "ideas" ? "" : `然后另起一行写这本书现在的进度：[写书进度:现在到哪了|下一步]，各 ${PROGRESS_MAX} 字以内。`,
       roomSuggestRule(role, me, { not: "书里的设定" }),
     ].filter(Boolean).join("\n"), { helper: true, raw: true })).trim();
@@ -360,8 +360,6 @@ export async function compressTalk(role, p, { keep, why = "manual" } = {}) {
     if (!text) return 0;
     const { helperApi } = await import("./chat.js");
     snapshotSum(p, "talkSum");
-    const { sumSpanHead } = await import("./chat.js");
-    text = [prev, `${sumSpanHead(old[0].ts, old[old.length - 1].ts)}\n${text.slice(0, 2400)}`].filter(Boolean).join("\n\n"); // 接在以前的后面，不重写以前的
     p.talkSum = { text, upTo: old[old.length - 1].id, count: (p.talkSum?.count || 0) + old.length, at: Date.now(), why, last: old.length,
       lastSpan: [old[0].ts, old[old.length - 1].ts], model: helperApi(role).model, tokens: sumTokens(old) };
     return old.length;
