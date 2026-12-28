@@ -1,6 +1,5 @@
 <script setup>
 // 记忆设置：几个和记忆有关的数字、整理用的模型，放在一起（别的地方也还能改，改的是同一个）
-import { computed } from "vue";
 import { store } from "../../store/index.js";
 import { fmtTok } from "../../lib/budget.js";
 import { longChapterChars } from "../../lib/reading.js";
@@ -18,16 +17,6 @@ const ROWS = [
   { key: "writeTokens", def: 30000, opts: [10000, 20000, 30000, 50000], unit: "token", fmt: fmtTok, title: "共写：每次带多少讨论原文", note: "到八成就整理成讨论摘要（只在那本书里），留最近一半。也在共写「⋯」里。" },
 ];
 const val = r => Number(store.settings[r.key] ?? r.def);
-const groups = computed(() => store.apis.map(a => ({ api: a, models: [...new Set([a.model, ...(a.favModels || [])].filter(Boolean))] })).filter(g => g.models.length));
-const helperKey = computed(() => {
-  const h = store.settings.helper;
-  return h && store.apis.some(a => a.id === h.apiId) ? `${h.apiId}\u0000${h.model}` : "";
-});
-function setHelper(v) {
-  if (!v) { store.settings.helper = null; return; }
-  const [apiId, model] = v.split("\u0000");
-  store.settings.helper = { apiId, model };
-}
 </script>
 
 <template>
@@ -38,16 +27,7 @@ function setHelper(v) {
         <div class="seg"><button v-for="n in r.opts" :key="n" :class="{ on: val(r) === n }" @click="store.settings[r.key] = n">{{ r.fmt ? r.fmt(n) : n }} {{ r.unit }}</button></div>
         <small>{{ r.note }}</small>
       </div>
-      <div class="row">
-        <b>整理用的模型</b>
-        <select :value="helperKey" @change="e => setHelper(e.target.value)">
-          <option value="">和{{ him }}一样</option>
-          <optgroup v-for="g in groups" :key="g.api.id" :label="g.api.name || '未命名'">
-            <option v-for="m in g.models" :key="m" :value="g.api.id + '\u0000' + m">{{ m }}</option>
-          </optgroup>
-        </select>
-        <small>聊天摘要、共读前情、共写讨论摘要、挑候选记忆用它，可以选便宜的（比如 DeepSeek）。{{ him }}说的话、批注、自己写的记忆不用它。</small>
-      </div>
+      <div class="row"><small>摘要、前情、总结和候选记忆使用来源对话的模型；共读、共写沿用角色的模型配置。</small></div>
     </div>
   </Sheet>
 </template>

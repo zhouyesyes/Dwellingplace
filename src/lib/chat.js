@@ -1256,14 +1256,14 @@ export async function summarizeThread(thread, role, { keep, path, why = "manual"
         : `只把这一段新的聊天整理成一小段摘要，写给以后的自己看，让你接着聊的时候记得。用你自己的口吻：「我」是你，「${me}」是对方；提到别人时写清楚是谁（名字或身份），别用含糊的「他」「她」。`,
       `写：聊过的重要的事、${me}的近况和心情、${group ? "大家" : "你们"}约好的事、${me}说过的喜好和在意的事、${group ? "三个人" : "你们"}之间的气氛和称呼。按时间顺序，简洁，不超过 800 字。只写这一段摘要本身。`,
       group ? "" : suggestRule(me),
-    ].filter(Boolean).join("\n"), { helper: true, raw: true }).then(t => visibleText(group ? t : takeSuggestions(role, t, "聊天摘要")).trim());
+    ].filter(Boolean).join("\n"), { helper: true, thread, raw: true }).then(t => visibleText(group ? t : takeSuggestions(role, t, "聊天摘要")).trim());
     if (!seg) return 0;
     snapshotSum(thread, "summary"); // 旧的那份留一个版本，整理坏了能退回
     const span = [thread.summary?.span?.[0] || (thread.summary?.upTo ? null : old[0].ts), old[old.length - 1].ts];
     const head = sumSpanHead(old[0].ts, old[old.length - 1].ts);
     const text = [prev, `${head}\n${seg.slice(0, 2400)}`].filter(Boolean).join("\n\n");
     thread.summary = { text, upTo: old[old.length - 1].id, count: (thread.summary?.count || 0) + old.length, at: Date.now(), from: thread.summary?.from, why, last: old.length,
-      lastSpan: [old[0].ts, old[old.length - 1].ts], span, model: helperApi(role).model, tokens: sumTokens(old) };
+      lastSpan: [old[0].ts, old[old.length - 1].ts], span, model: helperApi(role, thread).model, tokens: sumTokens(old) };
     return old.length;
   } finally {
     delete compressing[thread.id];
@@ -1369,16 +1369,27 @@ export async function draftStyle(role) {
 }
 
 // raw：原样给回去（标签还在，调用的地方自己处理）；attachments：一起给他看的图片、文件；parts：已经备好的内容（比如共读那一页的图）
-// helper：整理类的活（聊天摘要、共读的前情、共写的总结）——设置里选了「整理用的模型」就用它（可以是更便宜的，比如 DeepSeek），没选就和他一样
-export function helperApi(role) {
-  const h = store.settings?.helper;
-  const api = h && store.apis.find(a => a.id === h.apiId);
-  return api ? { api, model: h.model || api.model } : { api: apiFor(null, role), model: modelFor(null, role) };
+// 整理跟随来源对话的接口和模型；共读、共写没有独立窗口配置时沿用角色配置。
+export function helperApi(role, thread = null) {
+  const settings = thread ? replySettingsFor(thread, role) : null;
+  const backend = settings?.replyBackend;
+  return { api: apiFor(thread, role), model: backend === "codex" ? settings.codexModel?.name || "Codex" : backend === "dsh" ? "DSH" : modelFor(thread, role) };
 }
-export async function oneShot(role, prompt, { raw = false, attachments = [], parts = [], helper = false, requireComplete = false, forceStream, signal, onText, onTextReplace, onThinking, onFinish } = {}) {
+export async function oneShot(role, prompt, { raw = false, attachments = [], parts = [], helper = false, thread = null, requireComplete = false, forceStream, signal, onText, onTextReplace, onThinking, onFinish } = {}) {
   if(role?.externalAgent)throw new Error("慕斯在Muse里处理任务，不能通过栖所的模型接口代替她回复");
-  const { api, model } = helper ? helperApi(role) : { api: apiFor(null, role), model: modelFor(null, role) };
+  const { api, model } = helperApi(role, thread);
   const system = `你是「${role.name}」。`;
+  // 摘要单独请求，沿用来源窗口的后端，不接续窗口正在进行的聊天任务。
+  const settings = helper && thread ? replySettingsFor(thread, role) : null;
+  if (settings?.replyBackend === "codex" || settings?.replyBackend === "dsh") {
+    const taskThread = { ...settings, id: thread.id };
+    const taskSignal = signal || new AbortController().signal;
+    const messages = [{ role: "user", parts: [{ type: "text", text: prompt }] }];
+    const result = settings.replyBackend === "codex"
+      ? await codexReply(role, taskThread, uid(), codexTurnInput(system, messages, null, null, false, []), taskSignal, () => {}, onText)
+      : await dshReply(role, taskThread, dshApi(role, thread), system, messages, taskSignal, () => {});
+    return (raw ? result.text || "" : visibleText(result.text || "")).trim();
+  }
   const { text, usage } = await streamChat({
     api, model, system, requireComplete, forceStream, signal, cacheKey: `qisuo-${role.id}`,
     messages: [{ role: "user", parts: [...(await partsOf({ attachments })), ...parts, { type: "text", text: prompt }] }],

@@ -124,7 +124,7 @@ const unsorted = computed(() => all.value.filter(m => memKind(m) === "card" && m
 const sorting = ref("");
 async function sortCats() {
   if (!role.value || sorting.value) return;
-  if (!confirm(`让整理模型给 ${unsorted.value} 张还没分类的卡片分类？会花一点整理模型的额度。`)) return;
+  if (!confirm(`让当前角色的模型给 ${unsorted.value} 张还没分类的卡片分类？会使用当前角色的模型额度。`)) return;
   sorting.value = "0";
   try {
     const { done, total } = await classifyMemories(role.value, (d, t) => (sorting.value = `${d}/${t}`));
@@ -474,7 +474,7 @@ function remove() {
       <template v-if="sumEdit">
         <SummaryInfo :thread="sumEdit.t" />
         <BigTextarea v-model="sumEdit.text" rows="10" title="聊天摘要" />
-        <p class="tip">用整理模型。看到错的可以直接改。</p>
+        <p class="tip">用当前角色的模型。看到错的可以直接改。</p>
         <div class="edit-actions">
           <button class="btn soft" :disabled="sumBusy" @click="sumNow">{{ sumBusy ? "在整理……" : "现在整理" }}</button>
           <button class="btn" @click="saveSum">保存</button>
