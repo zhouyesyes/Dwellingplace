@@ -112,6 +112,8 @@ RUN echo "第 $CLAUDE_WEEK 周" && npm install -g @anthropic-ai/claude-code --no
 RUN echo "第 $CLAUDE_WEEK 周 codex" && npm install -g @openai/codex --no-audit --no-fund && npm cache clean --force && rm -rf /root/.npm
 ENV PORT=8080 DIST=/app/dist DATA_DIR=/app/data DISABLE_AUTOUPDATER=1 CODEX_HOME=/codex-home
 CMD ["node", "/app/server.mjs"]
+COPY --from=build /src/deploy/qisuo-server/package*.json /app/
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && rm -rf /root/.npm
 COPY --from=build /src/deploy/qisuo-server/*.mjs /app/
 RUN chmod +x /app/qisuo-git.mjs && mkdir -p /app/codex-bin && ln -s /app/qisuo-git.mjs /app/codex-bin/git
 COPY --from=build /src/dist /app/dist

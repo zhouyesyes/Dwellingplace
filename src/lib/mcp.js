@@ -33,7 +33,9 @@ export const BUILTIN_FETCH = {
 export const serversFor = roleId => {
   const list = (store.mcpServers || []).filter(s => s.enabled && s.roleIds?.includes(roleId) && s.url);
   if (store.tools.fetch?.enabled && store.tools.relay?.url) list.push(BUILTIN_FETCH);
-  return list;
+  // 手动接入的旧邮箱保留配置，避免两套工具同时收发。解绑后恢复。
+  const bound = store.mcpServers.find(s => s.mailBinding?.role === roleId);
+  return list.filter(s => s.mailBinding ? s === bound : !bound || !isMailServer(s));
 };
 
 // 邮箱：有发信、回信工具的就是 TA 的邮箱（比如栖所的谷歌邮箱脚本）

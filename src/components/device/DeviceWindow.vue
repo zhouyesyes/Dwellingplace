@@ -158,7 +158,7 @@ const time = at => new Date(at).toLocaleTimeString('zh-CN', { hour: '2-digit', m
               <i><Icon name="mail" :size="34" /></i>
               <h3>{{ role.name }}的邮箱</h3>
               <p>{{ mail ? '打开邮箱，看看笔友和来信。' : '还没有为这个小机连接邮箱。' }}</p>
-              <button @click="go(mail ? '/mail/' + role.id : '/settings/tools')">{{ mail ? '打开邮箱' : '配置邮箱' }} ↗</button>
+              <button @click="go('/mail/' + role.id)">{{ mail ? '打开邮箱' : '绑定邮箱' }} ↗</button>
             </div>
             <p class="device-footnote">打开应用不会关闭小设备，点右上角 × 收起。</p>
           </template>

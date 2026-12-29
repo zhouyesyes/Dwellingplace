@@ -1,5 +1,5 @@
 // 栖所自己的服务器：放网页（不用再从 GitHub Pages 打开），顺便转发 API（国内不开梯子也能用 OpenRouter）。
-// 只用 Node 自带的东西，不装别的包。
+// 邮箱依赖只在独立的邮件进程中按需加载。
 //
 //   /                    栖所网页（dist 里构建好的文件）
 //   /health              看看活着没
@@ -16,6 +16,7 @@ import { handleDsh } from "./dsh.mjs";
 import { handleSync } from "./sync.mjs";
 import { createMusiBridge } from "./musi-bridge.mjs";
 import { createMusiDoorbell } from "./musi-doorbell.mjs";
+import { createMail } from "./mail.mjs";
 import { createDeviceSync } from "./devices.mjs";
 import { handlePreview } from "./preview.mjs";
 
@@ -53,6 +54,7 @@ const sameToken = t => {
 };
 
 const deviceSync = createDeviceSync({ masterMatches: sameToken });
+const mail = createMail({ authenticate: req => deviceSync.authenticate(req) });
 const sendMusiDoorbell = createMusiDoorbell({
   apiKey: process.env.MUSI_DOORBELL_RESEND_KEY,
   from: process.env.MUSI_DOORBELL_FROM,
@@ -125,6 +127,7 @@ function serveFile(req, res, pathname) {
 http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://x");
+    if (url.pathname.startsWith("/api/mail/")) return await mail.handle(req, res, url, CORS);
     if (url.pathname === "/api/bridge/musi" || url.pathname.startsWith("/api/bridge/musi/")) {
       return await musiBridge.handle(req, res, url.pathname.slice(16), url.searchParams, CORS);
     }

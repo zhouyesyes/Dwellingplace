@@ -1,6 +1,6 @@
 <script setup>
 // ta自己的邮箱：笔友列表 + 下面一个小对话框（只在这里能用邮箱工具）
-import { ref, computed, onMounted, nextTick, watch } from "vue";
+import { ref, computed, nextTick, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { roleById, mailThreadOf, threadsOf, loadMessages, saveMessages, messageCache } from "../store/index.js";
 import { serversForMode, isMailServer, callTool } from "../lib/mcp.js";
@@ -8,6 +8,7 @@ import { sendMessage, generating, pathOf, splitBubbles } from "../lib/chat.js";
 import { goHome } from "../lib/nav.js";
 import { palsOf, setPal, PAL_MAX } from "../lib/board.js";
 import { toast } from "../lib/toast.js";
+import MailBinding from "../components/MailBinding.vue";
 import Icon from "../components/Icon.vue";
 
 const route = useRoute();
@@ -24,20 +25,28 @@ const loading = ref(false);
 const err = ref("");
 const open = ref({});
 const parse = t => { try { return JSON.parse(t); } catch { return null; } };
+let revision = 0;
 async function loadPals() {
-  if (!server.value) return;
+  const rev = ++revision;
+  const active = server.value;
+  if (!active) { loading.value = false; return; }
   loading.value = true;
   err.value = "";
   try {
-    const [p, l] = await Promise.all([callTool(server.value, "get_profile", {}), callTool(server.value, "list_pen_pals", { days: 90 })]);
+    const p = await callTool(active, "get_profile", {});
+    if (revision !== rev) return;
+    if (p.isError) throw Error(p.text);
+    const l = await callTool(active, "list_pen_pals", { days: 90 });
+    if (revision !== rev) return;
     me.value = parse(p.text);
     const list = parse(l.text);
     if (l.isError || !Array.isArray(list)) throw new Error(/unknown|not found|未知|找不到/i.test(l.text) ? "OLD" : l.text.slice(0, 200));
     pals.value = list;
   } catch (e) {
+    if (revision !== rev) return;
     err.value = e.message === "OLD" ? "邮箱脚本还是旧版，没有「笔友」这个功能：照 docs/gmail.md 把新的 Code.gs 贴进去、重新部署一次。" : e.message;
   } finally {
-    loading.value = false;
+    if (revision === rev) loading.value = false;
   }
 }
 // 板块记忆：ta记着的这个笔友（一句话）
@@ -90,8 +99,10 @@ async function leaveNote(added) {
 const bubbles = m => (m.from === "user" ? [m.text] : splitBubbles(m.text));
 const ask = p => send(waiting(p) ? `${p.name} 来信了，看看吧，想回就回。` : `看看和 ${p.name} 最近的信。`);
 
-watch(() => role.value?.id, () => { pals.value = []; loadPals(); loadMsgs(); });
-onMounted(() => { loadPals(); loadMsgs(); });
+watch([() => role.value?.id, server], () => {
+  pals.value = []; me.value = null; open.value = {}; err.value = ""; draft.value = "";
+  loadPals(); loadMsgs();
+}, { immediate: true });
 </script>
 
 <template>
@@ -102,11 +113,11 @@ onMounted(() => { loadPals(); loadMsgs(); });
         <h1>{{ role.name }} 的邮箱</h1>
         <p v-if="me?.email" class="sub">{{ me.email }}<template v-if="me.unread_in_inbox"> · {{ me.unread_in_inbox }} 封未读</template></p>
       </div>
-      <button class="icon-btn" :disabled="loading" aria-label="刷新" @click="loadPals"><Icon name="refresh" /></button>
+      <button v-if="server" class="icon-btn" :disabled="loading" aria-label="刷新" @click="loadPals"><Icon name="refresh" /></button>
     </header>
 
-    <p v-if="!server" class="empty">{{ role.name }} 还没有接邮箱：在「设置 → 工具 → MCP」里添加ta的邮箱，并勾上ta。</p>
-    <template v-else>
+    <MailBinding :key="role.id" :role="role" :connected="!!server" :busy="busy" />
+    <template v-if="server">
       <div class="section-label">笔友</div>
       <div class="card pals">
         <p v-if="loading && !pals.length" class="empty">在翻信……</p>
@@ -122,7 +133,7 @@ onMounted(() => { loadPals(); loadMsgs(); });
           <div v-if="open[p.email]" class="pal-more">
             <p class="addr">{{ p.email }}</p>
             <p class="palnote" @click.stop="editNote(p)"><b>{{ role.name }}记着：</b>{{ noteOf(p)?.note || "还没记，点这里写一句" }}</p>
-            <p class="preview"><b>{{ p.last_from_me ? role.name : p.name }}：</b>{{ p.preview }}</p>
+            <p v-if="p.preview" class="preview"><b>{{ p.last_from_me ? role.name : p.name }}：</b>{{ p.preview }}</p>
             <button class="btn soft small" :disabled="busy" @click.stop="ask(p)">让 {{ role.name }} 看看</button>
           </div>
         </div>
@@ -147,10 +158,11 @@ onMounted(() => { loadPals(); loadMsgs(); });
 </template>
 
 <style scoped>
+.composer .btn {color:var(--on-ink);}
 .mail { padding-bottom: 40px; }
 .head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .head h1 { margin: 0; font-size: 1.2rem; font-weight: 600; }
-.sub { margin: 2px 0 0; font-size: 0.75rem; color: var(--text-2); }
+.sub { overflow-wrap:anywhere; margin: 2px 0 0; font-size: 0.75rem; color: var(--text-2); }
 .grow { flex: 1; min-width: 0; }
 .empty { color: var(--text-2); font-size: 0.85rem; margin: 6px 0; }
 .warn { color: var(--danger); }

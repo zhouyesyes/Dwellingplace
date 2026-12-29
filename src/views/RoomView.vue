@@ -99,10 +99,10 @@ const goChat = () => router.push(`/chat/${role.value.id}`);
       <h1>{{ role.name }} 的小世界</h1>
     </header>
     <div class="list-card">
-      <button class="list-row" :disabled="!hasMail" @click="router.push(`/mail/${role.id}`)">
+      <button class="list-row" @click="router.push(`/mail/${role.id}`)">
         <span class="mail-ico"><Icon name="mail" :size="20" /></span>
-        <span class="grow">邮箱<span class="sub">{{ hasMail ? `${role.name} 的信，和笔友们` : "还没接上邮箱，之后再说" }}</span></span>
-        <Icon v-if="hasMail" name="right" class="chev" :size="18" />
+        <span class="grow">邮箱<span class="sub">{{ hasMail ? `${role.name} 的信，和笔友们` : "绑定邮箱账号" }}</span></span>
+        <Icon name="right" class="chev" :size="18" />
       </button>
     </div>
     <p class="hint">这里以后会慢慢热闹起来。</p>

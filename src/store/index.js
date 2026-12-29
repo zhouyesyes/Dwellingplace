@@ -558,6 +558,7 @@ export async function deleteThread(id) {
 }
 
 export async function deleteRole(id) {
+  if (store.mcpServers.some(s => s.mailBinding?.role === id)) await (await import("../lib/mailBinding.js")).unbindMail(id);
   if(roleById(id)?.externalAgent==='musi')await(await import('../lib/musiBridge.js')).disconnectMusiBridge();
   for (const t of store.threads.filter(t => t.roleId === id)) await deleteThread(t.id);
   await del(boxKey(id));

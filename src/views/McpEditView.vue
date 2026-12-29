@@ -91,6 +91,8 @@ function remove() {
       <button class="btn small" :disabled="!valid" @click="save">保存</button>
     </SubHeader>
 
+    <button v-if="original?.mailBinding" class="btn soft wide" @click="router.push('/mail/'+original.mailBinding.role)">前往邮箱管理账号</button>
+    <template v-else>
     <button class="btn soft wide" @click="pasteJson"><Icon name="copy" :size="16" /> 粘贴 MCP 平台给的 JSON</button>
     <p class="hint">也可以在下面手动填。每个 AI 的账号不一样的话，就给每个 AI 各添加一个。</p>
 
@@ -122,6 +124,7 @@ function remove() {
       </label>
     </div>
 
+    </template>
     <div class="section-label">测试</div>
     <div class="card body">
       <button class="btn wide" :disabled="testing || !valid" @click="test">{{ testing ? "连接中…" : "测试并读取工具" }}</button>
@@ -145,7 +148,7 @@ function remove() {
       </template>
     </div>
 
-    <div v-if="!isNew" class="danger-zone"><button class="btn danger" @click="remove">删除这个 MCP</button></div>
+    <div v-if="!isNew && !original?.mailBinding" class="danger-zone"><button class="btn danger" @click="remove">删除这个 MCP</button></div>
   </div>
 </template>
 
