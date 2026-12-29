@@ -2,13 +2,14 @@
 // 日常（Days）：她、ta、小螃蟹三个人共用的生活记录页。
 // 日常：纸页日历、心情与共同便笺，数据继续沿用 meanwhile，不迁移或清空历史。
 // 住在抽屉打开的记录页里（RecordView 引用），日记本之类的放进插槽 after-temp
-import { ref, computed, onMounted, onBeforeUnmount } from "vue";
+import { ref, computed, nextTick, onMounted, onBeforeUnmount } from "vue";
+import { toast } from "../../lib/toast.js";
 import { store } from "../../store/index.js";
 import { todayYmd } from "../../lib/dates.js";
 import { pickFile, saveImage, deleteImage } from "../../lib/images.js";
 import {
   ME, MOODS, REACTS, STATUSES, moodByKey, moodOf, currentMoodOf, whoList, whoInfo, ensureMeanwhile, postsOf, postsOn, plansOf, planItemsOn, occursOn, planItemOf, recurringPlans, planAlive, stopPlan, finishWholePlan, repeatLabel, emptyRepeatForm, repeatFormOf, repeatFromForm, updatePlan,
-  setMood, clearMood, addPost, removePost, imgsOf, setPostMedia, POST_IMG_MAX, addReply, toggleReact, reactorsOf, addPlan, togglePlan, removePlan, markSeen, dayLabel, monthOf, stamp,
+  setMood, clearMood, addPost, removePost, imgsOf, setPostMedia, POST_IMG_MAX, addReply, toggleReact, reactorsOf, addPlan, togglePlan, removePlan, markSeen, unseenCount, dayLabel, monthOf, stamp,
 } from "../../lib/meanwhile.js";
 import Icon from "../Icon.vue";
 import Avatar from "../Avatar.vue";
@@ -30,9 +31,21 @@ const selected = ref(null); // 点了哪天（没点就是看全部）
 const day = computed(() => selected.value || today.value);
 const people = computed(() => whoList().map(whoInfo));
 
+const moments = ref(false);
+const feedDate = ref(null);
+const panel = ref(null);
+function switchPage(showFeed, date = null) {
+  moments.value = showFeed;
+  feedDate.value = date;
+  more.value = 0;
+  actions.value = null;
+  if (showFeed && !date) markSeen();
+  nextTick(() => panel.value?.scrollIntoView({ block: "start" }));
+}
+
 // 回到前台、过了零点：「今天」跟着换
 let timer;
-onMounted(() => { markSeen(); timer = setInterval(() => { const t = todayYmd(); if (t !== today.value) today.value = t; markSeen(); }, 30_000); });
+onMounted(() => { timer = setInterval(() => { const t = todayYmd(); if (t !== today.value) today.value = t; if (moments.value && !feedDate.value) markSeen(); }, 30_000); });
 onBeforeUnmount(() => clearInterval(timer));
 
 function shift(n) {
@@ -72,13 +85,13 @@ function dropMood() { clearMood(ME, day.value); moodOpen.value = false; }
 // ---------- 发一条 ----------
 const composeOpen = ref(false);
 const text = ref("");
-const img = ref(null);
+const photos = ref([]);
 const stKind = ref("");
 const stText = ref("");
 const quickMood = ref("");
 const busyImg = ref(false);
 const latestBook = computed(() => [...(store.books || [])].sort((a, b) => (b.readAt || b.addedAt || 0) - (a.readAt || a.addedAt || 0))[0]);
-function openCompose() { text.value = ""; img.value = null; stKind.value = ""; stText.value = ""; quickMood.value = ""; composeOpen.value = true; }
+function openCompose() { text.value = ""; photos.value = []; stKind.value = ""; stText.value = ""; quickMood.value = ""; composeOpen.value = true; }
 function pickStatus(kind) {
   if (stKind.value === kind) { stKind.value = ""; stText.value = ""; return; }
   stKind.value = kind;
@@ -86,37 +99,55 @@ function pickStatus(kind) {
 }
 async function pickImg() {
   if (busyImg.value) return;
-  const [file] = await pickFile("image/*");
-  if (!file) return;
+  const draft = photos.value;
+  const files = await pickFile("image/*", true);
+  if (draft !== photos.value || !files.length) return;
   busyImg.value = true;
-  try { if (img.value) deleteImage(img.value); img.value = await saveImage(file, { maxSize: 1280, quality: 0.8 }); } finally { busyImg.value = false; }
+  try {
+    if (files.length + draft.length > POST_IMG_MAX) toast("每条动态最多放 9 张图");
+    for (const file of files.slice(0, POST_IMG_MAX - draft.length)) {
+      const id = await saveImage(file, { maxSize: 1280, quality: 0.8 });
+      if (draft !== photos.value) { deleteImage(id); break; }
+      draft.push(id);
+    }
+  } catch { toast("图片没保存，请再试一次"); }
+  finally { busyImg.value = false; }
 }
-function dropImg() { if (img.value) deleteImage(img.value); img.value = null; }
-const canPost = computed(() => text.value.trim() || img.value || stKind.value);
-function closeCompose() { if (img.value) deleteImage(img.value); img.value = null; composeOpen.value = false; } // 没贴就关了：图也不留
+function dropImg(index) { deleteImage(photos.value.splice(index, 1)[0]); }
+const canPost = computed(() => !busyImg.value && (text.value.trim() || photos.value.length || stKind.value));
+function closeCompose() {
+  for (const id of photos.value) deleteImage(id);
+  photos.value = [];
+  composeOpen.value = false;
+}
+onBeforeUnmount(closeCompose);
 function post() {
   if (!canPost.value) return;
-  addPost(ME, { text: text.value, img: img.value, status: stKind.value ? { kind: stKind.value, text: stText.value } : null });
+  const entry = addPost(ME, { text: text.value, img: photos.value[0], status: stKind.value ? { kind: stKind.value, text: stText.value } : null });
+  if (photos.value.length > 1) entry.imgs = [...photos.value];
   if (quickMood.value) setMood(ME, quickMood.value, moodOf(ME, today.value)?.key === quickMood.value ? moodOf(ME, today.value).text : "", today.value);
-  img.value = null;
+  photos.value = [];
   composeOpen.value = false;
-  selected.value = null;
+  switchPage(true);
 }
 function dropPost(p) {
   if (!confirm("把这条从日常拿下来？")) return;
-  if (p.img) deleteImage(p.img);
   removePost(p);
 }
 
 // ---------- 动态 ----------
 const LIMIT = 20;
 const more = ref(0);
-const feed = computed(() => {
-  const all = selected.value ? postsOn(selected.value) : [...postsOf()].sort((a, b) => b.ts - a.ts);
-  return all;
-});
+const actions = ref(null);
+const feed = computed(() => feedDate.value ? postsOn(feedDate.value) : [...postsOf()].sort((a, b) => b.ts - a.ts));
 const shown = computed(() => feed.value.slice(0, LIMIT + more.value * LIMIT));
-const tilt = p => ((p.n * 7) % 5 - 2) * 0.35; // 每张贴得有一点点歪，但不影响读
+const replyInput = ref(null);
+function openReply(p) {
+  actions.value = null;
+  if (replying.value !== p.id) replyText.value = "";
+  replying.value = p.id;
+  nextTick(() => replyInput.value?.focus());
+}
 const statusName = k => STATUSES.find(s => s.kind === k)?.name || "";
 const info = who => whoInfo(who);
 const replying = ref(null);
@@ -127,9 +158,10 @@ function sendReply(p) {
 const viewImgs = ref([]);
 const viewAt = ref(null);
 const openImg = (p, i = 0) => { viewImgs.value = imgsOf(p); viewAt.value = i; };
-const gridOf = p => { const n = imgsOf(p).length; return n <= 1 ? 'g1' : n <= 4 ? 'g2' : 'g3'; };
+const gridOf = p => { const n = imgsOf(p).length; return n <= 1 ? 'g1' : n === 2 || n === 4 ? 'g2' : 'g3'; };
 const poked = ref("");
 function react(p, kind) {
+  actions.value = null;
   toggleReact(p, ME, kind);
   if (kind === "poke") { poked.value = p.id; setTimeout(() => { if (poked.value === p.id) poked.value = ""; }, 500); }
 }
@@ -238,12 +270,24 @@ function dropEdit() {
 </script>
 
 <template>
-  <div class="mw">
-    <TideHero />
+  <div ref="panel" class="mw" :class="{ moments }" @click="actions = null">
+    <header class="days-bar">
+      <nav aria-label="日常视图">
+        <button :aria-pressed="!moments" @click="switchPage(false)">日历</button>
+        <button :aria-pressed="moments" @click="switchPage(true)">朋友圈<i v-if="unseenCount()" aria-label="有新动态" /></button>
+      </nav>
+      <button class="compose" aria-label="发布动态" @click="openCompose"><Icon name="plus" :size="22" /></button>
+    </header>
+    <template v-if="!moments">
 
     <div class="day-layout">
+    <div class="calendar-main">
     <TideCalendar :month="month" :selected="selected" @select="pick" @shift="shift" @today="toToday" @plans="openPlans" @mood="x => showCard(x.who, x.date, x.key, x.text)" />
 
+    <button v-if="selected" class="day-link" @click="switchPage(true, selected)">
+      <span>{{ dayLabel(selected) }} 的动态</span><span>{{ postsOn(selected).length }} 条 <Icon name="right" :size="15" /></span>
+    </button>
+    </div>
     <aside class="day-sidebar">
     <!-- 每日小单：默认展示最新一张，选日期时只看对应那天 -->
     <DailySpecialCard :date="day" :follow-latest="!selected" />
@@ -270,52 +314,53 @@ function dropEdit() {
     </aside>
     </div>
 
-    <!-- 日常：共同动态 -->
-    <section class="tide">
-      <div class="sec-head">
-        <h2>Notes <span class="section-cn">一起留下的</span></h2>
-        <span class="cap">{{ selected ? "这一天贴的" : "我们的小事" }}</span>
+    <slot name="end" />
+    </template>
+
+    <section v-else class="tide" aria-label="朋友圈动态">
+      <TideHero />
+      <button v-if="feedDate" class="chip filter" @click="switchPage(true)">{{ dayLabel(feedDate) }} · 查看全部 ×</button>
+      <div v-if="!feed.length" class="empty">
+        <p>{{ feedDate ? "这一天还没有动态" : "还没有动态" }}</p>
+        <button class="chip" @click="openCompose">分享今天的小事</button>
       </div>
-      <p v-if="!feed.length" class="empty">{{ selected ? "这天还没贴过东西" : "还没有东西，贴第一条吧" }}</p>
-      <div class="feed-grid">
-      <article v-for="p in shown" :key="p.id" class="card" :class="{ polaroid: imgsOf(p).length, plan: p.planId }" :style="{ '--c': info(p.who).color, '--t': tilt(p) + 'deg' }">
-        <i class="tape" />
-        <header>
-          <Avatar :img="info(p.who).avatar" :name="info(p.who).name" :color="info(p.who).color" :size="30" class="ava" />
-          <div class="meta"><b>{{ info(p.who).name }}</b><small>{{ stamp(p.ts) }}</small></div>
-          <button v-if="p.who === ME && p.planId" class="more edit" @click="openCheckin(p)">编辑</button>
-          <button v-if="p.who === ME" class="more" aria-label="删除" @click="dropPost(p)"><Icon name="trash" :size="15" /></button>
-        </header>
-        <p v-if="p.status" class="st"><span>{{ statusName(p.status.kind) }}</span>{{ p.status.text }}</p>
-        <p v-if="p.planId" class="done">{{ p.whole ? "✓ 整件完成了" : "✓ 待续完成了" }}</p>
-        <p v-if="p.text" class="body" :class="{ cap: imgsOf(p).length && !p.planId }">{{ p.text }}</p>
-        <p v-if="p.note" class="body note">{{ p.note }}</p>
-        <div v-if="imgsOf(p).length" class="grid" :class="gridOf(p)">
-          <button v-for="(id, i) in imgsOf(p)" :key="id" class="cell" :aria-label="`看第 ${i + 1} 张图`" @click="openImg(p, i)"><TideImg :id="id" /></button>
+      <article v-for="p in shown" :key="p.id" class="moment" :style="{ '--c': info(p.who).color }">
+        <Avatar :img="info(p.who).avatar" :name="info(p.who).name" :color="info(p.who).color" :size="42" class="ava" />
+        <div class="post-main">
+          <b class="author">{{ info(p.who).name }}</b>
+          <p v-if="p.status" class="st"><span>{{ statusName(p.status.kind) }}</span>{{ p.status.text }}</p>
+          <p v-if="p.planId" class="done">{{ p.whole ? "✓ 整件完成了" : "✓ 待续完成了" }}</p>
+          <p v-if="p.text" class="body">{{ p.text }}</p>
+          <p v-if="p.note" class="body note">{{ p.note }}</p>
+          <div v-if="imgsOf(p).length" class="grid" :class="gridOf(p)">
+            <button v-for="(id, i) in imgsOf(p)" :key="id" class="cell" :aria-label="`看第 ${i + 1} 张图`" @click="openImg(p, i)"><TideImg :id="id" /></button>
+          </div>
+          <footer>
+            <time>{{ stamp(p.ts) }}</time>
+            <button v-if="p.who === ME && p.planId" class="more" @click="openCheckin(p)">编辑</button>
+            <button v-if="p.who === ME" class="more" aria-label="删除动态" @click="dropPost(p)">删除</button>
+            <button class="interact" aria-label="回应或评论" :aria-expanded="actions === p.id" @click.stop="actions = actions === p.id ? null : p.id"><Icon name="more" :size="20" /></button>
+          </footer>
+          <div v-if="actions === p.id" class="choices" @click.stop>
+            <button v-for="r in REACTS" :key="r.kind" :aria-pressed="reactorsOf(p, r.kind).includes(ME)" :aria-label="r.name" :title="r.name" @click="react(p, r.kind)">{{ r.emoji }}</button>
+            <button @click="openReply(p)">评论</button>
+          </div>
+          <div v-if="p.replies.length || p.reacts.length" class="discussion">
+            <div v-if="p.reacts.length" class="likes">
+              <template v-for="r in REACTS" :key="r.kind">
+                <span v-if="reactorsOf(p, r.kind).length" :class="{ pop: poked === p.id && r.kind === 'poke' }">{{ r.emoji }} {{ reactorsOf(p, r.kind).map(w => info(w).name).join('、') }}</span>
+              </template>
+            </div>
+            <button v-for="r in p.replies" :key="r.id" class="comment" @click="openReply(p)"><b>{{ info(r.who).name }}</b>：{{ r.text }}</button>
+          </div>
+          <form v-if="replying === p.id" class="reply-box" @submit.prevent="sendReply(p)">
+            <input :ref="el => replyInput = el" v-model="replyText" class="input" maxlength="300" placeholder="短短回一句…" enterkeyhint="send" @keydown.esc="replying = null" />
+            <button class="btn small" :disabled="!replyText.trim()">发</button>
+          </form>
         </div>
-        <ul v-if="p.replies.length" class="replies">
-          <li v-for="r in p.replies" :key="r.id"><b :style="{ color: `color-mix(in srgb, ${info(r.who).color} 70%, var(--text))` }">{{ info(r.who).name }}</b>{{ r.text }}</li>
-        </ul>
-        <footer>
-          <button v-for="r in REACTS" :key="r.kind" class="rx" :class="{ on: reactorsOf(p, r.kind).includes(ME), pop: poked === p.id && r.kind === 'poke' }" :aria-label="r.name" @click="react(p, r.kind)">
-            <span class="em">{{ r.emoji }}</span>
-            <span v-if="reactorsOf(p, r.kind).length" class="who-dots"><i v-for="w in reactorsOf(p, r.kind)" :key="w" :style="{ background: info(w).color }" /></span>
-            <span v-else class="nm">{{ r.name }}</span>
-          </button>
-          <button class="rx reply" @click="replying = replying === p.id ? null : p.id; replyText = ''">回一句</button>
-        </footer>
-        <form v-if="replying === p.id" class="reply-box" @submit.prevent="sendReply(p)">
-          <input v-model="replyText" class="input" maxlength="300" placeholder="短短回一句…" enterkeyhint="send" />
-          <button class="btn small" :disabled="!replyText.trim()">发</button>
-        </form>
       </article>
-      </div>
       <button v-if="feed.length > shown.length" class="more-btn" @click="more++">再往前看看</button>
     </section>
-
-    <slot name="end" />
-
-    <button class="fab" aria-label="贴一条" @click="openCompose"><Icon name="plus" :size="24" /></button>
 
     <MoodTimeline :open="!!card" :who="card?.who" :date="card?.date" :can-edit="card?.who===ME && canSet" @close="card=null" @edit="editFromCard"/>
 
@@ -335,11 +380,15 @@ function dropEdit() {
     </Sheet>
 
     <!-- 贴一条 -->
-    <Sheet :open="composeOpen" title="贴一条" @close="closeCompose">
-      <textarea v-model="text" class="input area" rows="3" maxlength="1000" placeholder="此刻想贴点什么…" />
-      <div v-if="img" class="prev"><TideImg :id="img" /><button class="x" aria-label="去掉图片" @click="dropImg">×</button></div>
+    <Sheet :open="composeOpen" title="发布动态" @close="closeCompose">
+      <textarea v-model="text" class="input area" rows="3" maxlength="1000" placeholder="分享今天的小事…" />
+      <div v-if="photos.length" class="ck-imgs">
+        <div v-for="(id, index) in photos" :key="id" class="ck-img">
+          <TideImg :id="id" /><button class="x" :aria-label="`移除第 ${index + 1} 张`" @click="dropImg(index)">×</button>
+        </div>
+      </div>
       <div class="row-chips">
-        <button class="chip" :disabled="busyImg" @click="pickImg"><Icon name="image" :size="14" /> {{ busyImg ? "处理中…" : "图片" }}</button>
+        <button class="chip" :disabled="busyImg || photos.length >= POST_IMG_MAX" @click="pickImg"><Icon name="image" :size="14" /> {{ busyImg ? "处理中…" : "图片" }}</button>
         <button v-for="s in STATUSES" :key="s.kind" class="chip" :class="{ on: stKind === s.kind }" @click="pickStatus(s.kind)">{{ s.name }}</button>
       </div>
       <input v-if="stKind" v-model="stText" class="input" maxlength="60" :placeholder="STATUSES.find(s => s.kind === stKind).hint" />
@@ -349,7 +398,7 @@ function dropEdit() {
           <button v-for="m in MOODS" :key="m.key" class="q" :class="{ on: quickMood === m.key }" :aria-label="m.name" @click="quickMood = quickMood === m.key ? '' : m.key"><DaySticker :name="'mood-' + m.key" /></button>
         </div>
       </div>
-      <div class="sheet-act"><button class="btn" :disabled="!canPost" @click="post">贴上去</button></div>
+      <div class="sheet-act"><button class="btn" :disabled="!canPost" @click="post">发布</button></div>
     </Sheet>
 
     <!-- 待续 -->
@@ -468,26 +517,44 @@ function dropEdit() {
 .slot .say { font-size: .72rem; color: var(--text-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slot.empty .say { color: var(--text-3); }
 
-/* 日常 */
-.tide { margin-top: 26px; }
-.empty { margin: 24px 20px; text-align: center; font-size: .85rem; color: var(--text-3); }
-.card {
-  position: relative; margin: 0 16px 18px; padding: 14px 14px 10px; border-radius: 6px;
-  background: color-mix(in srgb, var(--c) 9%, var(--note)); box-shadow: 0 0 0 1px var(--note-line), 0 6px 14px rgba(80, 70, 50, .08);
-  transform: rotate(var(--t)); transition: transform .2s;
-}
-.card.polaroid { background: var(--note); padding: 12px 12px 10px; }
-.tape { position: absolute; top: -9px; left: 50%; width: 64px; height: 18px; margin-left: -32px; background: color-mix(in srgb, var(--c) 45%, transparent); transform: rotate(-2deg); border-radius: 2px; opacity: .85; pointer-events: none; }
-.card header { display: flex; align-items: center; gap: 9px; }
-.ava :deep(.avatar) { box-shadow: 0 0 0 2px var(--c); }
-.meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.meta b { font-size: .84rem; }
-.meta small { font-size: .7rem; color: var(--text-3); }
-.more { border: 0; background: none; color: var(--text-3); padding: 6px; }
-.more.edit { font-size: .74rem; padding: 6px 8px; color: var(--text-2); font-family: inherit; }
+/* 共用切换栏，给左上角公共返回键留出位置 */
+.days-bar { position:sticky; top:0; z-index:21; display:flex; justify-content:center; align-items:center; padding:calc(var(--safe-top) + 18px) 62px 18px; background:inherit; }
+.days-bar nav { display:flex; padding:3px; border-radius:24px; background:var(--bg-deep); }
+.days-bar button { border:0; color:var(--text-2); background:none; }
+.days-bar nav button { position:relative; min-width:72px; height:30px; border-radius:20px; font-size:.9rem; }
+.days-bar nav button[aria-pressed="true"] { color:var(--text); background:var(--card); font-weight:600; box-shadow:var(--shadow-soft); }
+.days-bar i { position:absolute; right:5px; top:3px; background:var(--danger); border-radius:50%; width:7px; height:7px; }
+.days-bar .compose { position:absolute; right:20px; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; background:var(--card); color:var(--ink); box-shadow:var(--shadow-soft); }
+.calendar-main { min-width:0; }
+.day-link { display:flex; align-items:center; justify-content:space-between; width:100%; padding:14px; border-radius:12px; background:var(--card); color:var(--text); border:0; margin-top:14px; }
+.day-link span:last-child { display:flex; align-items:center; gap:4px; color:var(--text-2); }
+
+/* 朋友圈 */
+.mw.moments { background:var(--card); }
+.tide { max-width:680px; margin:auto; --name:color-mix(in srgb, var(--text) 40%, #7591be); }
+.empty { margin:32px 20px; text-align:center; color:var(--text-2); }
+.filter { margin:0 18px 10px; }
+.moment { display:flex; gap:13px; padding:20px 18px 15px; border-bottom:1px solid var(--line); }
+.ava { border-radius:9px; box-shadow:none; }
+.post-main { flex:1; min-width:0; overflow-wrap:anywhere; }
+.author { font-size:1.03rem; }
+.author, .comment b, .likes { color:var(--name); font-weight:600; }
+.moment footer { display:flex; align-items:center; gap:6px; margin-top:8px; font-size:.8rem; color:var(--text-2); min-height:30px; }
+.more, .interact, .comment { border:0; background:none; color:var(--name); }
+.more { padding:6px; font-size:inherit; }
+.interact { display:grid; place-items:center; margin-left:auto; padding:3px 8px; border-radius:6px; background:var(--bg); }
+.choices { margin:5px 0 6px auto; width:fit-content; max-width:100%; display:flex; background:var(--ink); padding:4px; border-radius:10px; }
+.choices button { min-width:0; width:42px; height:36px; padding:0; border:0; background:none; font-size:1.15rem; border-radius:8px; color:var(--on-ink); }
+.choices button[aria-pressed="true"] { background:color-mix(in srgb,var(--on-ink) 23%,transparent); }
+.choices button:last-child { font-size:.86rem; width:56px; }
+.discussion { margin-top:8px; padding:5px 11px; border-radius:6px; background:var(--bg); font-size:.9rem; }
+.likes { display:flex; flex-wrap:wrap; gap:6px 12px; padding:4px 0; }
+.likes:has(+ .comment) { padding-bottom:8px; border-bottom:1px solid var(--line); margin-bottom:4px; }
+.comment { padding:3px 0; text-align:left; width:100%; font-size:inherit; line-height:1.6; color:var(--text); white-space:pre-wrap; overflow-wrap:anywhere; }
+.pop { animation:pop .45s; }
 .body.note { margin-top: 6px; }
-.grid { display: grid; gap: 4px; margin-top: 10px; }
-.grid.g1 { grid-template-columns: 1fr; }
+.grid { max-width:410px; display: grid; gap: 4px; margin-top: 10px; }
+.grid.g1 { max-width:min(78%, 320px); grid-template-columns: 1fr; }
 .grid.g2 { grid-template-columns: repeat(2, 1fr); }
 .grid.g3 { grid-template-columns: repeat(3, 1fr); }
 .cell { display: block; padding: 0; border: 0; background: none; min-width: 0; overflow: hidden; border-radius: 2px; }
@@ -502,24 +569,11 @@ function dropEdit() {
 .st span { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--c) 28%, transparent); color: var(--text); font-size: .72rem; }
 .done { margin: 8px 0 0; font-size: .74rem; color: color-mix(in srgb, var(--c) 70%, var(--text-2)); }
 .body { margin: 8px 0 0; font-size: .92rem; line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
-.body.cap { font-size: .88rem; text-align: center; margin-top: 10px; }
-.replies { list-style: none; margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: rgba(var(--tint-rgb), .035); font-size: .8rem; line-height: 1.55; display: flex; flex-direction: column; gap: 2px; }
-.replies b { margin-right: 6px; font-weight: 600; }
-.card footer { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
-.rx { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; border: 0; background: none; font-size: .72rem; color: var(--text-3); min-height: 30px; }
-.rx .em { font-size: .95rem; filter: grayscale(.6); opacity: .7; }
-.rx.on .em, .rx:active .em { filter: none; opacity: 1; }
-.rx.on { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text-2); }
-.rx.reply { margin-left: auto; color: var(--text-2); }
-.rx.pop .em { animation: pop .45s; }
 @keyframes pop { 30% { transform: translateX(5px) scale(1.2); } 60% { transform: translateX(-3px); } }
-.who-dots { display: inline-flex; gap: 2px; }
-.who-dots i { width: 7px; height: 7px; border-radius: 50%; }
 .reply-box { display: flex; gap: 8px; margin-top: 6px; }
 .reply-box .input { flex: 1; min-width: 0; }
 .more-btn { display: block; margin: 0 auto; border: 0; background: none; color: var(--text-2); font-size: .82rem; padding: 10px 18px; }
 
-.fab { position: fixed; z-index: 20; right: 22px; bottom: calc(var(--safe-bottom) + 26px); width: 54px; height: 54px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--days-accent); color: var(--bg); box-shadow: 0 5px 15px rgba(80, 45, 25, .2); }
 
 
 /* 弹层里 */
@@ -529,12 +583,11 @@ function dropEdit() {
 .mood .day-sticker { width: 100%; max-width: 52px; aspect-ratio: 1; object-fit: contain; }
 .mood b { font-size: .72rem; font-weight: 600; margin-top: 2px; }
 .mood small { font-size: .62rem; color: var(--text-3); }
+.sheet-act .btn:not(.soft):not(.danger), .reply-box .btn { color:var(--on-ink); }
 .sheet-act { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
 .act-gap { flex: 1; min-width: 14px; }
 .area { width: 100%; resize: none; }
-.prev { position: relative; margin-top: 10px; width: 140px; }
-.prev .x, .plan-list .x { border: 0; background: rgba(30, 30, 40, .55); color: #fff; width: 24px; height: 24px; border-radius: 50%; line-height: 1; }
-.prev .x { position: absolute; top: -8px; right: -8px; }
+.plan-list .x { border: 0; background: rgba(30, 30, 40, .55); color: #fff; width: 24px; height: 24px; border-radius: 50%; line-height: 1; }
 .row-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .sheet-act + * { margin-top: 0; }
 .row-chips + .input { margin-top: 10px; }
@@ -573,10 +626,10 @@ function dropEdit() {
 .plan-list small { color: var(--text-3); font-size: .7rem; }
 .plan-list .x { background: none; color: var(--text-3); font-size: 1.1rem; }
 .plan-list .none { justify-content: center; background: none; color: var(--text-3); font-size: .82rem; }
-@media (prefers-reduced-motion: reduce) { .rx.pop .em { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pop { animation: none; } }
 
 /* 布局按右侧页面实际宽度响应，拖宽音乐抽屉也不会把日历挤出屏幕。 */
-.mw { --note: color-mix(in srgb, #fffcf5 85%, var(--card)); --note-line: #aa89632b; background: transparent; }
+.mw { --note: color-mix(in srgb, #fffcf5 85%, var(--card)); --note-line: #aa89632b; background: color-mix(in srgb, var(--bg) 92%, #e6cda4); }
 .day-layout { padding: 0 18px; }
 .day-sidebar { min-width: 0; margin-top: 25px; }
 .day-sidebar .temp { margin-top: 0; }
@@ -586,18 +639,12 @@ function dropEdit() {
 .slot .pic { width: 44px; height: 44px; }
 .slot .ph { width: 32px; height: 32px; font-size: 16px; border-color: var(--note-line); }
 .section-cn { margin-left: 10px; font-size: 11px; font-weight: 400; color: var(--days-muted); }
-.tide { margin-top: 34px; }
-.tide .sec-head { margin-bottom: 20px; }
-.feed-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 0 18px; }
-.feed-grid .card { min-width: 0; margin: 0; }
 .sec-head h2 { color: var(--days-ink); }
 :root[data-theme='dark'] .mw { --note: #2b302c; --note-line: #baa58c2b; }
 :root[data-appearance='christmas'] .mw { --days-accent: var(--holiday-green); }
 :root[data-appearance='christmas'] .slot { border: 1px solid var(--note-line); }
 @container(min-width: 620px) {
   .day-layout { padding: 0 32px; }
-  .feed-grid { padding: 0 32px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tide .sec-head { padding: 0 32px; }
 }
 @container(min-width: 870px) {
   .day-layout { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(245px, 1fr); gap: 32px; align-items: start; }
