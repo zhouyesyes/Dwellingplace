@@ -1,13 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <title>栖所 ( ˘ ᵕ ˘ )</title>
-  <rect width="512" height="512" fill="#fff5e7"/>
-  <g fill="#f5aa94">
-    <ellipse cx="156" cy="285" rx="28" ry="15"/>
-    <ellipse cx="356" cy="285" rx="28" ry="15"/>
-  </g>
-  <g fill="none" stroke="#31483d" stroke-width="23" stroke-linecap="round">
-    <path d="M104 156C56 209 56 303 104 356M408 156C456 209 456 303 408 356"/>
-    <path d="M141 227C149 257 191 257 199 227M313 227C321 257 363 257 371 227"/>
-    <path d="M224 266C231 303 281 303 288 266"/>
+  <title>栖所 ( °ω° )</title>
+  <rect width="512" height="512" fill="#fff"/>
+  <g fill="none" stroke="#000" stroke-width="10" stroke-linecap="round">
+    <path d="M117 211C96 241 96 283 117 313M395 211C416 241 416 283 395 313"/>
+    <circle cx="189" cy="232" r="15"/>
+    <circle cx="323" cy="232" r="15"/>
+    <path d="M230 211V227C230 245 256 245 256 227V214M256 227C256 245 282 245 282 227V211"/>
   </g>
 </svg>
