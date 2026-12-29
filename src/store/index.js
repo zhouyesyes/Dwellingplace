@@ -358,6 +358,7 @@ function migrate() {
   store.penpals ??= []; // 板块记忆：ta记着的笔友，每人一句话
   store.readingLog ??= {}; // 每天读了多久（秒）
   store.writings ??= []; // 共写：书桌上的书
+  store.writeFolders ??= []; // 共写首页的作品文件夹，与作品内部的资料夹分开
   store.writeCards ??= []; // 共写的卡片
   store.writeNotes ??= []; // 卡片上的便利贴
   // 记忆卡片换成「status（成不成立）+ access（怎么给ta）」两个字段：老卡片一张不丢，补上字段和来源

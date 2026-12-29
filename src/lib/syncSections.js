@@ -3,7 +3,7 @@
 // 没列在这里的新字段一律归到 core，不会丢
 const GROUPS = {
   books: ["books", "readerPrefs", "readerFonts"], // 书架 / 书的信息（读到哪、读了多久也在里面）
-  notes: ["bookNotes", "writeNotes", "writeCards", "writings", "reviews"], // 便利贴批注、共写
+  notes: ["bookNotes", "writeNotes", "writeCards", "writings", "writeFolders", "reviews"], // 便利贴批注、共写
   memories: ["selfMemos", "memories", "diary", "penpals", "favorites"], // 记忆
   tide: ["meanwhile", "moments", "events", "anniversaries"], // 潮间带、日历、纪念日
   letters: ["letters"], // 信

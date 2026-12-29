@@ -1,0 +1,6 @@
+@font-face {
+  font-family: "Shelf Script";
+  src: url("../assets/fonts/christmas/days-script.woff") format("woff");
+  font-display: swap;
+}
+.script-title { margin: 0; font: 400 clamp(27px, 9vw, 46px)/1.4 "Shelf Script", cursive; color: var(--ink); }

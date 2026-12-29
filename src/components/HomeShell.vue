@@ -65,10 +65,9 @@ const settings = computed(() => [
   ["Switch conversation", () => emit("threads")],
 ]);
 const spaces = [
-  ["Library", "/books"], ["Workbench", "/bench"], ["Days", "/record"],
+  ["Library", "/books"], ["Workbench", "/bench"],
   ["Letters", "/letters"], ["Mailbox", "/mail/" + MAIN],
-  ["Memory", "/memory"], ["Co-writing settings", "/write"],
-  ["Settings", "/settings"],
+  ["Co-writing settings", "/write"],
 ];
 onMounted(async () => {
   if (props.controlsOnly) return;

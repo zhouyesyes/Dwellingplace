@@ -108,7 +108,7 @@ const finished = computed(() => books.value.filter(b => b.mine).length);
   <div class="room">
     <header class="head">
       <button class="icon-btn" aria-label="返回" @click="goHome(router)"><Icon name="back" /></button>
-      <h1 lang="en">Bookshelf</h1>
+      <h1 class="script-title" lang="en">Bookshelf</h1>
       <div class="acts" @keydown.esc="closeMore" @focusout="!$event.currentTarget.contains($event.relatedTarget) && (more = false)">
         <button ref="trigger" class="icon-btn" aria-label="更多操作" :aria-expanded="more" @click="more = !more"><Icon name="more" /></button>
         <template v-if="more">
@@ -188,12 +188,8 @@ const finished = computed(() => books.value.filter(b => b.mine).length);
   </div>
 </template>
 
+<style src="../styles/script-title.css"></style>
 <style scoped>
-@font-face {
-  font-family: "Shelf Script";
-  src: url("../assets/fonts/christmas/days-script.woff") format("woff");
-  font-display: swap;
-}
 .room { min-height: 100%; padding: calc(var(--safe-top) + 12px) clamp(16px, 5vw, 32px) calc(var(--safe-bottom) + 88px); max-width: 760px; margin: auto; background: var(--bg); }
 .head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
 .head > button { justify-self: start; }
@@ -205,7 +201,6 @@ const finished = computed(() => books.value.filter(b => b.mine).length);
 .shelf-nav { position: fixed; z-index: 5; bottom: calc(var(--safe-bottom) + 14px); left: 50%; transform: translateX(-50%); width: min(76%, 320px); display: flex; padding: 3px; border-radius: 40px; background: color-mix(in srgb, var(--card) 89%, transparent); backdrop-filter: blur(20px); box-shadow: 0 4px 24px #0002, inset 0 0 0 1px #ffffff24; }
 .shelf-nav button { flex: 1; border: 0; background: transparent; border-radius: 32px; color: var(--text-2); display: grid; place-items: center; height: 44px; padding: 0; }
 .shelf-nav button[aria-pressed="true"] { color: var(--ink); background: color-mix(in srgb, var(--ink) 10%, transparent); }
-.head h1 { margin: 0; font: 400 clamp(27px, 9vw, 46px)/1.4 "Shelf Script", cursive; color: var(--ink); }
 @media (max-width: 360px) { .head .icon-btn { width: 36px; height: 36px; } }
 .tools { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 16px 0 26px; }
 .search { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 0 14px; border-radius: 24px; background: color-mix(in srgb, var(--text) 6%, var(--bg)); color: var(--text-2); }

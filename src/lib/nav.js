@@ -18,7 +18,8 @@ export function exitTarget(route, bench = {}) {
   const chat=isSettings(path)&&chatReturnTarget(query.returnChat);
   if(chat)return chat;
   if(/^\/(?:read\/|books\/talk\/)/.test(path))return '/books';
-  if(path.startsWith('/write/'))return '/write';
+  if(path.startsWith('/write/'))return query.folder ? '/write?folder='+encodeURIComponent(query.folder) : '/write';
+  if(path==='/write' && query.folder)return '/write';
   if(path.startsWith('/bench/n/')) {
     const folder=bench.notes?.[route.params?.id]?.folder;
     return folder&&bench.folders?.[folder]?'/bench?f='+encodeURIComponent(folder):'/bench';

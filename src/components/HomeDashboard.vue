@@ -39,7 +39,7 @@ function editBio() { bioDraft.value = store.profile.bioSelf || '日子慢一点�
 function saveBio() { store.profile.bioSelf = bioDraft.value.trim(); editingBio.value = false; }
 function resetCover() { store.profile.cover = null; coverMenuOpen.value = false; }
 async function changeCover() { coverMenuOpen.value = false; const id = await pickAndCrop({ aspect: 2.2, title: '主页封面' }); if (id) store.profile.cover = id; }
-const spaces = [['Library','/books'],['Co-writing','/write'],['Workbench','/bench'],['Days','/record'],['Memory','/memory'],['Letters','/letters'],['Mailbox','/mail/' + MAIN]];
+const spaces = [['Library','/books'],['Co-writing','/write'],['Workbench','/bench'],['Letters','/letters'],['Mailbox','/mail/' + MAIN]];
 
 
 // 按文字实际位置采样，计算封面渐隐后与页面底色混合的明暗。
@@ -78,7 +78,7 @@ onBeforeUnmount(()=>profileObserver?.disconnect());
       <button v-for="t in groups" :key="t.id" class="dashboard-conversation" @click="go(t.id === GROUP_TID ? '/group' : '/group/' + t.id)"><GroupAvatar :size="40" :group="t.id === GROUP_TID ? store.group : t" /><span><strong>{{ t.id === GROUP_TID ? store.group.name : t.name || t.title }}</strong><small>{{ t.preview || '在客厅里坐一会儿。' }}</small></span><b v-if="unreadMessages(t).length">{{ unreadMessages(t).length }}</b></button>
     </section>
     <details class="shell-section homepage-spaces" open><summary><SeasonMarker name="Shared spaces" section hide-default/><span>Shared spaces</span></summary><button v-for="[label,path] in spaces" :key="path" class="space-link" @click="go(path)"><SeasonMarker :name="label"/>{{ label }}<span class="space-arrow">›</span></button></details>
-    <footer class="homepage-footer"><span>a quiet place to stay.</span><button @click="go('/settings')"><SeasonMarker name="Settings"/>Settings　›</button></footer>
+    <footer class="homepage-footer"><span>a quiet place to stay.</span></footer>
     <Sheet :open="coverMenuOpen" title="主页封面" @close="coverMenuOpen = false">
       <button class="list-row" @click="changeCover">选择图片</button>
       <button class="list-row" :disabled="!store.profile.cover" @click="resetCover">恢复默认</button>

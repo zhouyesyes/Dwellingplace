@@ -4,6 +4,7 @@ import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { exitPage, useSwipeBack } from "./lib/nav.js";
 import { useAppearance } from "./lib/appearance.js";
+import GlobalNav from "./components/GlobalNav.vue";
 import WorldDrawer from "./components/WorldDrawer.vue";
 import MusicDock from "./components/MusicDock.vue";
 import FloatingLyrics from "./components/FloatingLyrics.vue";
@@ -25,6 +26,10 @@ const route = useRoute();
 const router = useRouter();
 useSwipeBack(() => { if (route.path !== '/') exitPage(router); });
 const tab = computed(() => route.meta.tab);
+// 书架自带底栏，聊天、阅读、编辑和详情页保留完整空间。
+const showNav = computed(() => ["home", "record", "memory", "settings"].includes(tab.value)
+  || (tab.value === "bench" && !route.query.f)
+  || ["/letters", "/write"].includes(route.path) || route.path.startsWith("/mail/"));
 const worldOpen = homeDrawerOpen;
 watch(tabletLayout, () => { worldOpen.value = false; });
 watch(() => route.path, () => { worldOpen.value = false; }, { flush: "sync" });
@@ -93,11 +98,12 @@ watch(() => store.settings.fontSize, size => {
 <template>
   <div class="app-workspace" :class="{ 'is-tablet': tabletLayout }" :style="{ '--sidebar-width': musicTabletWidth + 'px' }">
   <aside v-if="tabletLayout" class="tablet-sidebar" aria-label="音乐区"><MusicDock tablet @resize="adjustMusicWidth" /></aside>
-  <div class="workspace-page" aria-label="当前页面">
+  <div class="workspace-page" :class="{ 'with-nav': showNav }" aria-label="当前页面">
   <button v-if="tab && route.path !== '/' && !(tab === 'bench' && route.query.f)" class="icon-btn public-exit-button" aria-label="返回" @click="exitPage(router)"><Icon name="back" /></button>
   <RouterView v-slot="{ Component }">
     <component :is="Component" :key="inChat() ? route.path : undefined" />
   </RouterView>
+  <GlobalNav v-if="showNav" />
   </div>
   </div>
   <Foreground v-if="tab || store.settings.appearance?.theme === 'christmas' || store.settings.foreground === 'snow'" />
@@ -115,6 +121,9 @@ watch(() => store.settings.fontSize, size => {
 </template>
 
 <style scoped>
+.workspace-page.with-nav > :is(.page, .letters, .record),
+.workspace-page.with-nav :deep(.home-dashboard) { padding-bottom: calc(var(--safe-bottom) + 88px); }
+.workspace-page.with-nav:has(:is(input, textarea, [contenteditable=true]):focus) > .nav-anchor { display: none; }
 .file-progress { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: var(--bg); color: var(--text); }
 .file-progress > div { padding: 24px; background: var(--card); border-radius: 16px; }
 </style>

@@ -21,8 +21,9 @@ const route = useRoute();
 const rid = ref(roleById(route.query.role) ? route.query.role : MAIN);
 const role = computed(() => roleById(rid.value));
 const letters = computed(() => lettersOf(rid.value));
-const others = computed(() => store.roles.filter(r => r.id !== rid.value));
-function switchRole(id) { rid.value = id; opened.value = null; router.replace({ query: { role: id } }); }
+const switchOpen = ref(false);
+const trigger = ref(null);
+function switchRole(id) { switchOpen.value = false; trigger.value?.focus(); rid.value = id; opened.value = null; router.replace({ query: { role: id } }); }
 const opened = ref(null);
 function open(l) {
   opened.value = l;
@@ -66,17 +67,28 @@ async function send(callHim) {
   <div class="letters">
     <header class="head">
       <button class="icon-btn" aria-label="返回" @click="goHome(router)"><Icon name="back" /></button>
-      <div class="grow title">
-        <h1>Letters</h1>
-        <p class="sub"><template v-if="others.length">{{ role?.name }} · </template>{{ letters.length ? `${letters.length} 封信` : "还没有信" }}<template v-if="letters.some(l => l.from !== 'me' && !l.readAt)"> · 有没拆的</template></p>
-      </div>
+      <h1 class="script-title" lang="en">Letters</h1>
       <div class="acts">
-        <!-- 头像显示的是现在翻开的是谁的信箱（圈起来的那个）；另一个淡淡的，点它换过去 -->
-        <div v-if="others.length" class="who">
-          <button v-for="r in store.roles" :key="r.id" class="who-btn" :class="{ on: r.id === rid }" :aria-label="r.id === rid ? `现在是${r.name}的信箱` : `换到${r.name}的信箱`" :aria-pressed="r.id === rid" @click="r.id !== rid && switchRole(r.id)"><Avatar :img="r.avatar" :name="r.name" :color="r.color" :size="30" /></button>
+        <button class="icon-btn" aria-label="写信" @click="startWrite"><Icon name="edit" /></button>
+        <div v-if="role && store.roles.length > 1" class="who-switch"
+          @keydown.esc="switchOpen = false; trigger?.focus()"
+          @focusout="!$event.currentTarget.contains($event.relatedTarget) && (switchOpen = false)">
+          <button ref="trigger" class="who-btn" :aria-label="`切换信箱，当前是${role.name}`" :aria-expanded="switchOpen" @click="switchOpen = !switchOpen">
+            <Avatar :img="role.avatar" :name="role.name" :color="role.color" :size="26" />
+            <i class="caret">{{ switchOpen ? "▴" : "▾" }}</i>
+          </button>
+          <template v-if="switchOpen">
+            <div class="dismiss" @click="switchOpen = false" />
+            <div class="who-menu">
+              <button v-for="r in store.roles" :key="r.id" :class="{ on: rid === r.id }" :aria-pressed="rid === r.id" @click="switchRole(r.id)">
+                <Avatar :img="r.avatar" :name="r.name" :color="r.color" :size="26" />
+                <span>{{ r.name }} 的信箱</span>
+              </button>
+            </div>
+          </template>
         </div>
-        <button class="btn small" @click="startWrite"><Icon name="edit" :size="16" /> 写信</button>
       </div>
+      <p class="sub"><template v-if="store.roles.length > 1">{{ role?.name }} · </template>{{ letters.length ? `${letters.length} 封信` : "还没有信" }}<template v-if="letters.some(l => l.from !== 'me' && !l.readAt)"> · 有没拆的</template></p>
     </header>
 
     <LetterRack :letters="letters" @open="open" />
@@ -116,20 +128,24 @@ async function send(callHim) {
   </div>
 </template>
 
+<style src="../styles/script-title.css"></style>
 <style scoped>
 .letters { min-height: 100%; padding: calc(var(--safe-top) + 16px) 18px calc(var(--safe-bottom) + 40px); max-width: 560px; margin: 0 auto; }
-.head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; margin-bottom: 16px; }
+.head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-bottom: 16px; }
 .head > :first-child { justify-self: start; }
-.head > :last-child { justify-self: end; }
-.head h1 { margin: 0; font-size: 2rem; font-weight: 300; letter-spacing: .14em; line-height: 1.2; }
-.title { text-align: center; }
-.sub { margin: 2px 0 0; font-size: 0.78rem; color: var(--text-2); }
-.grow { flex: 1; }
-.head .btn { white-space: nowrap; display: flex; align-items: center; gap: 4px; }
-.acts { display: flex; align-items: center; gap: 8px; }
-.who { display: flex; align-items: center; gap: 6px; }
-.who-btn { padding: 2px; border: 2px solid transparent; background: none; border-radius: 50%; opacity: .45; line-height: 0; }
-.who-btn.on { opacity: 1; border-color: var(--ink); }
+.sub { grid-column: 1 / -1; text-align: center; overflow-wrap: anywhere; margin: 3px 0 0; font-size: .78rem; color: var(--text-2); }
+.acts { display: flex; justify-self: end; align-items: center; gap: 6px; }
+@media (max-width: 360px) { .head .icon-btn { width: 36px; height: 36px; } }
+.who-switch { position: relative; z-index: 20; }
+.dismiss { position: fixed; inset: 0; }
+.who-btn { position: relative; z-index: 1; }
+.who-btn { display: flex; align-items: center; gap: 4px; border: 0; background: var(--card); border-radius: 999px; padding: 4px 8px 4px 4px; box-shadow: var(--shadow-soft); font-size: 0.85rem; }
+.caret { font-style: normal; color: var(--text-3); font-size: 0.7rem; }
+.who-menu { position: absolute; right: 0; top: calc(100% + 6px); background: var(--card); border-radius: 16px; box-shadow: var(--shadow); padding: 6px; min-width: 170px; }
+.who-menu button { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 8px; border-radius: 12px; font-size: 0.9rem; text-align: left; }
+.who-menu button.on { background: var(--bg); font-weight: 600; }
+.who-menu { width: min(220px, 74vw); max-height: 50dvh; overflow: auto; }
+.who-menu span { overflow-wrap: anywhere; }
 .empty { text-align: center; color: var(--text-3); font-size: 0.85rem; margin-top: 18px; }
 .legend { text-align: center; font-size: 0.75rem; color: var(--text-3); margin-top: 14px; }
 .legend .new { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #d4ad5a; box-shadow: 0 0 5px rgba(240, 205, 120, .9); vertical-align: 1px; }
