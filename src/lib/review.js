@@ -8,6 +8,7 @@ import { chatSummary } from "./chatSummary.js";
 //     [常驻记忆:#编号|为什么]   [取消常驻:#编号|为什么]   [确认:#编号|为什么]（待确认的）   [不要:#编号|为什么]（待确认的、没用的）   [新记忆:标题|内容]
 //   最后写几句给你的话。建议存在 store.reviews [{ id, roleId, at, note, model, items: [{ op, ids, title, content, why, state, before, made }] }]
 import { store, uid, apiFor, modelFor, threadsOf } from "../store/index.js";
+import { isReferenceCard } from "./referenceLibrary.js";
 import { memoriesOf, memKind, isLive, accessOf, newMemory, setAccess, markObsolete, trashMemory, restoreMemory, purgeMemory, PIN_MAX } from "./memoryTags.js";
 
 export const reviewEvery = () => Number(store.settings.reviewEvery ?? 14); // 天；0 = 不自动整理
@@ -30,7 +31,7 @@ const byShort = (roleId, s) => {
 export function reviewDue(role) {
   const every = reviewEvery();
   if (!every) return false;
-  const cards = memoriesOf(role.id).filter(m => memKind(m) === "card" && m.status !== "deleted");
+  const cards = memoriesOf(role.id).filter(m => !isReferenceCard(m) && memKind(m) === "card" && m.status !== "deleted");
   if (cards.length < 6) return false;
   const last = role.lastReview || role.firstSeenReview || (role.firstSeenReview = Date.now()); // 第一次：从现在开始数
   return Date.now() - last >= every * DAY;
@@ -48,7 +49,7 @@ export async function runReview(role, { why = "auto" } = {}) {
     const { boardForAI } = await import("./board.js");
     const me = meName(role);
     const h = await healthOf(role, me);
-    const all = memoriesOf(role.id).filter(m => memKind(m) === "card");
+    const all = memoriesOf(role.id).filter(m => !isReferenceCard(m) && memKind(m) === "card");
     const ln = m => `- #${m.id.slice(0, 4)} [${m.date}] ${m.title}：${m.content.replace(/\n+/g, " ").slice(0, 400)}${m.usedAt ? `（上次用上：${new Date(m.usedAt).toLocaleDateString("zh-CN")}）` : "（还没用上过）"}`;
     const group = (label, list) => (list.length ? `## ${label}（${list.length} 张）\n${list.map(ln).join("\n")}` : "");
     const live = all.filter(isLive);

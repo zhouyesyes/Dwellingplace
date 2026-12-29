@@ -4,8 +4,8 @@ import { chatSummary, summaryOwner } from "./chatSummary.js";
 //   哪些房间快到整理的门槛了；每次大概带多少 token；最近自动想起了哪些卡片、ta翻过什么
 import { store, threadsOf, loadMessages } from "../store/index.js";
 import { memoriesOf, memKind, isLive, accessOf, memoryForAI, PIN_MAX } from "./memoryTags.js";
-import { boardForAI } from "./board.js";
-import { momentForAI } from "./moment.js";
+import { isReferenceCard } from "./referenceLibrary.js";
+import { presentContext } from "./presentContext.js";
 import { estTokens, sumTokens, chatTokens, tailFrom, AUTO } from "./budget.js";
 import { toks } from "./rank.js";
 
@@ -39,7 +39,7 @@ export async function healthOf(role, me) {
   const { pathOf, afterSummary, buildSystem, summaryForAI, autoAt } = await import("./chat.js");
   const { projects, loadTalk, talkAfterSum, talkAutoAt, ideaBox } = await import("./writing.js");
   const { rawSince, longChapterChars, imprEvery } = await import("./reading.js");
-  const all = memoriesOf(role.id);
+  const all = memoriesOf(role.id).filter(m => !isReferenceCard(m));
   const cards = all.filter(m => memKind(m) === "card");
   const live = cards.filter(isLive);
   const count = {
@@ -85,15 +85,13 @@ export async function healthOf(role, me) {
   // 每次聊天大概带多少（按字数估的）
   const system = buildSystem(role, []);
   const mem = memoryForAI(role, me);
-  const board = boardForAI(role);
-  const moment = momentForAI(role, me, { peek: true });
+  const moment = presentContext(role, me, { peek: true });
   const summary = mainThread ? summaryForAI(mainThread.t) : "";
   const rest = mainThread ? afterSummary(mainThread.t, mainThread.path) : [];
   const raw = sumTokens(rest.slice(tailFrom(rest, chatTokens())));
   const tokens = [
     { label: "系统提示（不算记忆）", n: Math.max(0, estTokens(system) - estTokens(mem)) },
-    { label: "全局记忆：常驻卡片、信等", n: Math.max(0, estTokens(mem) - estTokens(board)) },
-    { label: "板块记忆", n: estTokens(board) },
+    { label: "全局记忆：常驻卡片等", n: estTokens(mem) },
     { label: "此刻（最近 24 小时）", n: estTokens(moment) },
     { label: "聊天摘要", n: estTokens(summary) },
     { label: "摘要后面的聊天原文", n: raw },

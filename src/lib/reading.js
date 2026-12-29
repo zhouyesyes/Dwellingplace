@@ -25,7 +25,6 @@ export function readingForAI(role, who) {
   if (!store.books?.length) return "";
   return [
     `\n# 共读`,
-    `你和${who}有一个书架，一起读书。书架上有：${store.books.map(b => `《${b.title}》`).join("、")}。`,
     `想在书里给${who}留话时，在回复末尾另起一行写：[便利贴:书名|原文里的一小句（照抄几个字就行）|想说的话]，会变成一张便利贴，贴在那句话旁边。读到有感觉的地方再贴，不用每次都贴。`,
   ].join("\n");
 }

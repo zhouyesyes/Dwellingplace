@@ -35,6 +35,8 @@ import Sheet from "../components/Sheet.vue";
 import Icon from "../components/Icon.vue";
 import Avatar from "../components/Avatar.vue";
 import BigTextarea from "../components/BigTextarea.vue";
+import ReferenceLibrary from "../components/ReferenceLibrary.vue";
+import { isReferenceCard } from "../lib/referenceLibrary.js";
 import XinchaoDrawer from "../components/xinchao/XinchaoDrawer.vue";
 import { hasXinchao } from "../lib/xinchao.js";
 
@@ -72,7 +74,7 @@ watch([role, boxRevision], async ([r], _, invalidate) => {
   const list = await boxCards(r).catch(() => []);
   if (current) locked.value = list;
 }, { immediate: true });
-const all = computed(() => tab.value ? [...memoriesOf(tab.value), ...locked.value] : []);
+const all = computed(() => tab.value ? [...memoriesOf(tab.value).filter(m => !isLive(m) || !isReferenceCard(m)), ...locked.value] : []);
 const BUCKETS = {
   all: { label: "全部", test: m => isLive(m) && memKind(m) === "card", tip: "" },
   pinned: { label: "常驻", test: m => isLive(m) && accessOf(m) === "pinned", tip: `每次、每个房间都带着，最多 ${PIN_MAX} 张` },
@@ -206,7 +208,7 @@ async function sumNow() {
 // 临时带着的：附在新消息前面的【此刻】里，有的时候才有（只是看看，不会记成ta看过了）
 const RULES = {
   letters: { label: "信箱", rule: "你新寄的信，ta下一次聊天时读一次全文；ta寄的信你还没拆，就一直挂着，直到你拆开；24 小时里寄出、读过的信，一共最多 3 封，只带标题和第一句。上了锁的只告诉ta有几封。" },
-  read: { label: "共读：24 小时里读过的书", rule: "每本分开：书名、读到哪、ta最新的印象、24 小时里你们来往的划线和批注（每本最多 3 条）。超过 24 小时就不带了。读后感ta没看过的，看一次。" },
+  tide: { label: "日常与回应", rule: "最近一天的公共动态、待续和近期回应。预览不标记已读。" },
   self: { label: `ta自己记的（最多 ${MOMENT_MAX} 条）`, rule: "ta回复时写 [此刻:…] 记下的小事（心情、待会儿要做的），35 字以内，24 小时后自动忘。不想ta记着的可以点 × 删掉。" },
 };
 const now = ref(Date.now());
@@ -216,7 +218,7 @@ onUnmounted(() => clearInterval(tick));
 const moment = computed(() => {
   if (!role.value) return [];
   void now.value; void store.bookNotes?.length; void store.letters?.length; void store.moments?.length; // 这些变了重新算
-  return momentParts(role.value, meName(role.value), { peek: true }).map(p => ({ ...p, ...RULES[p.key] }));
+  return momentParts(role.value, meName(role.value), { peek: true, compact: true }).map(p => ({ ...p, ...RULES[p.key] }));
 });
 const selfMoments = computed(() => (void now.value, void store.moments?.length, role.value ? momentsOf(role.value.id) : []));
 // 板块记忆：长期的进展（在写的书、在读和读完的书、笔友），点一行能改
@@ -270,6 +272,7 @@ function newCard() {
   const now = Date.now();
   draft.value = { id: uid(), roleId: tab.value, title: "", content: "", img: null, date: todayYmd(), author: "me", ts: now, createdAt: now, updatedAt: now,
     status: "valid", access: bucket.value === "pinned" ? "pinned" : bucket.value === "archived" ? "archived" : "normal", source: { type: "manual", by: "me" }, tags: [], importance: 3, cat: "", _tags: "", _isNew: true };
+  if (view.value === "library") Object.assign(draft.value, { referenceKind: "manual", access: "archived" });
 }
 function editCard(m) {
   viewing.value = null;
@@ -331,6 +334,7 @@ function remove() {
 
     <div v-if="role" class="views">
       <button :class="{ on: view === 'timeline' }" @click="view = 'timeline'">Timeline</button>
+      <button :class="{ on: view === 'library' }" @click="view = 'library'">资料库</button>
       <button :class="{ on: view === 'drawers' }" @click="view = 'drawers'">Drawers</button>
       <button v-if="!solo(role)" :class="{ on: view === 'scene' }" @click="view = 'scene'">Scenes</button>
       <button class="more" :class="{ due: reviewWaiting }" aria-label="更多" @click="menuOpen = !menuOpen">⋯</button>
@@ -352,6 +356,7 @@ function remove() {
     <ReviewSheet v-if="role" :open="reviewOpen" :role="role" @close="reviewOpen = false" @view="m => { reviewOpen = false; viewing = m; }" />
     <MemoryHealth v-if="role" :open="healthOpen" :role="role" @close="healthOpen = false" @view="m => { healthOpen = false; viewing = m; }" />
 
+    <ReferenceLibrary v-if="role && view === 'library'" :key="role.id" :role="role" @edit="editCard" @create="newCard" />
     <SceneMemory v-if="role && view === 'scene'" :role="role" />
 
     <!-- 时间轴：记忆卡片按日期排成一条线，每个点是一只小章鱼（样子看这条记忆从哪来） -->
@@ -434,6 +439,7 @@ function remove() {
 
           </template>
           <template v-else-if="d.key === 'now'">
+      <button class="btn soft small" @click="showChat">查看完整「此刻」和聊天提示</button>
       <article v-for="x in moment" :key="x.key" class="sum tmp">
         <div class="meta"><span>{{ x.label }}</span><span :class="x.text ? 'on' : ''">{{ x.text ? "现在带着" : "现在没有" }}</span></div>
         <ul v-if="x.key === 'self' && selfMoments.length" class="moms">
@@ -533,7 +539,7 @@ function remove() {
     </Sheet>
 
     <!-- 编辑 -->
-    <Sheet :open="!!draft" :title="draft?._isNew ? '写一张记忆卡片' : '编辑记忆卡片'" @close="draft = null">
+    <Sheet :open="!!draft" :title="draft?.referenceKind ? '资料卡片' : draft?._isNew ? '写一张记忆卡片' : '编辑记忆卡片'" @close="draft = null">
       <template v-if="draft">
         <label class="field">
           <span>放进谁的抽屉</span>

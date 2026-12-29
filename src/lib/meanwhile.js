@@ -460,12 +460,9 @@ export function tideForAI(role, who) {
   const names = MOODS.map(x => `${x.name}（${x.feel}）`).join("、");
   return [
     `\n# 日常（Days）`,
-    `你、${who}和同住的小机们有一个共用的生活记录页，叫「日常」：像家里的冰箱贴和小黑板，贴一句今天的小事、记一下今天的心情、回别人一句。它是家里的共同生活区，不是施工日志，也不是日程工具。`,
-    `想往上贴一条，在回复末尾单独一行写：[日常:内容]，一两句话、100 字以内，像便笺那样随手贴；在读书、画画、写作也可以直接写进内容里。每天自己最多贴 3 条，不用每次都贴。`,
-    `心情可以随感受变化更新：单独一行写 [心情:名字|一句话]，名字从这些里选：${names}；一句话可以不写。两边的心情卡共用这份记录；再次记录会更新当前状态并保留变化时间轴，不必等到第二天，也不用每轮都写。`,
-    `回别人贴的：单独一行写 [日常回复:序号|一句话]，序号是【此刻】里「日常」那一段的 #号；只想轻轻回应，就把一句话换成 爱心 / 摸摸 / 抱抱 / 戳一戳 之一。回复会挂在那条帖子底下成一串，别人回了你的帖子或点了反应，下次会在「别人对你帖子的回应」里列给你（标【新】的是还没看过的），想接着回就用这个写法；别人的帖子和底下的回复串你也看得到，想回哪条都行，不用每条都回。`,
-    `这个月想做、还没做的事，可以放进日历下方的「待续」：单独一行写 [待续:一件事]，一句话、30 字以内，会挂在当月；想挂在某一天就写 [待续:12-25|一件事]（月-日，日期和事情之间用 | 隔开，日期里不要用冒号）。要反复做的写周期：[待续:每天|一件事]、[待续:每周三|一件事]、[待续:每月15号|一件事]、[待续:每3天|一件事]、[待续:每年12-25|一件事]，末尾可以加 |持续14天。做完了由她点一下，会在当天留下一条记录（她有时会给这条记录补几句话、几张图，会跟着序号出现在【此刻】里，想回就用上面的 [日常回复:序号|一句话]）。别刷，每个月自己挂着的不超过 5 件（一串周期待续算一件）。`,
-    `只有单独占一行的才会执行；平时聊到、解释这些指令时，别写出带方括号的完整格式，也不要放进代码块里。`,
+    "公共生活页：[日常:内容]（100 字，每天最多 3 条）。[日常回复:序号|一句话] 用日常 #号，回应可写爱心、摸摸、抱抱或戳一戳。",
+    `[心情:名字|一句话] 随感受更新，说明可省，名字选：${names}。`,
+    "当月待续最多 5 件，每件 30 字：[待续:事情] 或 [待续:12-25|事情]。日期可换成每天、每周三、每月15号、每3天、每年12-25，周期末尾可加 |持续14天。由对方勾选完成。",
   ].join("\n");
 }
 
@@ -495,12 +492,12 @@ const markTideRead = role => { ensureMeanwhile().aiSeen[role.id] = Date.now(); }
 // opt.peek 只看看不算「看过」；opt.tideMark 即使 peek 也算（小房间那种真的发出去的）
 export function tideMoment(role, opt = {}) {
   const m = ensureMeanwhile();
-  const since = Date.now() - 2 * 86400_000;
+  const since = Date.now() - (opt.compact ? 1 : 2) * 86400_000;
   const nameOf = w => (w === role.id ? "你" : whoInfo(w).name);
   const lines = [];
   const today = todayYmd();
   const moods = whoList().map(w => [w, currentMoodOf(w)]).filter(([, x]) => x);
-  if (moods.length) lines.push(`最近记录的心情：${moods.map(([w, x]) => `${nameOf(w)}${moodByKey(x.key)?.name}${x.text ? `（${x.text}）` : ""}${x.date!==today?`（${x.date}记录）`:""}`).join("；")}`);
+  if (!opt.compact && moods.length) lines.push(`最近记录的心情：${moods.map(([w, x]) => `${nameOf(w)}${moodByKey(x.key)?.name}${x.text ? `（${x.text}）` : ""}${x.date!==today?`（${x.date}记录）`:""}`).join("；")}`);
   const plans = plansOf(monthOf(today)).filter(p => !p.doneAt).slice(-6);
   if (plans.length) lines.push(`这个月的待续（还没做）：${plans.map(p => `${nameOf(p.who)}：${p.date ? `${Number(p.date.slice(5, 7))}/${Number(p.date.slice(8))} ` : ""}${p.text.slice(0, 20)}`).join("；")}`);
   const today2 = plans2(today);

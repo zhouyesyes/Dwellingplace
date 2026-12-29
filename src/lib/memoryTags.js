@@ -3,9 +3,9 @@ import { chatSummary } from "./chatSummary.js";
 //   [记忆:类别|标题|内容]（类别可以不写；以前的 [记忆:标题|内容] 照样认）
 //   [改记忆:#ab12|新的内容]   或   [改记忆:#ab12|新标题|新的内容]
 import { selfMemoForAI } from "./selfMemo.js";
-import { orientationForAI } from "./roleOrientation.js";
-import { momentParts } from "./moment.js";
-import { boardForAI, boardRule } from "./board.js";
+import { presentContext, previousChat } from "./presentContext.js";
+import { isReferenceCard } from "./referenceLibrary.js";
+import { boardRule } from "./board.js";
 import { tail, sceneChatTokens } from "./budget.js";
 import { store, uid, loadMessages } from "../store/index.js";
 import { todayYmd } from "./dates.js";
@@ -43,7 +43,7 @@ export function newMemory(role, { title, content, status = "valid", access = "no
   return m;
 }
 const touch = m => { m.updatedAt = m.ts = Date.now(); };
-export const pinnedOf = roleId => memoriesOf(roleId).filter(m => isLive(m) && accessOf(m) === "pinned");
+export const pinnedOf = roleId => memoriesOf(roleId).filter(m => !isReferenceCard(m) && isLive(m) && accessOf(m) === "pinned");
 // 换使用方式；常驻满了不挤掉旧的，返回一句提示
 export function setAccess(m, access) {
   if (access === "pinned" && accessOf(m) !== "pinned" && pinnedOf(m.roleId).length >= PIN_MAX) return `常驻已经有 ${PIN_MAX} 张了，先把不那么要紧的移回普通再来`;
@@ -89,7 +89,7 @@ export function recallCards(roleId, text, n = recallCount(), { exclude = [] } = 
   if (!q.size) return [];
   const scored = [];
   for (const m of memoriesOf(roleId)) {
-    if (m.orientationCard || !isLive(m) || accessOf(m) !== "normal" || memKind(m) !== "card" || exclude.includes(m.id)) continue;
+    if (isReferenceCard(m) || !isLive(m) || accessOf(m) !== "normal" || memKind(m) !== "card" || exclude.includes(m.id)) continue;
     const g = grams(`${m.title} ${m.content}`);
     let hit = 0;
     for (const x of q) if (g.has(x)) hit++;
@@ -105,9 +105,9 @@ export function markUsed(list) {
   for (const m of list) { m.usedAt = now; m.useCount = (m.useCount || 0) + 1; }
 }
 // 附在【此刻】里的：这次自动想起来的几张（记一笔，记忆库里能看到最近想起了什么、因为哪句话）
-export function recalledForAI(role, text) {
+export function recalledForAI(role, text, { peek = false } = {}) {
   const list = recallCards(role.id, text);
-  if (list.length) {
+  if (list.length && !peek) {
     markUsed(list);
     store.recallLog ??= [];
     store.recallLog.unshift({ roleId: role.id, ts: Date.now(), q: String(text).slice(0, 60), ids: list.map(m => m.id) });
@@ -132,7 +132,7 @@ export const suggestRule = me => `另外：如果这些里面有值得单独长�
 export const EDIT_SUGGEST_RE = /\[候选改记忆[:：]([^\]]{2,900})\]/g;
 const cardLine = m => `#${m.id.slice(0, 4)}${m.cat ? `[${m.cat}]` : ""} ${m.title}：${(m.content || "").replace(/\s+/g, " ").slice(0, 50)}`;
 export function roomSuggestRule(role, me, { not = "书里的内容", max = 3 } = {}) {
-  const cards = memoriesOf(role.id).filter(m => memKind(m) === "card" && !m.editOf && ["valid", "pending"].includes(m.status || "valid")).slice(0, 80);
+  const cards = memoriesOf(role.id).filter(m => !isReferenceCard(m) && memKind(m) === "card" && !m.editOf && ["valid", "pending"].includes(m.status || "valid")).slice(0, 80);
   return [
     `另外：想一想这段里有没有关于${me}本人、值得长久记住的事（喜好、经历、约定、重要的时刻；${not}和这次具体做了什么不算）。先对照你已有的记忆卡片（列在下面）：`,
     `- 已经记过的，别再写；`,
@@ -177,12 +177,9 @@ const line = (m, n = 300) => `- #${m.id.slice(0, 4)} [${m.date}] ${m.title}：${
 // 普通记忆不全放：每次按你说的话自动想起几张，附在【此刻】里（见 recalledForAI）。醒来的时候没有「你说的话」，就多带几张最近的
 export function memoryForAI(role, meName, { wake = false } = {}) {
   // 定位卡按本次线程另行即时提供，不把主聊天的旧模型快照重复塞进常驻。
-  const all = memoriesOf(role.id).filter(m=>isLive(m) && !m.orientationCard);
+  const all = memoriesOf(role.id).filter(m=>isLive(m) && !isReferenceCard(m));
   const pinned = all.filter(m => memKind(m) === "card" && accessOf(m) === "pinned");
   const recent = wake ? all.filter(m => memKind(m) === "card" && accessOf(m) === "normal").slice(0, 10) : [];
-  const writes = all.filter(m => memKind(m) === "write" && accessOf(m) !== "archived").slice(0, 6);
-  const letters = lettersLog(role, meName);
-  const board = boardForAI(role);
   return [
     `\n# 你的记忆库（全局记忆）`,
     `这是你和${meName}之间的记忆，所有对话共用。聊天时自然地记得这些事，不用刻意复述。`,
@@ -190,9 +187,6 @@ export function memoryForAI(role, meName, { wake = false } = {}) {
     pinned.length ? pinned.map(m => line(m)).join("\n") : "（还没有常驻的卡片）",
     recent.length ? `## 最近的记忆卡片\n${recent.map(m => line(m)).join("\n")}` : "",
     `其他记忆卡片平时不全放在这里：每次会按${meName}说的话，自动想起有关的几张，附在【此刻】里；想不起来就「翻记忆」。`,
-    board ? `## 板块记忆（在写的书、在读和读完的书、笔友：长期的进展，一直记着）\n${board}` : "",
-    letters ? `## 你们来往的信（只记了标题和开头）\n${letters}` : "",
-    writes.length ? `## 共写：你们在写的书（你自己记的总结）\n${writes.map(m => line(m, 300)).join("\n")}` : "",
     `如果这次聊天里有值得长久记住的事（关于${meName}的喜好、经历、约定、重要的时刻），可以在回复末尾另起一行写：[记忆:类别|标题|内容]，类别从这几个里选一个：${CAT_HINT}`,
     `需要更新某张卡片时写：[改记忆:#编号|新的内容]（也可以 [改记忆:#编号|新标题|新的内容]）。能直接改的就改原卡，别留两张互相矛盾的。`,
     `某张卡片说的事已经不成立了（比如病好了、搬家了），写 [过时记忆:#编号]，它会留作历史，不再当成现在的事。不常用了但还成立的写 [归档记忆:#编号]；特别要紧、想一直记着的写 [常驻记忆:#编号]（最多 ${PIN_MAX} 张）。`,
@@ -204,32 +198,29 @@ export function memoryForAI(role, meName, { wake = false } = {}) {
 // 共读、共写这些场景里：场景自己的记忆放前面，这份全局记忆放在后面——
 // 记忆卡片、最近聊天的摘要、主聊天里最近的消息（最近约 6 千 token，记忆设置里调），这样ta在哪都还是同一个ta
 export async function globalMemoryForScene(role, meName, { skip, query = "" } = {}) {
-  const all = memoriesOf(role.id).filter(m=>isLive(m) && !m.orientationCard);
+  const all = memoriesOf(role.id).filter(m=>isLive(m) && !isReferenceCard(m));
   const pinned = all.filter(m => memKind(m) === "card" && accessOf(m) === "pinned");
   const cards = [...pinned, ...recallCards(role.id, query, recallCount(), { exclude: pinned.map(m => m.id) })];
-  const writes = skip === "write" ? [] : all.filter(m => memKind(m) === "write" && accessOf(m) !== "archived").slice(0, 3);
-  const thread = [...(store.threads || [])].filter(t => t.roleId === role.id && !t.mail).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+  let previous;
+  const thread = [...(store.threads || [])].filter(t => t.roleId === role.id && !t.mail && !t.group && !t.studio).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
   let recent = "";
   if (thread) {
     const { pathOf, afterSummary, visibleText, splitBubbles } = await import("./chat.js");
-    const path = afterSummary(thread, pathOf(thread, await loadMessages(thread.id)).filter(m => m.from !== "event" && !m.pending && !m.error));
+    const messages = pathOf(thread, await loadMessages(thread.id)).filter(m => m.from !== "event" && !m.pending && !m.error);
+    previous = previousChat(messages, false);
+    const path = afterSummary(thread, messages);
     recent = tail(path, sceneChatTokens()).map(m => {
       const t = m.from === "user" ? m.text || (m.share ? shareLines(m.share) : m.attachments?.length ? "[图片/文件]" : "") : splitBubbles(visibleText(m.text)).join(" ");
       return t ? `${m.from === "user" ? meName : "你"}：${t.length > 300 ? t.slice(0, 300) + "…" : t}` : "";
     }).filter(Boolean).join("\n");
   }
   const summary = chatSummary(thread || { roleId: role.id });
-  const board = boardForAI(role, { skip });
-  const moment = momentParts(role, meName, { peek: true, brief: true }).filter(p => p.text).map(p => `【${p.title}】\n${p.text}`).join("\n");
   const parts = [
-    orientationForAI(role, null, {apiOnly:true}),
-    selfMemoForAI(role),
+    "【此刻】\n" + presentContext(role, meName, { thread, previous, brief: true }),
+    selfMemoForAI(role, false),
     cards.length ? `记忆卡片（常驻的，和这次可能相关的）：\n${cards.map(m => line(m, 160)).join("\n")}` : "",
-    board ? `板块记忆（长期的进展）：\n${board}` : "",
-    moment ? `最近 24 小时（【此刻】）：\n${moment}` : "",
     summary?.text ? `所有聊天窗口共用的摘要记忆：\n${summary.text}` : "",
     recent ? `平时聊天里最近说的（最近的在最后）：\n${recent}` : "",
-    writes.length ? `共写的总结：\n${writes.map(m => line(m, 160)).join("\n")}` : "",
   ].filter(Boolean);
   return parts.length ? `\n# 全局记忆（平时的你记得的，放在这里供参考）\n${parts.join("\n\n")}` : "";
 }
@@ -249,7 +240,7 @@ export function applyMemoryTags(role, text) {
       return "";
     }
     const id = parts[0].replace(/^#/, "");
-    const m = id && store.memories.find(x => x.roleId === role.id && x.id.startsWith(id) && x.status !== "deleted");
+    const m = id && store.memories.find(x => x.roleId === role.id && x.id.startsWith(id) && !isReferenceCard(x) && x.status !== "deleted");
     if (!m) return "";
     if (op === "改记忆") {
       const rest = parts.slice(1);
@@ -277,7 +268,7 @@ export function applyMemoryTags(role, text) {
 // ---------- 给旧卡片分类 ----------
 // 还没有类别的记忆卡片：交给ta自己，一次 30 张，每张回一个类别。onStep(已分, 总共) 报进度
 export async function classifyMemories(role, onStep = () => {}) {
-  const todo = memoriesOf(role.id).filter(m => memKind(m) === "card" && m.status !== "deleted" && !m.cat);
+  const todo = memoriesOf(role.id).filter(m => !isReferenceCard(m) && memKind(m) === "card" && m.status !== "deleted" && !m.cat);
   const { oneShot } = await import("./chat.js");
   let done = 0;
   for (let i = 0; i < todo.length; i += 30) {

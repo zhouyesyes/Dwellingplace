@@ -7,6 +7,7 @@ import { lettersOf } from "./letters.js";
 import { exactRank, bm25Rank, fuse, parseWhen, parseKinds, KINDS } from "./rank.js";
 import { favoriteContent } from "./favoritePages.mjs";
 import { ensurePetReference, petReferenceQuery, petReferenceImageParts } from "./petReference.js";
+import { isLibraryQuery, lookupLibrary } from "./referenceLibrary.js";
 import { avatarReferenceQuery, recallAvatarReferences } from "./avatarReference.js";
 import { shareLines } from "./share.js";
 
@@ -127,6 +128,13 @@ export function hitLine(d, q, me, role) {
 // 给ta看的结果
 export async function recallForAI(role, raw, me, { skip } = {}) {
   const avatarScope=parseRecall(raw);
+  if (isLibraryQuery(avatarScope.q) && !avatarScope.when && !avatarScope.kinds) {
+    const result = await lookupLibrary(role, avatarScope.q);
+    store.searchLog ??= [];
+    store.searchLog.unshift({ roleId: role.id, ts: Date.now(), q: raw.slice(0, 60), count: result.count, ids: [] });
+    store.searchLog.splice(50);
+    return result;
+  }
   if(avatarReferenceQuery(avatarScope.q,role) && (!avatarScope.kinds || avatarScope.kinds.has('card'))) {
     // 头像资料保存当前版本，不能把现图冒充某个过去时间的头像。
     const result=avatarScope.when?{count:0,text:'头像资料只保存当前版本，不能按过去的时间取图；这次没有附图。',parts:[],cards:[]}:await recallAvatarReferences(role,avatarScope.q);

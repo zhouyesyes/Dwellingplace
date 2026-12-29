@@ -2,6 +2,7 @@
 // 试试翻记忆：和ta用 [翻记忆:关键词|范围|时间] 时一模一样，看看ta会翻到什么
 import { ref } from "vue";
 import { searchAll, hitLine } from "../../lib/recall.js";
+import { isLibraryQuery, lookupLibrary } from "../../lib/referenceLibrary.js";
 import { KINDS } from "../../lib/rank.js";
 import { meName } from "../../lib/chat.js";
 import Sheet from "../Sheet.vue";
@@ -20,6 +21,11 @@ async function go() {
   const t0 = performance.now();
   try {
     const raw = [q.value.trim(), kind.value, when.value.trim()].join("|").replace(/\|+$/, "");
+    if (isLibraryQuery(raw)) {
+      const result = await lookupLibrary(props.role, raw);
+      res.value = { raw, library: true, lines: [], text: result.text, count: result.count };
+      return;
+    }
     const me = meName(props.role);
     const r = await searchAll(props.role, raw, me);
     res.value = { raw, ms: Math.round(performance.now() - t0), pool: r.pool, lines: r.hits.map(d => ({ kind: KINDS[d.kind], text: hitLine(d, r.q, me, props.role).replace(/^· /, "") })) };
@@ -41,9 +47,10 @@ async function go() {
       </div>
       <button class="btn" :disabled="busy" @click="go">{{ busy ? "在翻……" : "翻一翻" }}</button>
       <template v-if="res">
-        <p class="meta">ta写的是 [翻记忆:{{ res.raw }}] · 在 {{ res.pool }} 条里找 · 用了 {{ res.ms }} 毫秒 · 找到 {{ res.lines.length }} 条（排在前面的更相关）</p>
+        <p v-if="res.library" style="white-space: pre-wrap">资料库 · {{ res.count }} 条<br>{{ res.text }}</p>
+        <p v-else class="meta">ta写的是 [翻记忆:{{ res.raw }}] · 在 {{ res.pool }} 条里找 · 用了 {{ res.ms }} 毫秒 · 找到 {{ res.lines.length }} 条（排在前面的更相关）</p>
         <article v-for="(x, i) in res.lines" :key="i" class="hit"><small>{{ i + 1 }} · {{ x.kind }}</small><p>{{ x.text }}</p></article>
-        <p v-if="!res.lines.length" class="meta">没找到。换个说法、放宽范围试试。</p>
+        <p v-if="!res.library && !res.lines.length" class="meta">没找到。换个说法、放宽范围试试。</p>
       </template>
       <p class="note">两路一起找：所有关键词都原样出现的（精确），和拆成小块后最像的（BM25，说法不一样也能找到）；再按两边各排第几合起来（RRF），常驻、重要、最近一个月的稍微靠前，已过时的靠后。范围和时间是先划好去哪找。</p>
     </div>

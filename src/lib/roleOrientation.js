@@ -1,6 +1,6 @@
 // 此刻定位：基础信息来自实际配置，定位文字由她填写；短期小事仍用原24小时此刻。
 import { watch } from 'vue';
-import { store, latestThreadOf, modelFor } from '../store/index.js';
+import { store, latestThreadOf, modelFor, replySettingsFor } from '../store/index.js';
 import { codexBase } from './codexJobs.js';
 import { petForThread } from './pet.js';
 import { referenceOf } from './petReference.js';
@@ -13,7 +13,7 @@ export function orientationThread(role) {
  return store.threads.find(t=>t.id===role?.lastThreadId && t.roleId===role.id && !t.mail && !t.studio) || latestThreadOf(role?.id);
 }
 export function orientationFacts(role, thread=undefined, {apiOnly=false}={}) {
- const t=thread===undefined?orientationThread(role):thread;
+ const t=replySettingsFor(thread ?? orientationThread(role),role);
  const cli=!apiOnly && t && !t.group && !t.mail && !t.studio && ['codex','dsh'].includes(t.replyBackend);
  const mode=cli ? t.replyBackend==='codex'?'CLI · Codex':'CLI · DSH' : 'Chat';
  const reported=t?.codexModel;

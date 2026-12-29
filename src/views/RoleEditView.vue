@@ -178,6 +178,8 @@ async function remove() {
         <label v-if="form.avatars.length >= 2" class="switch-row"><span>让ta自己换头像<small class="sub-note">最多 6 小时换一次</small></span><input v-model="form.avatarAuto" type="checkbox" /></label>
       </div>
 
+      <label class="field"><span>昵称</span><input v-model.trim="form.nickname" class="input" maxlength="30" placeholder="小机的昵称（选填）" /></label>
+      <label class="field"><span>初次相遇</span><input v-model="form.metDate" class="input" type="date" /></label>
       <label class="field"><span>名字</span><input v-model="form.name" class="input" placeholder="例如：小机" /></label>
 
       <label class="field">
@@ -212,6 +214,8 @@ async function remove() {
           <input v-model.trim="form.me.name" class="input" placeholder="例如：存在" />
         </label>
       </div>
+      <label class="field"><span>我的名字</span><input v-model.trim="form.me.displayName" class="input" maxlength="30" :placeholder="store.profile.userName || '选填，仅给这位小机看'" /></label>
+      <label class="field"><span>我的形象</span><input v-model.trim="form.me.figure" class="input" maxlength="120" placeholder="给这位小机看的形象描述" /></label>
     </div>
 
     <div class="section-label">我是谁 · 说话的样子</div>

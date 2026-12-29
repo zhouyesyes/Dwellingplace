@@ -57,7 +57,8 @@ onBeforeUnmount(() => { clearInterval(clock); clearTimeout(wander); clearTimeout
  <section class="pet-portrait" :aria-label="role.name + '的桌宠和此刻状态'">
   <header class="portrait-heading"><span>LITTLE WORLD</span><small>STATUS</small></header>
   <article class="portrait-profile">
-   <header class="profile-identity"><div><h3>{{ orientation.name }}</h3><p v-if="role.signature" class="profile-signature">{{ role.signature }}</p></div><span v-if="kind">{{ kindName }}</span></header>
+   <header class="profile-identity"><div><h3>{{ orientation.name }}</h3><small v-if="role.nickname">{{ role.nickname }}</small>
+    <input v-model="role.signature" class="profile-signature" aria-label="个性签名" placeholder="添加个性签名" maxlength="20" @change="role.sigUpdatedAt = Date.now()" /></div><span v-if="kind">{{ kindName }}</span></header>
    <div v-if="kind" ref="stage" class="portrait-stage" :class="{ winter:holiday }">
     <i class="pixel-spark spark-one" aria-hidden="true"/><i class="pixel-spark spark-two" aria-hidden="true"/>
     <div class="portrait-character" :class="{ wandering:state==='walk' && animated }" :style="{'--body-shift':kind==='crab'?'-39px':'-30px'}" role="img" :aria-label="kindName + (holiday ? '戴着圣诞帽和围巾' : '的日常形象')"><PixelPet :key="kind" :kind="kind" :state="state" :scale="6" :paused="!animated" @done="clearPreview"/></div>
@@ -79,8 +80,9 @@ onBeforeUnmount(() => { clearInterval(clock); clearTimeout(wander); clearTimeout
 .portrait-profile {border:1px solid var(--shell-line);border-radius:16px;background:color-mix(in srgb,var(--card) 82%,var(--shell-paper));overflow:hidden;}
 .profile-identity {display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 16px 0;}
 .profile-identity h3 {margin:0;font-size:15px;font-weight:500;overflow-wrap:anywhere;}
-.profile-identity > div {min-width:0;}
-.profile-identity p {margin:6px 0 0;font-size:10px;line-height:1.7;color:var(--shell-muted);overflow-wrap:anywhere;white-space:pre-wrap;}
+.profile-identity > div {min-width:0;flex:1;padding-bottom:10px;}
+.profile-signature {display:block;width:100%;background:transparent;border:0;padding:0;font:inherit;}
+.profile-identity small, .profile-signature {margin:6px 0 0;font-size:12px;line-height:1.7;color:var(--shell-muted);overflow-wrap:anywhere;white-space:pre-wrap;}
 .profile-identity > span {padding-top:3px;flex:none;font-size:9px;color:var(--shell-muted);}
 .portrait-stage {position:relative;display:flex;justify-content:center;align-items:flex-end;height:154px;padding-bottom:12px;overflow:hidden;}
 .profile-model {display:flex;align-items:baseline;gap:10px;padding:11px 15px 13px;border-top:1px solid var(--shell-line);}
