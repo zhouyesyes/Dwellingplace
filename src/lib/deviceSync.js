@@ -2,7 +2,7 @@
 import { reactive } from 'vue';
 import { get, set, del } from 'idb-keyval';
 
-export const binding = reactive({ device: null, server: '', devices: [], code: '', expiresAt: 0, error: '' });
+export const binding = reactive({ username: '', device: null, server: '', devices: [], code: '', expiresAt: 0, error: '' });
 const secureOrigin = value => {
   const u = new URL(value);
   if (u.username || u.password || u.search || u.hash || !['', '/'].includes(u.pathname)) throw new Error('服务器只填写公开域名，不带口令或路径');
@@ -39,6 +39,7 @@ export async function discoverSync(origin) {
   return `${base}/sync`;
 }
 export function showBinding(conf) {
+  binding.username = '';
   binding.device = conf?.device ? { id: conf.device.id, name: conf.device.name } : null;
   binding.server = conf?.url ? new URL(conf.url).origin : '';
 }
@@ -76,8 +77,18 @@ async function deviceRequest(path, options = {}) {
   if (!conf?.device?.token) throw new Error('先绑定这台设备');
   return request(`${conf.url}${path}`, { ...options, token: conf.device.token });
 }
+export async function saveAccount(username, password, current) {
+  const result = await deviceRequest('/account', { method: 'POST', body: { username, password, current } });
+  binding.username = result.username;
+}
+export async function loginAccount(username, password, name, origin) {
+  const url = await discoverSync(origin);
+  const result = await request(url + '/login', { method: 'POST', body: { username, password, name } });
+  return storeCredential(url, result);
+}
 export async function listDevices() {
   const result = await deviceRequest('/devices');
+  binding.username = result.username || '';
   binding.devices = result.devices;
   // 别的设备改了这台的名字：跟着更新
   const me = result.devices.find(d => d.id === binding.device?.id);

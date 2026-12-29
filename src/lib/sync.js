@@ -22,11 +22,11 @@ import { onLocalChange, isLocalKey, notifyRemoteChange } from "./kv.js";
 import { store, applyRemoteMeta, messageCache, flushStore, hasPendingMeta, flushMessages, hasPendingMessages } from "../store/index.js";
 import { generating } from "./chat.js";
 import { serverBase } from "./server.js";
-import { migrateLegacy, redeemCode, showBinding } from "./deviceSync.js";
+import { migrateLegacy, redeemCode, loginAccount, showBinding } from "./deviceSync.js";
 import { mergeNote } from "./notes.js";
 import { splitMeta, joinMeta, countMeta, lazyPart, sectionKey, sectionName } from "./syncSections.js";
 
-export const syncState = reactive({ on: false, url: "", busy: false, lastAt: 0, error: "", pending: 0, revoked: false, updated: false, deferred: false });
+export const syncState = reactive({ progress: null, on: false, url: "", busy: false, lastAt: 0, error: "", pending: 0, revoked: false, updated: false, deferred: false });
 
 let credential = "";
 let known = {};
@@ -169,6 +169,27 @@ async function fetchItem(k) {
   return { rev, val };
 }
 
+// 只并发下载，合并、冲突检查和版本推进仍按原顺序。大文件单独取，限制手机内存占用。
+async function* downloads(items, needed = () => true) {
+  for (let i = 0; i < items.length;) {
+    const group = [];
+    do {
+      const item = items[i];
+      if (group.length && item.size > 4 * 1024 * 1024) break;
+      group.push(item);
+      i++;
+    } while (i < items.length && group.length < 4 && (group[0].size || 0) <= 4 * 1024 * 1024);
+    const results = group.map(it => needed(it)
+      ? fetchItem(it.k).catch(error => ({ error }))
+      : null);
+    for (let n = 0; n < group.length; n++) {
+      const result = await results[n];
+      if (result?.error) throw result.error;
+      yield [group[n], result];
+    }
+  }
+}
+
 // ---------- 按板块存 meta ----------
 // 字段顺序不同不算不同
 const sameMeta = (a, b) => isObj(a) && isObj(b) && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => k in b && same(a[k], b[k]));
@@ -302,8 +323,8 @@ async function migrateSections() {
     let parts = splitMeta(local);
     if (!sameMeta(joinMeta(parts), local)) throw new Error("迁移核对没过：拆开再拼回来和原来不一样，已停下");
     // 服务器上已有的板块（别的设备先迁了）：也合进来
-    for (const it of all.filter(x => x.k.startsWith("meta:"))) {
-      const name = sectionName(it.k), { rev, val } = await fetchItem(it.k);
+    for await (const [it, { rev, val }] of downloads(all.filter(x => x.k.startsWith("meta:")))) {
+      const name = sectionName(it.k);
       if (val === undefined) continue;
       parts[name] = parts[name] === undefined ? val : merge3(undefined, parts[name], val);
       known[it.k] = stampSec(name, rev, metaHash(val), val);
@@ -327,8 +348,7 @@ async function migrateSections() {
     // 逐项核对：服务器上每个板块取回来，和本机逐个字段数量、内容都要一致
     const back = {}, now = await idbGet("meta"), expect = splitMeta(now);
     if ((edits.get("meta") || 0) !== generation) throw Object.assign(new Error("迁移时本机又有改动，稍后再试"), { retry: true });
-    for (const name of Object.keys(expect)) {
-      const { val } = await fetchItem(sectionKey(name));
+    for await (const [{ name }, { val }] of downloads(Object.keys(expect).map(name => ({ name, k: sectionKey(name) })))) {
       back[name] = val;
       if (!same(val, expect[name])) throw new Error(`迁移核对没过：「${name}」和本机不一致，已停下（旧数据没动）`);
     }
@@ -399,7 +419,17 @@ async function pull() {
   if (!r.ok) throw new Error(`同步失败（${r.status}）`);
   const j = await r.json();
   let stopped = false;
-  for (const it of j.items) {
+  const needed = it => !it.del && !it.k.startsWith("meta:") && it.k !== "meta" &&
+    it.rev > (known[it.k]?.rev || 0) && !dirty.has(it.k) && !busyKey(it.k);
+  const progress = syncState.progress = reactive({ done: 0, total: j.items.length });
+  for await (const [it, downloaded] of downloads(j.items, needed)) {
+    // 每完成一批就保存断点；中断后不必重下前面全部附件。
+    if (progress.done && progress.done % 32 === 0) {
+      await saveKnown();
+      await idbSet("sync:seq", seq);
+    }
+    progress.done++;
+
     if (it.k.startsWith("meta:") && !sectionMode) { seq = it.rev; continue; } // 还没迁移：板块等迁移时一起取
     if (it.k.startsWith("meta:")) {
       if (it.rev <= (known[it.k]?.rev || 0)) { seq = it.rev; continue; }
@@ -418,7 +448,7 @@ async function pull() {
       if (!await applyLocal(it.k, undefined, generation)) { stopped = true; break; }
       known[it.k] = { rev: it.rev, h: "del" };
     } else {
-      const { rev, val } = await fetchItem(it.k);
+      const { rev, val } = downloaded || await fetchItem(it.k);
       // 下载期间有本地编辑：交给带版本号的上传去合并，不能覆盖。
       if (dirty.has(it.k) || (edits.get(it.k) || 0) !== generation || busyKey(it.k)) { stopped = true; break; }
       if (val !== undefined) {
@@ -432,8 +462,9 @@ async function pull() {
   }
   if (!stopped) seq = Math.max(seq, j.seq);
   syncState.deferred = stopped;
-  await idbSet("sync:seq", seq);
   await saveKnown();
+  await idbSet("sync:seq", seq);
+  syncState.progress = null;
 }
 
 // 一轮：先取，再交
@@ -468,6 +499,7 @@ export function syncNow(force = false) {
     } finally {
       try { await saveKnown(); await saveDirty(); }
       catch (e) { syncState.error = e.message || String(e); }
+      syncState.progress = null;
       syncState.busy = false;
       running = null;
       clearTimeout(lazyTimer);
@@ -625,12 +657,22 @@ for (const event of ["online", "pageshow", "focus"]) addEventListener(event, res
 document.addEventListener("visibilitychange", () => { if (!syncState.on) resumeSync(); });
 
 // 新设备第一次连接保留所有本地内容，无基线地合并云端，绝不清库或强制覆盖。
-export async function bindDevice(code, name, origin) {
+export function bindDevice(code, name, origin) {
+  return connectDevice(() => redeemCode(code, name, origin));
+}
+export function signInDevice(username, password, name, origin) {
+  return connectDevice(() => loginAccount(username, password, name, origin));
+}
+async function connectDevice(connect) {
+  if (starting) await starting;
+  const wasOn = syncState.on;
   syncState.on = false;
   if (running) await running;
   await flushStore(); await flushMessages();
   const previous = await idbGet("sync:conf");
-  const conf = await redeemCode(code, name, origin);
+  let conf;
+  try { conf = await connect(); }
+  catch (e) { syncState.on = wasOn; throw e; }
   // 同一服务器的凭证更换不重置合并基线。
   if (!previous || new URL(previous.url).origin !== new URL(conf.url).origin) {
     await idbSet("sync:seq", 0); await idbSet("sync:known", {});

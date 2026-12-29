@@ -50,7 +50,7 @@ export async function handleSync(req, res, rest, query, CORS, authorize) {
     const ix = load();
     if (rest === "/changes" && req.method === "GET") {
       const since = Number(query.get("since")) || 0;
-      const items = Object.entries(ix.items).filter(([, v]) => v.rev > since).map(([k, v]) => ({ k, rev: v.rev, ...(v.del ? { del: true } : {}) })).sort((a, b) => a.rev - b.rev);
+      const items = Object.entries(ix.items).filter(([, v]) => v.rev > since).map(([k, v]) => ({ k, rev: v.rev, ...(v.del ? { del: true } : { size: v.size }) })).sort((a, b) => a.rev - b.rev);
       return send(200, { seq: ix.seq, items });
     }
     if (rest !== "/item") return send(404, { error: { message: "没有这个地址" } });

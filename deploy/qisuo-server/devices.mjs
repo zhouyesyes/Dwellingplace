@@ -1,9 +1,16 @@
 // 个人设备共用原有的一份同步数据；凭证、绑定码只在本机鉴权账本里记摘要。
 import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { randomBytes, randomUUID, createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID, createHash, createHmac, timingSafeEqual, scrypt } from 'node:crypto';
+import { promisify } from 'node:util';
 import { handleSync } from './sync.mjs';
 
+// 只在登录或修改密码时计算。限制并行量，避免小服务器同时分配多份内存。
+const derive = promisify(scrypt);
+async function verifier(password, salt) {
+  const key = await derive(password, salt, 32, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 });
+  return key.toString('hex');
+}
 const hash = s => createHash('sha256').update(s).digest('hex');
 const same = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
@@ -12,7 +19,7 @@ const CODE_TTL = 5 * 60_000, WINDOW = 10 * 60_000;
 
 export function createDeviceSync({ dir = process.env.DATA_DIR || '/app/data', masterMatches, now = Date.now, sync = handleSync } = {}) {
   const file = join(dir, 'sync-devices.json');
-  let state;
+  let state, checking = false;
   const load = () => {
     if (state) return state;
     try {
@@ -103,8 +110,46 @@ export function createDeviceSync({ dir = process.env.DATA_DIR || '/app/data', ma
           entry.usedBy = result.device.id; save();
           return send(200, result);
         }
+        if ((path === '/account' || path === '/login') && req.method === 'POST') {
+          const setup = path === '/account';
+          if (setup) authenticate(req);
+          const body = await bodyOf(req);
+          const username = typeof body?.username === 'string' ? body.username.trim() : '';
+          const password = body?.password;
+          if (!username || username.length > 64 || /[\x00-\x1f]/.test(username) ||
+              typeof password !== 'string' || password.length < 12 || password.length > 128 || !password.trim())
+            fail(400, '请输入账号和 12～128 位密码');
+          if (checking) fail(429, '正在验证，请稍后再试');
+          const account = load().account;
+          if (setup) authenticate(req);
+          limited(setup ? 'account:change' : 'account:login', 10);
+          checking = true;
+          try {
+            if (!setup) {
+              if (!account) fail(401, '账号或密码不正确');
+              const digest = await verifier(password, account.salt);
+              if (!same(digest, account.digest) || account.username !== username || load().account !== account)
+                fail(401, '账号或密码不正确');
+              // 每次登录签发独立设备凭证，之后仍可单独撤销。
+              const result = issue({ name: body.name, nonce: randomBytes(32).toString('base64url') });
+              save();
+              return send(200, result);
+            }
+            if (account) {
+              if (typeof body.current !== 'string' || !same(await verifier(body.current, account.salt), account.digest))
+                fail(403, '当前密码不正确');
+            }
+            const salt = randomBytes(16).toString('hex');
+            const digest = await verifier(password, salt);
+            authenticate(req);
+            if (load().account !== account) fail(409, '账号已变化，请刷新后重试');
+            load().account = { username, salt, digest };
+            save();
+            return send(200, { username });
+          } finally { checking = false; }
+        }
         const device = authenticate(req);
-        if (path === '/devices' && req.method === 'GET') return send(200, { current: device.id, devices: load().devices.map(publicDevice) });
+        if (path === '/devices' && req.method === 'GET') return send(200, { current: device.id, username: load().account?.username || '', devices: load().devices.map(publicDevice) });
         if (path === '/codes' && req.method === 'POST') {
           limited(`issue:${device.id}`, 5);
           const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

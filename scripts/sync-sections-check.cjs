@@ -45,12 +45,14 @@ const mkMeta = () => ({
   const server = name => JSON.parse(items.get('meta:' + name).body);
   const serverMeta = () => Object.assign({}, ...[...items].filter(([k, v]) => k.startsWith('meta:') && !v.del).map(([, v]) => JSON.parse(v.body)));
 
+  // 头像和定位等系统卡会在启动时自动生成，逐张核对原有用户记忆。
+  const userIds = data => data.memories.filter(m => m.source?.by !== 'system').map(m => m.id).sort();
   // 1. 迁移：带笔记的旧数据，迁移后各板块数量一致，旧的整份原样留着，本机有备份
   const n1 = await device(NEW, true);
   await until(() => items.has('meta:notes') && items.has('meta:memories'), '迁移');
   await sync(n1);
   const sm = serverMeta();
-  assert.equal(sm.bookNotes.length, 50); assert.equal(sm.memories.length, 20); assert.equal(sm.books.length, 5); assert.equal(sm.letters.length, 1);
+  assert.equal(sm.bookNotes.length, 50); assert.deepEqual(userIds(sm), userIds(original)); assert.equal(sm.books.length, 5); assert.equal(sm.letters.length, 1);
   assert.deepEqual(Object.keys(original).sort().filter(k => !(k in sm)), [], '每个字段都在板块里');
   assert.equal(items.get('meta').body, legacyBody, '旧的整份大文件原样保留');
   const mig = await n1.evaluate(async () => { const db = await import('/node_modules/.vite/deps/idb-keyval.js'); return { m: await db.get('sync:migration'), b: !!(await db.get('sync:backup:premigrate')), s: !!(await db.get('sync:sections')) }; });
@@ -65,7 +67,7 @@ const mkMeta = () => ({
   assert.equal(server('notes').bookNotes.length, 51);
   await n1.evaluate(async () => (await import('/src/lib/sync.js')).restoreMigrationBackup());
   const back = await meta(n1);
-  assert.equal(back.bookNotes.length, 50); assert.equal(back.memories.length, 20);
+  assert.equal(back.bookNotes.length, 50); assert.deepEqual(userIds(back), userIds(original));
   const pre = await n1.evaluate(async () => { const db = await import('/node_modules/.vite/deps/idb-keyval.js'); return (await db.get('sync:backup:premigrate')).entries.find(([k]) => k === 'meta')[1]; });
   assert.deepEqual(back, JSON.parse(JSON.stringify(pre)), '恢复后和迁移前的备份一模一样');
   assert.deepEqual(back.bookNotes, original.bookNotes);
