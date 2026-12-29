@@ -46,7 +46,7 @@ export function useAppearance() {
       intro[name]={paper:tokens['--shell-paper'],accent:tokens['--shell-orange'],line:tokens['--shell-line']};
     }
     const serialized=JSON.stringify(intro);
-    if(serialized!==lastIntro){lastIntro=serialized;try{localStorage.setItem('qisuo-intro-appearance',serialized);}catch{}window.qisuoIntro?.setAppearance(intro);}
+    if(serialized!==lastIntro){lastIntro=serialized;try{localStorage.setItem('qisuo-intro-appearance',serialized);}catch{}}
     appearanceRevision.value=++revision;
   });
   onBeforeUnmount(()=>{observer.disconnect();delete document.documentElement.dataset.appearance;applied.forEach(key=>document.documentElement.style.removeProperty(key));});
