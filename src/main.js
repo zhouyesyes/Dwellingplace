@@ -23,7 +23,14 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
 // 万一某个文件没下载下来，刷新一次
 addEventListener("vite:preloadError", () => location.reload());
 
-loadStore().then(() => {
+// 读取本地数据与样式下载同时开始，等样式可用再挂载，避免首屏布局跳动。
+const stylesReady = Array.from(document.querySelectorAll('link[data-qisuo-style][media="print"]'), link =>
+  new Promise(resolve => {
+    link.addEventListener("load", resolve, { once: true });
+    link.addEventListener("error", resolve, { once: true });
+  })
+);
+Promise.all([loadStore(), ...stylesReady]).then(() => {
   // 首次启用新外观只替换旧的默认气泡，自选颜色继续沿用原字段。
   if (!store.settings.mobileShellTheme) {
     for (const role of store.roles) {
