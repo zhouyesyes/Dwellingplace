@@ -1,4 +1,5 @@
 <script setup>
+import { reactionsByMessage } from "../lib/messageReaction.js";
 import { memoryActivity } from "../lib/memoryActivity.js";
 import { chatSummary, summaryOwner, summaryProgress } from "../lib/chatSummary.js";
 import MirrorDraft from "../components/MirrorDraft.vue";
@@ -130,6 +131,7 @@ watch(showRepoPicker, open => { if (open) loadRepos(); });
 // 这个对话的所有消息（包括其他版本），以及当前显示的这一条路径
 const allMessages = computed(() => messageCache[threadId.value] || []);
 const messages = computed(() => (thread.value ? pathOf(thread.value, allMessages.value) : []));
+const reactions = computed(() => reactionsByMessage(messages.value));
 
 // 同一位置有几个版本
 function vers(m) {
@@ -273,7 +275,10 @@ const items = computed(() => {
     const all = (m.notes || []).map((n, i) => [n, i]);
     const mid = m.from === "ai" && !m.error ? all.filter(([n]) => n.before && n.at > 0) : [];
     all.filter(([n]) => n.before && !mid.some(([x]) => x === n)).forEach(([n, i]) => event(m, n, i));
-    if (!mid.length) { if (m.from !== "ai" || m.pending || splitBubbles(m.text || "").length || m.attachments?.length) add(m); }
+    if (!mid.length) {
+      // 只有 emoji 时不另起气泡。若这条有多个版本，仍要能切回原回复。
+      if (m.from !== "ai" || m.pending || splitBubbles(m.text || "").length || m.attachments?.length || (m.reaction && vers(m).list.length > 1)) add(m);
+    }
     else {
       const text = m.text || "";
       let from = 0;
@@ -1245,6 +1250,12 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
                   <div v-if="m.hug" class="bubble hug" @click="openActions(m)"><Icon name="heart" :size="16" />抱了抱 {{ role.name }}</div>
                   <img v-else-if="onlySticker(m.text)" :src="stickerUrl(onlySticker(m.text))" :alt="onlySticker(m.text).name" class="sticker" @click="openActions(m)" />
                   <template v-else-if="m.text"><div v-if="!onlyUrl(m.text)" class="bubble" :data-mid="m.id" @click="openActions(m)">{{ m.text }}</div><LinkCard v-for="u in urlsIn(m.text)" :key="u" :url="u" /></template>
+                  <div v-if="reactions.has(m.id)" class="message-reactions">
+                    <span v-for="r in reactions.get(m.id).values()" :key="r.id" class="message-reaction"
+                      role="img" :aria-label="speakerOf(r.who).name + ' 回应了 ' + r.reaction.emoji">
+                      {{ r.reaction.emoji }}<small v-if="isGroup">{{ speakerOf(r.who).name }}</small>
+                    </span>
+                  </div>
                   <div v-if="vers(m).list.length > 1" class="ver">
                     <button :disabled="vers(m).index === 0" aria-label="上一个版本" @click="switchVersion(m, -1)">‹</button>
                     {{ vers(m).index + 1 }} / {{ vers(m).list.length }}
@@ -1650,6 +1661,9 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
 .ava { flex: none; padding-top: 2px; }
 .col { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: min(78%, 560px); }
 .mine .col { align-items: flex-end; }
+.message-reactions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; margin:-9px 5px 0 0; position:relative; }
+.message-reaction { display:inline-flex; align-items:center; gap:4px; padding:3px 7px; border:1px solid var(--line); border-radius:999px; background:var(--card); box-shadow:var(--shadow-soft); font-size:1rem; line-height:1.2; }
+.message-reaction small { color:var(--text-2); font-size:.72rem; overflow-wrap:anywhere; }
 .theirs .col { align-items: flex-start; }
 
 .bubble {
