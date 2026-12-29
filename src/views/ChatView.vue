@@ -1,4 +1,5 @@
 <script setup>
+import { makeQuote } from "../lib/chatQuote.js";
 import { reactionsByMessage } from "../lib/messageReaction.js";
 import { memoryActivity } from "../lib/memoryActivity.js";
 import { chatSummary, summaryOwner, summaryProgress } from "../lib/chatSummary.js";
@@ -193,6 +194,7 @@ const bgUrl = useImage(() => thread.value?.bg);
 
 async function openThread(id) {
   openingThread.value = true;
+  if (threadId.value !== id) quoting.value = null;
   threadId.value = id;
   if (!isGroup) role.value.lastThreadId = id;
   showCount.value = PAGE;
@@ -475,7 +477,9 @@ async function sendSticker(s) {
   stickerOpen.value = false;
   if (busy.value && !following[threadId.value]) return;
   scrollToBottom(true);
-  await sendMessage(thread.value, `[表情:${s.name}]`, [], { reply: false });
+  const quote = quoting.value;
+  quoting.value = null;
+  await sendMessage(thread.value, `[表情:${s.name}]`, [], { reply: false, quote });
 }
 // 最后一条是自己的、ta还没回：可以让ta回复
 const needReply = computed(() => {
@@ -548,7 +552,9 @@ async function sendRec() {
   const att = await voiceAttachment(res);
   if (att.sttError) toast("语音发出去了，但没转成文字：" + att.sttError.slice(0, 60), 4000);
   scrollToBottom(true);
-  await sendMessage(thread.value, "", [att], { reply: false });
+  const quote = quoting.value;
+  quoting.value = null;
+  await sendMessage(thread.value, "", [att], { reply: false, quote });
 }
 // 朗读ta的一条回复
 async function readAloud() {
@@ -862,24 +868,30 @@ const quoting = ref(null);
 function quoteMsg() {
   const m = actionMsg.value;
   actionMsg.value = null;
-  const t = (m.from === "ai" ? actionBubble.value || splitBubbles(m.text)[0] || "" : m.text || (voicesOf(m)[0]?.text || "[语音]")).replace(/\s+/g, " ");
-  quoting.value = { id: m.id, from: m.from, ...(m.who ? { who: m.who } : {}), text: t.slice(0, 80) };
+  beginQuote(m, actionBubble.value);
+}
+function beginQuote(m, bubble) {
+  const quote = makeQuote(m, bubble || (m.from === "ai" ? splitBubbles(m.text || "")[0] : ""));
+  if (!quote) return;
+  quoting.value = quote;
   inputEl.value?.focus();
 }
-// 点引用块：跳到原来那条
-async function jumpTo(id) {
-  if (id && !document.querySelector(`[data-mid="${id}"]`)) {
-    // 不在画着的这一段里：只画它前后各 20 组，不把到最新为止的全画出来（聊得久了会很卡）
-    const i = items.value.findIndex(it => it.m?.id === id || it.msgs?.some(m => m.id === id || m._src?.id === id));
-    if (i >= 0) {
-      settleStop?.();
-      const len = items.value.length;
-      if (i >= len - showCount.value) win.value = null;
-      else win.value = { start: Math.max(0, i - 20), end: Math.min(len, i + 21) };
-      await nextTick();
-    }
+// 同一条回复可能有多个气泡，先按引用预览定位，再回退到该消息的第一段。
+async function jumpTo(id, preview = "") {
+  const matches = it => it.msgs?.some(m => m.id === id);
+  const snippet = preview.replace(/^…/, "");
+  let i = snippet ? items.value.findIndex(it => matches(it) && it.msgs.some(m => m.text?.replace(/\s+/g, " ").includes(snippet))) : -1;
+  if (i < 0) i = items.value.findIndex(matches);
+  if (i < 0) return toast("那条消息不在这里了");
+  const selector = `[data-chat-key="${CSS.escape(items.value[i].key)}"]`;
+  settleStop?.();
+  if (!document.querySelector(selector)) {
+    const len = items.value.length;
+    win.value = i >= len - showCount.value ? null : { start: Math.max(0, i - 20), end: Math.min(len, i + 21) };
+    await nextTick();
   }
-  const el = id && document.querySelector(`[data-mid="${id}"]`);
+  const row = document.querySelector(selector);
+  const el = row?.querySelector(".bubble, .sticker, .att") || row;
   if (!el) return toast("那条消息不在这里了");
   el.scrollIntoView({ block: "center", behavior: "smooth" });
   el.classList.add("flash");
@@ -905,18 +917,41 @@ const menuPos = ref({});
 let messageHold, messageDown;
 function stopMessageHold() {
   clearTimeout(messageHold);
+  messageDown?.node.style.removeProperty("translate");
   messageDown = null;
 }
 function startMessageHold(event, item) {
-  const bubble = event.target.closest(".bubble");
-  if (selecting.value || !event.isPrimary || event.pointerType === "mouse" || !bubble || event.target.closest("a, button")) return;
-  const m = item.msgs.find(message => src(message).id === bubble.dataset.mid) || item.msgs[0];
-  if (m.pending) return;
-  messageDown = { x: event.clientX, y: event.clientY };
-  messageHold = setTimeout(() => openActions(src(m), m._src ? m.text : ""), 500);
+  const node = event.target.closest(".bubble, .sticker, .att, .img-grid");
+  if (selecting.value || !event.isPrimary || event.pointerType === "mouse" || !node || event.target.closest("a, button, pre, table")) return;
+  const part = item.msgs[0], m = src(part);
+  if (m.pending || m.error) return;
+  const bubble = part._src ? part.text : "";
+  messageDown = { x: event.clientX, y: event.clientY, id: event.pointerId, node, m, bubble };
+  if (node.matches(".bubble")) messageHold = setTimeout(() => {
+    stopMessageHold();
+    openActions(m, bubble);
+  }, 500);
 }
 function moveMessageHold(event) {
-  if (messageDown && Math.hypot(event.clientX - messageDown.x, event.clientY - messageDown.y) > 10) stopMessageHold();
+  const d = messageDown;
+  if (!d || d.id !== event.pointerId) return;
+  const dx = d.x - event.clientX, dy = Math.abs(event.clientY - d.y);
+  if ((dy > 16 && dy > dx / 2) || dx < -10) return stopMessageHold();
+  if (Math.hypot(dx, dy) > 10) clearTimeout(messageHold);
+  if (dx > 10) d.node.style.translate = -Math.min(36, dx / 2) + "px";
+}
+function finishMessageHold(event) {
+  const d = messageDown;
+  if (!d || d.id !== event.pointerId) return;
+  stopMessageHold();
+  const dx = d.x - event.clientX;
+  if (dx < 52 || dx < 2 * Math.abs(event.clientY - d.y)) return;
+  // 拦下滑动后合成的点击，避免又弹出菜单或图片预览。
+  const row = event.currentTarget;
+  const suppress = e => { e.preventDefault(); e.stopPropagation(); };
+  row.addEventListener("click", suppress, { capture: true, once: true });
+  setTimeout(() => row.removeEventListener("click", suppress, true), 350);
+  beginQuote(d.m, d.bubble);
 }
 function onBubbleContext(event) {
   if (event.pointerType === "mouse" || (event.type === "selectstart" && !coarse)) return;
@@ -1219,7 +1254,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
             </div>
           </div>
 
-          <div v-else class="group" :class="[it.from === 'user' ? 'mine' : 'theirs', { selecting, picked: selecting && rowOn(it) }]" :data-sid="selecting ? rowId(it) : null" @pointerdown="startMessageHold($event, it)" @pointermove="moveMessageHold" @pointerup="stopMessageHold" @pointercancel="stopMessageHold" @selectstart="onBubbleContext" @contextmenu="onBubbleContext" :style="it.from === 'user' ? null : aiBubble(it.who)">
+          <div v-else class="group" :class="[it.from === 'user' ? 'mine' : 'theirs', { selecting, picked: selecting && rowOn(it) }]" :data-sid="selecting ? rowId(it) : null" @pointerdown="startMessageHold($event, it)" @pointermove="moveMessageHold" @pointerup="finishMessageHold" @pointercancel="stopMessageHold" @selectstart="onBubbleContext" @contextmenu="onBubbleContext" :style="it.from === 'user' ? null : aiBubble(it.who)">
             <template v-if="selecting">
               <span v-if="pickable(it)" class="sel-box" :class="{ on: rowOn(it) }"><Icon v-if="rowOn(it)" name="check" :size="15" /></span>
               <div v-if="pickable(it)" class="sel-hit" @click.stop="toggleSel(rowId(it))" />
@@ -1228,7 +1263,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
               <Avatar v-if="it.from === 'user'" :img="store.profile.avatar" :name="role.me?.name || store.profile.name" :color="store.profile.color" :size="42" />
               <Avatar v-else :img="speakerOf(it.who).avatar" :name="speakerOf(it.who).name" :color="speakerOf(it.who).color" :size="42" class="poke-target" title="双击戳一戳" @pointerdown="avatarStart" @pointerup="avatarEnd($event, it.who)" @pointermove="avatarMove" @pointercancel="avatarTap = null; avatarDown = null" @dblclick.prevent />
             </div>
-            <div class="col">
+            <div class="col" :data-chat-key="it.key">
               <div v-if="firstUnreadId && it.msgs.some(m => (m._src || m).id === firstUnreadId && (!m._src || m._first))" class="new-message-divider">新消息</div>
               <div v-if="isGroup && it.from === 'ai'" class="who-name">{{ speakerOf(it.who).name }}</div>
               <template v-for="m in it.msgs" :key="m._key || m.id">
@@ -1245,7 +1280,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
                   <div v-for="(a, i) in filesOf(m)" :key="'f' + i" class="att" @click="openActions(m)">
                     <div class="file-chip"><Icon name="file" :size="18" />{{ a.name }}</div>
                   </div>
-                  <div v-if="m.quote" class="quote mine" @click="jumpTo(m.quote.id)"><b>{{ nameOfQuote(m.quote) }}</b>{{ m.quote.text }}</div>
+                  <div v-if="m.quote" class="quote mine" @click="jumpTo(m.quote.id, m.quote.text)"><b>{{ nameOfQuote(m.quote) }}</b>{{ m.quote.text }}</div>
                   <ShareCard v-if="m.share" :data-mid="m.id" :share="m.share" @click="openShare(m)" />
                   <div v-if="m.hug" class="bubble hug" @click="openActions(m)"><Icon name="heart" :size="16" />抱了抱 {{ role.name }}</div>
                   <img v-else-if="onlySticker(m.text)" :src="stickerUrl(onlySticker(m.text))" :alt="onlySticker(m.text).name" class="sticker" @click="openActions(m)" />
@@ -1263,7 +1298,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
                   </div>
                 </template>
                 <template v-else>
-                  <div v-if="src(m).quote && (!m._src || m._first)" class="quote" @click="jumpTo(src(m).quote.id)"><b>{{ nameOfQuote(src(m).quote) }}</b>{{ src(m).quote.text }}</div>
+                  <div v-if="src(m).quote && (!m._src || m._first)" class="quote" @click="jumpTo(src(m).quote.id, src(m).quote.text)"><b>{{ nameOfQuote(src(m).quote) }}</b>{{ src(m).quote.text }}</div>
                   <div v-if="m.thinking && (!m._src || m._first)" class="think" @click="openThink[m.id] = !openThink[m.id]">
                     <Icon name="bulb" :size="14" />
                     {{ m.pending && !splitBubbles(m.text).length ? "思考中…" : "思考过程" }}
@@ -1273,7 +1308,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
                   <div v-if="m.error" class="bubble error" @click="openActions(m)">{{ m.text }}</div>
                   <DailySpecialReceipt v-else-if="m.dailySpecial" :card="m.dailySpecial" compact/>
                   <div v-else-if="m.pending && !splitBubbles(m.text).length" class="bubble typing" @click="openActions(src(m))"><i /><i /><i /></div>
-                  <template v-for="(b, i) in splitBubbles(m.text)" v-else :key="i"><HtmlBlock v-if="isCodeBubble(b)" :block="b" :can-save="!src(m).pending" :favorite="isFav(src(m))" @save="saveCard(src(m))" @click="openActions(src(m))" /><img v-else-if="onlySticker(b)" :src="stickerUrl(onlySticker(b))" :alt="onlySticker(b).name" class="sticker" @click="openActions(src(m))" /><VoiceBubble v-else-if="voiceText(b) && ttsReady(speakerOf(src(m).who))" :text="voiceText(b)" :role="speakerOf(src(m).who)" /><div v-else-if="voiceText(b)" class="bubble" @click="openActions(src(m))">{{ voiceText(b) }}</div><LinkCard v-else-if="cardOf(b)" v-bind="cardOf(b)" /><template v-else><div v-if="!onlyUrl(b)" class="bubble" :data-mid="src(m).id" @click="openActions(src(m), b)" v-html="withStickers(blockMd(b))" /><LinkCard v-for="u in urlsIn(b)" :key="u" :url="u" /></template></template>
+                  <template v-for="(b, i) in splitBubbles(m.text)" v-else :key="i"><HtmlBlock v-if="isCodeBubble(b)" :block="b" :can-save="!src(m).pending" :favorite="isFav(src(m))" @save="saveCard(src(m))" @click="openActions(src(m))" /><img v-else-if="onlySticker(b)" :src="stickerUrl(onlySticker(b))" :alt="onlySticker(b).name" class="sticker" @click="openActions(src(m), b)" /><VoiceBubble v-else-if="voiceText(b) && ttsReady(speakerOf(src(m).who))" :text="voiceText(b)" :role="speakerOf(src(m).who)" /><div v-else-if="voiceText(b)" class="bubble" @click="openActions(src(m), b)">{{ voiceText(b) }}</div><LinkCard v-else-if="cardOf(b)" v-bind="cardOf(b)" /><template v-else><div v-if="!onlyUrl(b)" class="bubble" :data-mid="src(m).id" @click="openActions(src(m), b)" v-html="withStickers(blockMd(b))" /><LinkCard v-for="u in urlsIn(b)" :key="u" :url="u" /></template></template>
                   <template v-if="!m._src || m._last">
                     <div v-if="src(m).pending && (src(m).paused || src(m).typing) && splitBubbles(m.text).length" class="bubble typing" @click="openActions(src(m))"><i /><i /><i /></div>
                     <div v-if="src(m).incomplete" class="reply-incomplete">
@@ -1695,13 +1730,14 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
 .bubble :deep(th), .bubble :deep(td) { border: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: top; }
 .bubble :deep(th) { background: rgba(var(--tint-rgb), .04); font-weight: 600; }
 /* 引用：消息上面一小条灰的；输入框上面显示正在引用哪句 */
-.quote { max-width: 82%; align-self: flex-start; margin: 0 4px -2px; padding: 5px 10px; border-left: 3px solid var(--line); border-radius: 4px 10px 10px 4px; background: rgba(var(--tint-rgb), .04); font-size: .76rem; line-height: 1.5; color: var(--text-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+.quote { max-width: calc(100% - 8px); align-self: flex-start; margin: 0 4px -2px; padding: 5px 10px; border-left: 3px solid var(--line); border-radius: 4px 10px 10px 4px; background: rgba(var(--tint-rgb), .04); font-size: .76rem; line-height: 1.5; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
 .quote.mine { align-self: flex-end; }
 .quote b { font-weight: 600; margin-right: 6px; color: var(--text-2); }
 .quoting { display: flex; align-items: center; gap: 8px; margin: 0 4px 6px; padding: 6px 10px; border-radius: 12px; background: var(--bg); font-size: .78rem; color: var(--text-2); }
 .quoting span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .quoting button { border: 0; background: none; color: var(--text-3); padding: 2px; display: grid; place-items: center; }
-.bubble.flash { animation: qflash 1.6s ease; }
+.col :is(.bubble, .sticker, .att, .img-grid) { touch-action: pan-y pinch-zoom; }
+.flash { animation: qflash 1.6s ease; }
 @keyframes qflash { 0%, 60% { box-shadow: 0 0 0 3px rgba(106, 167, 224, .45); } 100% { box-shadow: none; } }
 .bubble::after {
   content: ""; position: absolute; bottom: 0; width: 24px; height: 17px; background: inherit; pointer-events: none;

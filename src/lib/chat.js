@@ -1,3 +1,4 @@
+import { resolveQuote } from "./chatQuote.js";
 import { REACTION_RE, messageReaction } from "./messageReaction.js";
 import { beginMemoryActivity } from "./memoryActivity.js";
 import { chatSummary, summaryOwner, summaryProgress } from "./chatSummary.js";
@@ -206,7 +207,7 @@ export function buildSystem(role, messages, { wake = false, mail = false, group 
   const tools = toolGroupsForAI(serversForMode(role.id, mail ? "mail" : wake ? "all" : "chat"));
   const search = searchEnabled();
   const chat = [
-    "按需使用。动作标记在代码块外单独成行，解释功能时别写完整标记。分气泡空一行，引用在开头写 [引用:原话片段]。单文件 html 代码块会变成互动卡片。",
+    "按需使用。动作标记在代码块外单独成行，解释功能时别写完整标记。分气泡空一行。想接着某句话聊，回复开头写 [引用:对方|原话片段] 或 [引用:自己|原话片段]，照抄能辨认那一句的几个字。单文件 html 代码块会变成互动卡片。",
     mail || wake ? "" : `气泡间可插入 [停顿:2秒]（最多 ${PAUSE_MAX} 秒）。`,
     mail || wake || group ? "" : `真要先发再等回应，末行写 [续发:秒数]（1～30 秒，每轮最多 ${FOLLOW_MAX} 次，每次另发请求）。有新消息先回应。`,
     !mail && !wake && store.settings.appearance?.theme === "christmas" ?
@@ -1283,15 +1284,13 @@ export function sumSpanHead(a, b) {
 }
 
 // 引用：ta在回复最开头写 [引用:那句话里的几个字]，就去最近的聊天里找到那句，挂在这条回复上面显示
-const QUOTE_RE = /^\s*\[引用[:：]\s*([^\]\n]{1,80})\]\s*/;
+const QUOTE_RE = /^\s*\[引用[:：]\s*([^\]\n]{1,100})\]\s*/;
 export function pickQuote(msg, history) {
   const q = msg.text.match(QUOTE_RE);
   if (!q) return;
   msg.text = msg.text.slice(q[0].length);
-  const key = q[1].trim().replace(/^[「“"]|[」”"]$/g, "");
-  const hit = [...history].reverse().find(m => m !== msg && !m.groupLines && (m.from === "user" || m.from === "ai") && m.text && (m.text.includes(key) || m.text.includes(key.slice(0, 10))));
-  const full = hit ? splitBubbles(hit.text).find(b => b.includes(key.slice(0, 10))) || hit.text : key;
-  msg.quote = { id: hit?.id || null, from: hit?.from || "user", ...(hit?.who ? { who: hit.who } : {}), text: full.replace(/\s+/g, " ").slice(0, 80) };
+  const quote = resolveQuote(q[1], history, msg.who, splitBubbles);
+  if (quote) msg.quote = quote;
 }
 
 // 回复里的记忆、日历、签名标记：执行，并从文字里去掉。返回要显示的提示
