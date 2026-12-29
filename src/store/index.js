@@ -150,6 +150,7 @@ export const hasPendingMeta = () => metaTimer !== null;
 export let flushStore = () => {};
 
 export async function loadStore() {
+  let fresh = false;
   try {
     const saved = await get("meta");
     persistedMeta = metaCopy(saved);
@@ -172,6 +173,7 @@ export async function loadStore() {
       Object.assign(store, defaults(), pending.local);
     }
     migrate();
+    fresh = !saved && !pending;
   } catch (e) {
     console.warn("读取本地数据失败", e);
   }
@@ -230,6 +232,7 @@ export async function loadStore() {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") { flush()?.catch(console.error); flushMessages().catch(console.error); }
   });
+  return fresh;
 }
 
 // 同步拿到的是整份 meta，只更新有变化的字段。播放器记进度时别重建书架、批注和阅读设置。

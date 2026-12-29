@@ -1,4 +1,6 @@
 import { createApp } from "vue";
+import { getMany, set } from "idb-keyval";
+import FirstLogin from "./components/FirstLogin.vue";
 import App from "./App.vue";
 import { router } from "./router.js";
 import { loadStore, store } from "./store/index.js";
@@ -30,7 +32,21 @@ const stylesReady = Array.from(document.querySelectorAll('link[data-qisuo-style]
     link.addEventListener("error", resolve, { once: true });
   })
 );
-Promise.all([loadStore(), ...stylesReady]).then(() => {
+// 只引导首次打开的设备。未选完就刷新时，自动保存的默认数据不应让弹窗消失。
+async function firstVisit() {
+  const [fresh, flags] = await Promise.all([
+    loadStore(),
+    getMany(["sync:conf", "sync:disabled", "sync:welcome"]).catch(() => null),
+  ]);
+  if (!flags) return false;
+  const [conf, disabled, welcome] = flags;
+  if (conf?.url || disabled || welcome === "done" || (!fresh && welcome !== "pending")) return false;
+  if (/^#\/settings\/(data|sync|backup)(?:[?]|$)/.test(location.hash)) return false;
+  await set("sync:welcome", "pending").catch(() => {});
+  return true;
+}
+
+Promise.all([firstVisit(), ...stylesReady]).then(async ([showLogin]) => {
   // 首次启用新外观只替换旧的默认气泡，自选颜色继续沿用原字段。
   if (!store.settings.mobileShellTheme) {
     for (const role of store.roles) {
@@ -38,6 +54,20 @@ Promise.all([loadStore(), ...stylesReady]).then(() => {
     }
     store.profile.bubbleColor ||= "#ffe9dd";
     store.settings.mobileShellTheme = "peach";
+  }
+  if (showLogin) {
+    await new Promise(resolve => {
+      const welcome = createApp(FirstLogin, {
+        async onEnter(pair) {
+          await set("sync:welcome", "done").catch(() => {});
+          welcome.unmount();
+          if (pair) await router.replace("/settings/data");
+          resolve();
+        },
+      });
+      welcome.mount("#app");
+      window.qisuoIntro?.dismiss();
+    });
   }
   createApp(App).use(router).mount("#app");
   router.isReady().then(() => window.qisuoIntro?.ready());

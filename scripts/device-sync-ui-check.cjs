@@ -26,7 +26,7 @@ const fs=require('node:fs'), os=require('node:os'), path=require('node:path'), h
   const browser=await chromium.launch();
   const errors=[], legacyRequests=[];
   const contexts=[];
-  const makePage=async()=>{
+  const makePage=async(firstLogin=false)=>{
     const context=await browser.newContext({viewport:{width:390,height:844}});contexts.push(context);
     const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));
     p.on('request',r=>{if(new URL(r.url()).pathname.startsWith('/p/'))legacyRequests.push(true);});
@@ -39,7 +39,9 @@ const fs=require('node:fs'), os=require('node:os'), path=require('node:path'), h
       }
       return route.continue();
     });
-    await p.goto(front);return p;
+    await p.goto(front);
+    if (!firstLogin) await p.getByText('暂时跳过',{exact:true}).click();
+    return p;
   };
   const until=async fn=>{const end=Date.now()+15000;while(!await fn()){if(Date.now()>end)throw Error('等待设备同步超时');await new Promise(r=>setTimeout(r,50));}};
   try{
@@ -69,10 +71,15 @@ const fs=require('node:fs'), os=require('node:os'), path=require('node:path'), h
     await a.getByText('账号 · 小屋',{exact:true}).waitFor();
     await a.getByRole('button',{name:'生成绑定码',exact:true}).click();
     const output=a.getByLabel('一次性绑定码');await output.waitFor();const code=await output.innerText();
-    const b=await makePage();
+    const b=await makePage(!!process.env.QISUO_ACCOUNT_CHECK);
     await b.evaluate(async()=>{await(await import('/src/lib/kv.js')).set('note:new','新设备离线内容');});
-    await b.goto(front+'/#/settings/sync');
-    await b.getByLabel('这台设备的名字').fill('我的平板');
+    if(process.env.QISUO_ACCOUNT_CHECK){
+      await b.getByText('设备与服务器',{exact:true}).click();
+      await b.getByLabel('设备名称').fill('我的平板');
+    }else{
+      await b.goto(front+'/#/settings/sync');
+      await b.getByLabel('这台设备的名字').fill('我的平板');
+    }
     if(process.env.QISUO_ACCOUNT_CHECK){
       await b.getByLabel('账号',{exact:true}).fill('小屋');
       await b.getByLabel('密码',{exact:true}).fill(password+'x');
@@ -100,6 +107,8 @@ const fs=require('node:fs'), os=require('node:os'), path=require('node:path'), h
         return !JSON.stringify(await db.get('sync:conf')).includes(secret) &&
           (await Promise.all(Array.from({length:40},(_,i)=>db.get('note:batch'+i)))).every((v,i)=>v===i);
       },password));
+      await b.locator('.app-workspace').waitFor();
+      await b.goto(front+'/#/settings/sync');
       console.log('通过：密码登录、错误密码不绑定、同时下载峰值',peak,'项、40 项全部落盘');
     }else if(process.env.QISUO_QR_CHECK){
       let redeems=0,external=0;
