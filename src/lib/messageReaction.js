@@ -22,3 +22,29 @@ export function reactionsByMessage(path) {
   }
   return result;
 }
+
+// 同一条回复可能拆成几个气泡。回应存在所属版本上，不改消息正文。
+export const reactionChoices = [
+  "❤️", "🥰", "😂", "🥹", "👍", "🫶", "😘", "🤗", "😍", "🥺", "😌", "🤭",
+  "😳", "🫣", "😎", "🤔", "🙃", "😏", "🤣", "😭", "😢", "😤", "😡", "😱",
+  "💔", "💗", "✨", "🎉", "👏", "🔥", "🌷", "🐙", "🦀", "🌙", "💤",
+];
+
+export function toggleUserReaction(m, index, icon) {
+  if (m.from !== "ai" || m.pending || m.error || !reactionChoices.includes(icon)) return;
+  if (index !== "image" && !(Number.isInteger(index) && index >= 0)) return;
+  const reactions = m.userReactions ??= {};
+  if (reactions[index] === icon) delete reactions[index];
+  else reactions[index] = icon;
+  if (!Object.keys(reactions).length) delete m.userReactions;
+}
+
+export function userReactionNote(m, bubbles) {
+  const notes = [];
+  for (const [key, icon] of Object.entries(m.userReactions || {})) {
+    if (!reactionChoices.includes(icon)) continue;
+    const label = key === "image" ? "图片" : bubbles[Number(key)]?.replace(/\s+/g, " ").slice(0, 40);
+    if (label) notes.push("「" + label + "」" + icon);
+  }
+  return notes.length ? "【对方贴在上条回复下的表情】" + notes.join("、") : "";
+}

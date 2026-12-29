@@ -1,5 +1,5 @@
 import { resolveQuote } from "./chatQuote.js";
-import { REACTION_RE, messageReaction } from "./messageReaction.js";
+import { REACTION_RE, messageReaction, userReactionNote } from "./messageReaction.js";
 import { beginMemoryActivity } from "./memoryActivity.js";
 import { chatSummary, summaryOwner, summaryProgress } from "./chatSummary.js";
 import { summaryTemplate } from "./summaryTemplate.js";
@@ -457,7 +457,8 @@ async function buildMessages(list, speaker = null, who = null, pdfAsText = false
     else out.push({ role, parts });
     // 这条后面的事（悄悄醒来过、定了闹钟……）
     const post = mine && noteRecord((m.notes || []).filter(n => !n.before));
-    if (post) out.push({ role: "user", parts: [{ type: "text", text: post }] });
+    const feedback = m.from === "ai" && m.userReactions ? userReactionNote(m, splitBubbles(m.text)) : "";
+    if (post || feedback) out.push({ role: "user", parts: [{ type: "text", text: [post, feedback].filter(Boolean).join("\n") }] });
   }
   // 连着发的好几条（比如一个字一个字地发）：告诉 TA 是一条一条发的，不然只会看到合在一起的一句话
   for (const turn of out) {

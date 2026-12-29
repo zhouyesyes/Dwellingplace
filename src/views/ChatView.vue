@@ -1,6 +1,6 @@
 <script setup>
 import { makeQuote } from "../lib/chatQuote.js";
-import { reactionsByMessage } from "../lib/messageReaction.js";
+import { reactionsByMessage, reactionChoices, toggleUserReaction } from "../lib/messageReaction.js";
 import { memoryActivity } from "../lib/memoryActivity.js";
 import { chatSummary, summaryOwner, summaryProgress } from "../lib/chatSummary.js";
 import MirrorDraft from "../components/MirrorDraft.vue";
@@ -270,7 +270,7 @@ const items = computed(() => {
     if (m.dailySpecial) return addSingle(m);
     const parts = m.from === "ai" && !m._src && !m.error ? splitBubbles(m.text || "") : [];
     if (parts.length < 2) return addSingle(m);
-    parts.forEach((text, i) => addSingle({ ...m, text, _src: m, _key: m.id + "~bubble" + i, _first: i === 0, _last: i === parts.length - 1 }));
+    parts.forEach((text, i) => addSingle({ ...m, text, _src: m, _bubbleStart: i, _key: m.id + "~bubble" + i, _first: i === 0, _last: i === parts.length - 1 }));
   };
   for (const m of messages.value) {
     if (m.poke) { event(m, m, "poke"); continue; }
@@ -283,15 +283,16 @@ const items = computed(() => {
     }
     else {
       const text = m.text || "";
-      let from = 0;
+      let from = 0, bubbleStart = 0;
       mid.forEach(([n, i], k) => {
         const at = Math.max(from, safeCut(text, n.at));
         const part = text.slice(from, at);
-        if (part.trim()) add({ ...m, text: part, pending: false, _src: m, _key: `${m.id}~${k}`, _first: from === 0 });
+        if (part.trim()) add({ ...m, text: part, pending: false, _src: m, _bubbleStart: bubbleStart, _key: `${m.id}~${k}`, _first: from === 0 });
         event(m, n, i);
+        bubbleStart += splitBubbles(part).length;
         from = at;
       });
-      add({ ...m, text: text.slice(from), _src: m, _key: `${m.id}~end`, _last: true, _first: from === 0 });
+      add({ ...m, text: text.slice(from), _src: m, _bubbleStart: bubbleStart, _key: `${m.id}~end`, _last: true, _first: from === 0 });
     }
     all.filter(([n]) => !n.before).forEach(([n, i]) => event(m, n, i));
   }
@@ -925,11 +926,12 @@ function startMessageHold(event, item) {
   if (selecting.value || !event.isPrimary || event.pointerType === "mouse" || !node || event.target.closest("a, button, pre, table")) return;
   const part = item.msgs[0], m = src(part);
   if (m.pending || m.error) return;
-  const bubble = part._src ? part.text : "";
+  const index = Number(node.dataset.bubbleIndex || 0);
+  const bubble = part._src ? splitBubbles(part.text)[index] || part.text : "";
   messageDown = { x: event.clientX, y: event.clientY, id: event.pointerId, node, m, bubble };
   if (node.matches(".bubble")) messageHold = setTimeout(() => {
     stopMessageHold();
-    openActions(m, bubble);
+    openActions(m, bubble, (part._bubbleStart || 0) + index);
   }, 500);
 }
 function moveMessageHold(event) {
@@ -958,15 +960,34 @@ function onBubbleContext(event) {
   if (!event.target.closest("a, button")) event.preventDefault();
 }
 onBeforeUnmount(stopMessageHold);
-function openActions(m, bubble = "") {
+const reactionIndex = ref(0);
+const expandedEmoji = ref(false);
+const canReact = m => m.from === "ai" && !m.error && !m.pending;
+const selectedEmoji = computed(() => actionMsg.value?.userReactions?.[reactionIndex.value]);
+const emojiList = computed(() => {
+  const selected = selectedEmoji.value;
+  if (expandedEmoji.value) return reactionChoices;
+  const quick = reactionChoices.slice(0, 5);
+  if (selected && !quick.includes(selected)) quick[4] = selected;
+  return quick;
+});
+function reactToReply(icon) {
+  toggleUserReaction(actionMsg.value, reactionIndex.value, icon);
+  saveMessages(thread.value.id);
+  actionMsg.value = null;
+}
+function openActions(m, bubble = "", index = 0) {
   if (actionMsg.value || String(getSelection?.() || "").trim()) return;
   if (m.pending && (!privateChatTools.value || !mirrorOf(m))) return;
   if (m.pending) return showDraft(m);
   actionBubble.value = bubble;
-  const w = 188, x = Math.min(Math.max(lastPt.x - w / 2, 12), innerWidth - w - 12);
+  reactionIndex.value = index;
+  expandedEmoji.value = false;
+  const w = canReact(m) ? Math.min(264, innerWidth - 24) : 188, x = Math.min(Math.max(lastPt.x - w / 2, 12), innerWidth - w - 12);
   menuPos.value = lastPt.y > innerHeight * 0.55
     ? { left: x + "px", bottom: innerHeight - lastPt.y + 10 + "px", maxHeight: lastPt.y - 22 + "px" }
     : { left: x + "px", top: lastPt.y + 10 + "px", maxHeight: innerHeight - lastPt.y - 22 + "px" };
+  menuPos.value.width = w + "px";
   actionMsg.value = m;
 }
 function canSaveLetter(m) {
@@ -1005,6 +1026,13 @@ async function saveEdit(resend) {
   if (resend) {
     await editAndResend(thread.value, msg.id, text.trim());
   } else {
+    // 编辑后气泡可能重排，只保留仍对应原文的表情。
+    if (msg.userReactions) {
+      const before = splitBubbles(msg.text), after = splitBubbles(text.trim());
+      for (const k of Object.keys(msg.userReactions)) {
+        if (k !== "image" && before[k] !== after[k]) delete msg.userReactions[k];
+      }
+    }
     msg.text = text.trim();
     msg.edited = true;
     saveMessages(thread.value.id);
@@ -1308,7 +1336,10 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
                   <div v-if="m.error" class="bubble error" @click="openActions(m)">{{ m.text }}</div>
                   <DailySpecialReceipt v-else-if="m.dailySpecial" :card="m.dailySpecial" compact/>
                   <div v-else-if="m.pending && !splitBubbles(m.text).length" class="bubble typing" @click="openActions(src(m))"><i /><i /><i /></div>
-                  <template v-for="(b, i) in splitBubbles(m.text)" v-else :key="i"><HtmlBlock v-if="isCodeBubble(b)" :block="b" :can-save="!src(m).pending" :favorite="isFav(src(m))" @save="saveCard(src(m))" @click="openActions(src(m))" /><img v-else-if="onlySticker(b)" :src="stickerUrl(onlySticker(b))" :alt="onlySticker(b).name" class="sticker" @click="openActions(src(m), b)" /><VoiceBubble v-else-if="voiceText(b) && ttsReady(speakerOf(src(m).who))" :text="voiceText(b)" :role="speakerOf(src(m).who)" /><div v-else-if="voiceText(b)" class="bubble" @click="openActions(src(m), b)">{{ voiceText(b) }}</div><LinkCard v-else-if="cardOf(b)" v-bind="cardOf(b)" /><template v-else><div v-if="!onlyUrl(b)" class="bubble" :data-mid="src(m).id" @click="openActions(src(m), b)" v-html="withStickers(blockMd(b))" /><LinkCard v-for="u in urlsIn(b)" :key="u" :url="u" /></template></template>
+                  <template v-for="(b, i) in splitBubbles(m.text)" v-else :key="i"><HtmlBlock v-if="isCodeBubble(b)" :block="b" :can-save="!src(m).pending" :favorite="isFav(src(m))" @save="saveCard(src(m))" @click="openActions(src(m), b, (m._bubbleStart || 0) + i)" /><img v-else-if="onlySticker(b)" :src="stickerUrl(onlySticker(b))" :alt="onlySticker(b).name" class="sticker" @click="openActions(src(m), b, (m._bubbleStart || 0) + i)" /><VoiceBubble v-else-if="voiceText(b) && ttsReady(speakerOf(src(m).who))" :text="voiceText(b)" :role="speakerOf(src(m).who)" /><div v-else-if="voiceText(b)" class="bubble" :data-bubble-index="i" @click="openActions(src(m), b, (m._bubbleStart || 0) + i)">{{ voiceText(b) }}</div><LinkCard v-else-if="cardOf(b)" v-bind="cardOf(b)" /><template v-else><div v-if="!onlyUrl(b)" class="bubble" :data-bubble-index="i" :data-mid="src(m).id" @click="openActions(src(m), b, (m._bubbleStart || 0) + i)" v-html="withStickers(blockMd(b))" /><LinkCard v-for="u in urlsIn(b)" :key="u" :url="u" /></template>
+                    <button v-if="src(m).userReactions?.[(m._bubbleStart || 0) + i]" class="message-reaction my-reaction"
+                      aria-label="更改我的回应" @click="openActions(src(m), b, (m._bubbleStart || 0) + i)">{{ src(m).userReactions[(m._bubbleStart || 0) + i] }}</button>
+                  </template>
                   <template v-if="!m._src || m._last">
                     <div v-if="src(m).pending && (src(m).paused || src(m).typing) && splitBubbles(m.text).length" class="bubble typing" @click="openActions(src(m))"><i /><i /><i /></div>
                     <div v-if="src(m).incomplete" class="reply-incomplete">
@@ -1319,6 +1350,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
                     <GardenRoomCard v-if="src(m).rooms?.length && !src(m).pending" :rooms="src(m).rooms" :run="src(m).roomRun" :role="speakerOf(src(m).who)" />
                     <div v-if="src(m).drawing" class="bubble drawing">正在画：{{ src(m).drawing.slice(0, 40) }}…</div>
                     <div v-if="imgsOf(src(m)).length" class="att one" @click="viewImgs(src(m))"><ImgThumb :id="imgsOf(src(m))[0].img" /></div>
+                    <button v-if="src(m).userReactions?.image" class="message-reaction my-reaction" aria-label="更改我的回应" @click="openActions(src(m), '', 'image')">{{ src(m).userReactions.image }}</button>
                   </template>
                   <div v-if="(!m._src || m._last) && vers(src(m)).list.length > 1" class="ver">
                     <button :disabled="vers(src(m)).index === 0" aria-label="上一个版本" @click="switchVersion(src(m), -1)">‹</button>
@@ -1516,6 +1548,10 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     <Teleport to="body">
       <div v-if="actionMsg" class="ctx-mask" @click="actionMsg = null" @contextmenu.prevent>
         <div class="ctx-menu" :style="menuPos" style="overflow-y:auto" @click.stop>
+          <div v-if="canReact(actionMsg)" class="emoji-list" role="group" aria-label="表情回应">
+            <button v-for="icon in emojiList" :key="icon" :aria-label="'回应 ' + icon" :aria-pressed="selectedEmoji === icon" @click="reactToReply(icon)">{{ icon }}</button>
+            <button :aria-label="expandedEmoji ? '收起表情' : '更多表情'" :aria-expanded="expandedEmoji" @click="expandedEmoji = !expandedEmoji"><Icon :name="expandedEmoji ? 'chevronDown' : 'plus'" :size="18" /></button>
+          </div>
           <button v-if="actionTrace?.lines?.length" @click="showDraft(actionMsg)"><Icon name="edit" :size="17" />查看草稿</button>
           <button v-if="!actionMsg.error && !actionMsg.share" @click="copyMsg"><Icon name="copy" :size="17" />复制</button>
           <button v-if="!actionMsg.error && !actionMsg.share" @click="quoteMsg"><Icon name="chat" :size="17" />引用</button>
@@ -1534,7 +1570,7 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
     <!-- 一组图片 -->
     <VideoViewer :open="!!videoOpen" :file="videoOpen?.file" :mime="videoOpen?.mime" @close="videoOpen = null" />
     <ImageViewer :open="!!gallery" :images="gallery ? imgsOf(gallery.m).map(a => a.img) : []" :start="gallery?.start || 0"
-      @close="gallery = null" @more="openActions(gallery.m); gallery = null" />
+      @close="gallery = null" @more="openActions(gallery.m, '', 'image'); gallery = null" />
 
     <!-- 修改 -->
     <Sheet :open="!!editing" title="修改消息" @close="editing = null">
@@ -1696,6 +1732,10 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
 .ava { flex: none; padding-top: 2px; }
 .col { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: min(78%, 560px); }
 .mine .col { align-items: flex-end; }
+.ctx-menu .emoji-list { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); padding:7px 6px; border-bottom:1px solid var(--line); }
+.ctx-menu .emoji-list button { justify-content:center; font-size:22px; padding:0; height:42px; border:0; border-radius:12px; }
+.ctx-menu .emoji-list button[aria-pressed="true"], .ctx-menu .emoji-list button:active { background:var(--bg-deep); box-shadow:inset 0 0 0 1px var(--accent); }
+.my-reaction { margin:-9px 0 0 6px; position:relative; }
 .message-reactions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; margin:-9px 5px 0 0; position:relative; }
 .message-reaction { display:inline-flex; align-items:center; gap:4px; padding:3px 7px; border:1px solid var(--line); border-radius:999px; background:var(--card); box-shadow:var(--shadow-soft); font-size:1rem; line-height:1.2; }
 .message-reaction small { color:var(--text-2); font-size:.72rem; overflow-wrap:anywhere; }

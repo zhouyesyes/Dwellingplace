@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { messageReaction, reactionsByMessage } from '../src/lib/messageReaction.js';
+import { messageReaction, reactionsByMessage, toggleUserReaction, userReactionNote } from '../src/lib/messageReaction.js';
 
 const first = {id:'a',from:'user',text:'今天看到一颗星星'};
 const last = {id:'b',from:'user',text:'真的好亮'};
@@ -22,4 +22,23 @@ test('回应跟随当前分支，群聊每个小机只保留最近的一个',()=
   const path=[...recent,reply('🐙'),reply('🦀','cc'),reply('😌'),{...reply('😆'),pending:true},{...reply('🙃'),error:true}];
   assert.deepEqual([...reactionsByMessage(path).get('b').values()].map(m=>m.reaction.emoji),['😌','🦀']);
   assert.equal(reactionsByMessage(recent).size,0);
+});
+
+test('用户可以分别回应不同气泡，换表情并再次点选取消', () => {
+  const m = { from:"ai", text:"第一句\n\n第二句" };
+  toggleUserReaction(m, 1, "🐙");
+  toggleUserReaction(m, 0, "😂");
+  toggleUserReaction(m, 1, "🥰");
+  assert.deepEqual(m.userReactions, {0:"😂",1:"🥰"});
+  toggleUserReaction(m, 0, "😂");
+  assert.equal(userReactionNote(m, m.text.split("\n\n")), "【对方贴在上条回复下的表情】「第二句」🥰");
+  toggleUserReaction(m, 1, "🥰");
+  assert.equal(m.userReactions, undefined);
+  assert.equal(m.text, "第一句\n\n第二句");
+});
+test('不给自己的消息、生成中和错误消息贴表情', () => {
+  for (const m of [{from:"user"}, {from:"ai",pending:true}, {from:"ai",error:true}]) {
+    toggleUserReaction(m, 0, "🥰");
+    assert.equal(m.userReactions, undefined);
+  }
 });
