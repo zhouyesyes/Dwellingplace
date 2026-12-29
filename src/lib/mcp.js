@@ -290,12 +290,12 @@ export const isToolShow = name => /^(工具说明|tool_show)$/i.test(String(name
 
 // 给 AI 的只是一份目录：工具名 + 一句话用途。要用哪个、拿不准参数，先查「工具说明」拿完整说明。
 // 工具再多，每轮多出来的也只有一行一个
-export function toolsForAI(servers) {
+function toolDirectory(servers) {
   const lines = [];
   for (const s of servers) {
     const tools = enabledTools(s);
     if (!tools.length) continue;
-    lines.push(`\n## ${s.name}`);
+    lines.push(`\n### ${s.name}`);
     for (const t of tools) {
       const desc = shortDesc(t.description);
       let sig = signature(t); // 带上参数名（没有 ? 的是必填），省得 TA 猜参数、错一次再查一次
@@ -303,14 +303,36 @@ export function toolsForAI(servers) {
       lines.push(`- ${s.name}.${sig}${desc ? " — " + desc : ""}`);
     }
   }
-  if (!lines.length) return "";
-  return [
-    `\n# 你可以用的工具（MCP）`,
-    `目录中 ? 为可选参数。每次只写一个 <tool_call name="服务名.工具名">{"参数名":"值"}</tool_call>，无参数用 {}。仅浏览时可先另起一段聊天。`,
+  return lines.join("\n");
+}
+
+// 工作台和小设备在栖所内执行，网页读取虽内置，仍会向外联网。
+export function toolGroupsForAI(servers) {
+  const local = [], external = [];
+  for (const server of servers) {
+    if (!enabledTools(server).length) continue;
+    if (server === BUILTIN_BENCH || server === BUILTIN_DEVICE) local.push(server);
+    else external.push(server);
+  }
+  const instructions = local.length || external.length ? [
+    "\n# 工具调用格式（MCP）",
+    `栖所内置工具与外部工具共用此格式。只调用当前目录中列出的工具。? 为可选参数。每次只写一个 <tool_call name="服务名.工具名">{"参数名":"值"}</tool_call>，无参数用 {}。仅浏览时可先另起一段聊天。`,
     `不确定用法先查 <tool_call name="${TOOL_SHOW}">{"name":"服务名.工具名"}</tool_call>。优先复用已查说明与结果，各服务只用自己的工具。`,
     "答应做就立即调用，等结果再继续。多步任务依次完成，出错按说明修正，成功后不重复调用。",
-    ...lines,
-  ].join("\n");
+  ].join("\n") : "";
+  return {
+    local: toolDirectory(local),
+    external: toolDirectory(external),
+    instructions,
+    mailActions: external.some(s => isMailServer(s) && enabledTools(s).some(t => ["send_email", "reply_email"].includes(t.name))),
+    browser: external.some(s => s.browser),
+    fetch: external.includes(BUILTIN_FETCH),
+  };
+}
+
+export function toolsForAI(servers) {
+  const { local, external, instructions } = toolGroupsForAI(servers);
+  return [local, external, instructions].filter(Boolean).join("\n");
 }
 
 // 要不要当成「工具说明」：本来就是查说明；或者拿某个服务自带的查参数工具（比如花园的 get_tool_schema）

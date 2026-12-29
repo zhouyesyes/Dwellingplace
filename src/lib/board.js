@@ -106,10 +106,8 @@ export function boardForAI(role, opt) {
   const parts = boardParts(role, opt).filter(p => p.text);
   return parts.length ? parts.map(p => `### ${p.title}\n${p.text}`).join("\n") : "";
 }
-export const boardRule = who => [
-  `共写的书有了进展、定下了下一步，可以写：[写书进度:书名|现在到哪了|下一步]，各 ${PROGRESS_MAX} 字以内，会更新上面「在写的书」。`,
-  `认识了新笔友、或者对某个笔友有了新的了解，可以写：[笔友:名字或邮箱|一句话]，${PAL_MAX} 字以内（是谁、聊到哪了、要记得的事）。`,
-].join("\n");
+export const writingRule = `共写讨论在书桌里。确定进展后可写 [写书进度:书名|现在到哪了|下一步]，两项各 ${PROGRESS_MAX} 字内。`;
+export const penpalRule = `认识新笔友或有新了解时写 [笔友:名字或邮箱|一句话]，${PAL_MAX} 字内，记下是谁、聊到哪或约定了什么。`;
 
 // ta回复里的 [写书进度:…]、[笔友:…]
 export function applyBoardTags(role, text, { project } = {}) {

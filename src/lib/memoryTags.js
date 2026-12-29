@@ -5,7 +5,6 @@ import { chatSummary } from "./chatSummary.js";
 import { selfMemoForAI } from "./selfMemo.js";
 import { presentContext, previousChat } from "./presentContext.js";
 import { isReferenceCard } from "./referenceLibrary.js";
-import { boardRule } from "./board.js";
 import { tail, sceneChatTokens } from "./budget.js";
 import { store, uid, loadMessages } from "../store/index.js";
 import { todayYmd } from "./dates.js";
@@ -191,7 +190,6 @@ export function memoryForAI(role, meName, { wake = false } = {}) {
     `需要更新某张卡片时写：[改记忆:#编号|新的内容]（也可以 [改记忆:#编号|新标题|新的内容]）。能直接改的就改原卡，别留两张互相矛盾的。`,
     `某张卡片说的事已经不成立了（比如病好了、搬家了），写 [过时记忆:#编号]，它会留作历史，不再当成现在的事。不常用了但还成立的写 [归档记忆:#编号]；特别要紧、想一直记着的写 [常驻记忆:#编号]（最多 ${PIN_MAX} 张）。`,
     `只记真正重要的事，不要每次都写；标题简短，内容一两句话。`,
-    boardRule(meName),
   ].filter(Boolean).join("\n");
 }
 
