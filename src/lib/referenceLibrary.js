@@ -2,6 +2,8 @@
 import { store, solo, roleById } from "../store/index.js";
 import { avatarDescriptors } from "./avatarReferenceCore.mjs";
 import { stickersOf } from "./stickers.js";
+import { configuredPet, orientationContent } from "./roleOrientation.js";
+import { referenceOf } from "./petReference.js";
 import { imageBase64 } from "./images.js";
 
 export const isReferenceCard = m => !!(m.referenceKind || m.avatarReference || m.orientationCard || m.petReference);
@@ -9,7 +11,7 @@ const catalog = { 头像库: "头像", 形象库: "形象", 表情库: "表情",
 const detail = /^(表情包?|读书|共写|资料|自存)[ ：:]+(.+)$/;
 export const isLibraryQuery = q => q === "资料库" || Object.hasOwn(catalog, q) || detail.test(q);
 
-export function referenceEntries(role) {
+export function referenceEntries(role, thread) {
   const rows = [];
   function add(category, id, title, content, img, card) {
     rows.push({ category, id: category + ":" + id, title, content, img, card });
@@ -19,12 +21,15 @@ export function referenceEntries(role) {
     if (store.memories.some(m => m.id === a.id && m.status && m.status !== "valid")) continue;
     add("头像", a.key, a.subject === "library" ? a.name : a.owner + "的当前头像", a.libraryName || "", a.img);
   }
-  add("形象", "forms", "可选桌宠", "蓝色小章鱼、橘色小螃蟹。可在聊天窗口选择，节日装扮随主题变化。");
+  const kind = configuredPet(role, thread);
+  if (kind) add("形象", "forms", "可选桌宠", "蓝色小章鱼、橘色小螃蟹。可在聊天窗口选择，节日装扮随主题变化。");
   if (role.me?.figure) add("形象", "user", "对方的形象", role.me.figure);
   for (const s of stickersOf(role.id)) add("表情", s.id, s.name, "", s.img);
   for (const m of store.memories) {
     if (m.roleId !== role.id || (m.status || "valid") !== "valid") continue;
-    if (m.referenceKind || m.petReference || m.orientationCard)
+    if (m.petReference && referenceOf(role.id, thread) !== m) continue;
+    if (m.orientationCard) add(kind ? "形象" : "定位", m.id, m.title, orientationContent(role, thread), null, m);
+    else if (m.referenceKind || m.petReference)
       add(m.referenceKind ? "自存" : "形象", m.id, m.title, m.content, m.img, m);
   }
   if (!solo(role)) {
@@ -43,8 +48,8 @@ export function referenceEntries(role) {
   return rows;
 }
 
-export async function lookupLibrary(role, q) {
-  const rows = referenceEntries(role);
+export async function lookupLibrary(role, q, thread) {
+  const rows = referenceEntries(role, thread);
   const match = q.match(detail);
   if (!match) {
     const category = catalog[q];

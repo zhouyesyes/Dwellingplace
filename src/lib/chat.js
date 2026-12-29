@@ -25,7 +25,7 @@ import { toast } from "./toast.js";
 import { boxPrompt, extractBox, hideBox, saveBox } from "./littleBox.js";
 import { deviceSpaceForAI, applyDeviceTags, transformDeviceTags } from "./deviceSpace.js";
 import { selfMemoForAI, applySelfMemoTags, stripSelfMemoTags } from "./selfMemo.js";
-import { orientationForAI } from "./roleOrientation.js";
+import { configuredPet, orientationForAI } from "./roleOrientation.js";
 import { externalThread, sendBridgeText, publishBridgeMessage } from "./musiBridge.js";
 import { avatarReferenceQuery } from "./avatarReference.js";
 import { petReferenceQuery } from "./petReference.js";
@@ -270,7 +270,7 @@ export function buildSystem(role, messages, { wake = false, mail = false, group 
     hasXinchao(role) ? xinchaoMemoryForAI(role, who) : memoryForAI(role, who, { wake }),
     wake ? "\n# 现在\n{{NOW}}\n" + orientationForAI(role, thread, { apiOnly: true }) : "",
     wake && role.signature ? "签名：" + role.signature : "",
-    wake ? "" : "\n# Library（按需查阅）\n只回复一行 [翻记忆:关键词]，等系统返回后再答。资料库可查：资料库、自存资料、资料 标题、头像库、我的头像、对方的头像、头像 名字、形象库、我的形象、表情库、表情 名字" + (solo(role) ? "" : "、读书资料、读书 书名、共写资料、共写 书名") + "。名字不代表图片内容，看到图片再描述。",
+    wake ? "" : "\n# Library（按需查阅）\n只回复一行 [翻记忆:关键词]，等系统返回后再答。资料库可查：资料库、自存资料、资料 标题、头像库、我的头像、对方的头像、头像 名字" + (configuredPet(role, thread) ? "、形象库、我的形象" : "") + "、表情库、表情 名字" + (solo(role) ? "" : "、读书资料、读书 书名、共写资料、共写 书名") + "。名字不代表图片内容，看到图片再描述。",
     hasXinchao(role) || wake ? "" : "也能查聊天、摘要和卡片。关键词用空格分隔，同时匹配。" + recallWhyForCC(role),
   ];
   return lines.filter(Boolean).join("\n");
@@ -1006,7 +1006,7 @@ export async function generate(thread, parentId, { speaker = null, resume = null
         recalled.add(rq);
         const ev = reactive({ text: `${role.name} 在翻记忆「${rq}」…`, before: true, at: keepSaid(text, rm.index) });
         msg.notes.push(ev);
-        const r = await recallForAI(role, rq, meName(role), { skip: new Set(history.map(m => m.id)) });
+        const r = await recallForAI(role, rq, meName(role), { thread, skip: new Set(history.map(m => m.id)) });
         ev.text = `${role.name} 翻了翻记忆「${rq}」· 找到 ${r.count} 条${r.parts?.some(p=>p.type==='image') ? (avatarReferenceQuery(rq,role)?' · 看了头像图片':' · 查看了资料图片') : ''}`;
         ev.detail = r.text;
         if (ctrl.signal.aborted) break;

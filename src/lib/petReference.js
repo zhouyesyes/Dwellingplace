@@ -1,8 +1,8 @@
 // 每个小机一张形象参考：只在外观变化时存PNG，需要看图时才读取，不逐帧保存。
 import { reactive, watch } from 'vue';
-import { store, roleById, latestThreadOf, MAIN, CRAB, uid } from '../store/index.js';
+import { store, roleById, uid } from '../store/index.js';
 import { PIN_MAX, accessOf, isLive } from './memoryTags.js';
-import { petForThread } from './pet.js';
+import { configuredPet } from './roleOrientation.js';
 import { get, set } from './kv.js';
 import { imageBase64, deleteImage } from './images.js';
 import { todayYmd } from './dates.js';
@@ -14,24 +14,28 @@ const REFERENCE_VERSION = '1'; // 画布布局变化时递增；主体与穿戴�
 const spriteVersions = new Map();
 const visualCode = data => { let n=2166136261;for(const value of data)n=Math.imul(n^value,16777619);return (n>>>0).toString(16); };
 const referenceId = roleId => 'pimg-' + roleId;
-export const referenceOf = roleId => store.memories.find(m => m.id===referenceId(roleId) && m.roleId===roleId && m.petReference);
+const storedReference = roleId => store.memories.find(m => m.id===referenceId(roleId) && m.roleId===roleId && m.petReference);
 function descriptor(roleId) {
- const role=roleById(roleId); if(!role || role.externalAgent) return null;
- const old=referenceOf(roleId);
- const thread=store.threads.find(t=>t.id===role.lastThreadId && t.roleId===role.id && !t.mail && !t.studio) || latestThreadOf(role.id);
- const selected=petForThread(thread,role.id);
- const kind=selected || old?.petReference?.kind || (role.id===MAIN?'octopus':role.id===CRAB?'crab':null);
+ const kind=configuredPet(roleById(roleId));
  if(!kind) return null;
  const holiday=store.settings.appearance?.theme==='christmas';
  const costume=holiday?visualCode(new TextEncoder().encode(JSON.stringify([petCostumeGeometry(kind),PET_HAT_PATHS,PET_RED,PET_SCARF_LIGHT]))):'none';
- return {roleId,kind,holiday,displayed:!!selected,key:[REFERENCE_VERSION,kind,holiday?'christmas':'daily',spriteVersions.get(kind)||'unloaded',costume].join(':')};
+ return {roleId,kind,holiday,displayed:true,key:[REFERENCE_VERSION,kind,holiday?'christmas':'daily',spriteVersions.get(kind)||'unloaded',costume].join(':')};
 }
 const same = (a,b) => a?.key===b?.key && a?.displayed===b?.displayed;
 const current = d => same(d,descriptor(d.roleId));
 const live = m => m && !['deleted','obsolete','pending'].includes(m.status);
+// 读取时也核对选择，避免切换窗口后在异步更新前短暂显示旧图。
+export function referenceOf(roleId, thread) {
+ const card = storedReference(roleId);
+ if (!card || !live(card)) return null;
+ const kind = configuredPet(roleById(roleId), thread);
+ if (!kind || kind !== card.petReference.kind || !same(card.petReference, descriptor(roleId))) return null;
+ return card;
+}
 function description(d) {
  const kind=d.kind==='crab'?'橘色的小螃蟹':'蓝色的小章鱼';
- return `我在栖所里是一只${kind}，像素画的。${d.holiday?'圣诞这几天，我戴着红帽子，也围上了红围巾。':'平时不戴帽子，就是图里这个样子。'}${d.displayed?'':'这会儿没有在聊天边上露面，小像还留在这里。'}想画头像、做表情包的时候，翻出来看看就好。`;
+ return `我在栖所里是一只${kind}，像素画的。${d.holiday?'圣诞这几天，我戴着红帽子，也围上了红围巾。':'平时不戴帽子，就是图里这个样子。'}想画头像、做表情包的时候，翻出来看看就好。`;
 }
 
 const sprites = new Map();
@@ -60,8 +64,16 @@ export async function renderPetReference(d) {
 const runs=new Map();
 export async function ensurePetReference(roleId) {
  if(runs.has(roleId)){await runs.get(roleId);return ensurePetReference(roleId);}
- let d=descriptor(roleId);if(!d)return null;
- const old=referenceOf(roleId);if(old && !live(old))return null; // 尊重手动回收/过时，不自行复活。
+ let d=descriptor(roleId);
+ const old=storedReference(roleId);
+ if (!d) {
+  // 仅移除系统自动生成的形象卡，原图可能被别处引用，留给正常存储清理。
+  if (live(old) && old.source?.type === 'appearance' && old.source.by === 'system') {
+   store.memories.splice(store.memories.indexOf(old), 1);
+  }
+  return null;
+ }
+ if(old && !live(old))return null; // 尊重手动回收/过时，不自行复活。
  const run=async()=>{
   petReferenceStatus.saving[roleId]=true;petReferenceStatus.errors[roleId]='';
   try{
@@ -75,7 +87,7 @@ export async function ensurePetReference(roleId) {
     if(!current(d)){await deleteImage(img);return null;}
    }
    if(!current(d))return null;
-   const existing=referenceOf(roleId);if(existing && !live(existing))return null;
+   const existing=storedReference(roleId);if(existing && !live(existing))return null;
    const content=description(d),now=Date.now();
    // 首次保存和旧版迁移时自动常驻一次；之后尊重她手动调整的使用方式。
    const autoPin = !existing?.petReference?.autoPinHandled;
@@ -94,13 +106,19 @@ export async function ensurePetReference(roleId) {
 }
 export const petReferenceQuery = raw => /形象|穿戴|桌宠|头像|表情包|贴纸|参考图|长什么样/.test(String(raw||''));
 export function petReferenceHint(role) {
- const d=descriptor(role?.id),m=referenceOf(role?.id);if(!d || (m&&!live(m)))return '';
+ if(!referenceOf(role?.id))return '';
  return '\n你的形象参考存于自己的记忆卡片「我的形象参考」。需要设计自己的头像、表情包或确认穿戴时，可单独回复一行 [翻记忆:我的形象] 按需查看图片；平时只记住形象说明，不附图，也不用每轮重复翻看。';
 }
-export async function petReferenceImageParts(role, card) {
+export async function petReferenceImageParts(role, card, thread) {
  if(!card || card.roleId!==role.id || !card.petReference || !live(card))return [];
- if(!same(card.petReference,descriptor(role.id)))return [{type:'text',text:'形象正在更新，这次没有附上旧图，请稍后再看。'}];
- try{const {data,mime}=await imageBase64(card.img);return [{type:'image',data,mime}];}
+ if(!configuredPet(role, thread))return [];
+ if(referenceOf(role.id, thread)!==card)return [{type:'text',text:'形象正在更新，这次没有附上旧图，请稍后再看。'}];
+ try{
+  const img=card.img;
+  const {data,mime}=await imageBase64(img);
+  if (card.img!==img || referenceOf(role.id, thread)!==card) return [];
+  return [{type:'image',data,mime}];
+ }
  catch{return [{type:'text',text:'形象参考图片暂时读取失败，请照实说明，不要声称已经看到了图片。'}];}
 }
 let stop;

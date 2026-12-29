@@ -6,7 +6,8 @@ import { memoriesOf, markUsed } from "./memoryTags.js";
 import { lettersOf } from "./letters.js";
 import { exactRank, bm25Rank, fuse, parseWhen, parseKinds, KINDS } from "./rank.js";
 import { favoriteContent } from "./favoritePages.mjs";
-import { ensurePetReference, petReferenceQuery, petReferenceImageParts } from "./petReference.js";
+import { configuredPet, orientationContent } from "./roleOrientation.js";
+import { referenceOf, ensurePetReference, petReferenceQuery, petReferenceImageParts } from "./petReference.js";
 import { isLibraryQuery, lookupLibrary } from "./referenceLibrary.js";
 import { avatarReferenceQuery, recallAvatarReferences } from "./avatarReference.js";
 import { shareLines } from "./share.js";
@@ -58,7 +59,7 @@ export function parseRecall(raw) {
   }
   return { q, kinds, when };
 }
-async function docsOf(role, me, skip) {
+async function docsOf(role, me, skip, thread) {
   const docs = [];
   const shared = chatSummary({ roleId: role.id });
   if (shared?.text) docs.push({ kind: "sum", text: shared.text, ts: shared.at, where: "所有聊天窗口共用的摘要" });
@@ -95,13 +96,15 @@ async function docsOf(role, me, skip) {
   }
   for (const m of memoriesOf(role.id)) {
     if (!["valid", "obsolete", undefined].includes(m.status)) continue;
-    docs.push({ kind: "card", text: `${m.title} ${m.content} ${(m.tags || []).join(" ")}`, ts: m.ts, card: m, pinned: m.access === "pinned", importance: m.importance, obsolete: m.status === "obsolete" });
+    if (m.petReference && referenceOf(role.id, thread) !== m) continue;
+    const content = m.orientationCard ? orientationContent(role, thread) : m.content;
+    docs.push({ kind: "card", content, text: `${m.title} ${content} ${(m.tags || []).join(" ")}`, ts: m.ts, card: m, pinned: m.access === "pinned", importance: m.importance, obsolete: m.status === "obsolete" });
   }
   return docs;
 }
-export async function searchAll(role, raw, me, { limit = 16, skip } = {}) {
+export async function searchAll(role, raw, me, { limit = 16, skip, thread } = {}) {
   const { q, kinds, when } = parseRecall(raw);
-  let docs = await docsOf(role, me, skip);
+  let docs = await docsOf(role, me, skip, thread);
   if (kinds) docs = docs.filter(d => kinds.has(d.kind));
   if (when) docs = docs.filter(d => d.ts >= when[0] && d.ts < when[1]);
   // 只给了范围、时间，没给关键词：按时间排
@@ -120,16 +123,16 @@ export async function searchAll(role, raw, me, { limit = 16, skip } = {}) {
 const day = ts => new Date(ts).toLocaleString("zh-CN", { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const short = (s, n) => { const t = String(s || "").replace(/\s+/g, " "); return t.length > n ? t.slice(0, n) + "…" : t; };
 export function hitLine(d, q, me, role) {
-  if (d.kind === "card") return `· 记忆卡片 #${d.card.id.slice(0, 4)} [${d.card.date}] ${d.card.title}：${short(d.card.content, 300)}${d.obsolete ? "（已过时：以前是这样，现在不是了）" : ""}`;
+  if (d.kind === "card") return `· 记忆卡片 #${d.card.id.slice(0, 4)} [${d.card.date}] ${d.card.title}：${short(d.content, 300)}${d.obsolete ? "（已过时：以前是这样，现在不是了）" : ""}`;
   if (d.kind === "sum") return `· ${d.where}里：${snippet(d.text, q, 120)}`;
   const ctx = d.kind === "chat" ? [d.prev && `前一句 ${d.prev.from === "user" ? me : role.name}：${short(plainOf(d.prev), 50)}`, d.next && `后一句 ${d.next.from === "user" ? me : role.name}：${short(plainOf(d.next), 50)}`].filter(Boolean).join("；") : "";
   return `· ${d.where} [${day(d.ts)}] ${d.who}：${snippet(d.text, q, 80)}${ctx ? `（${ctx}）` : ""}`;
 }
 // 给ta看的结果
-export async function recallForAI(role, raw, me, { skip } = {}) {
+export async function recallForAI(role, raw, me, { skip, thread } = {}) {
   const avatarScope=parseRecall(raw);
   if (isLibraryQuery(avatarScope.q) && !avatarScope.when && !avatarScope.kinds) {
-    const result = await lookupLibrary(role, avatarScope.q);
+    const result = await lookupLibrary(role, avatarScope.q, thread);
     store.searchLog ??= [];
     store.searchLog.unshift({ roleId: role.id, ts: Date.now(), q: raw.slice(0, 60), count: result.count, ids: [] });
     store.searchLog.splice(50);
@@ -143,9 +146,12 @@ export async function recallForAI(role, raw, me, { skip } = {}) {
     return {count:result.count,text:result.text,parts:result.parts};
   }
 
+  if (/^我的形象(参考)?$/.test(avatarScope.q) && !avatarScope.when && !avatarScope.kinds && !configuredPet(role, thread)) {
+    return { count: 0, text: "当前没有设置桌宠形象。", parts: [] };
+  }
   let referenceError = "";
   if (petReferenceQuery(raw)) { try { await ensurePetReference(role.id); } catch { referenceError = "形象参考更新失败，不能把旧图当作当前穿戴。"; } }
-  const r = await searchAll(role, raw, me, { skip });
+  const r = await searchAll(role, raw, me, { skip, thread });
   const scope = [r.kinds && [...r.kinds].map(k => KINDS[k]).join("、"), r.when && `${new Date(r.when[0]).toLocaleDateString("zh-CN")} 到 ${new Date(r.when[1] - 1).toLocaleDateString("zh-CN")}`].filter(Boolean).join("，");
   store.searchLog ??= [];
   const cards = r.hits.filter(d => d.kind === "card").map(d => d.card);
@@ -156,7 +162,7 @@ export async function recallForAI(role, raw, me, { skip } = {}) {
   const result = { count: r.hits.length, text: r.hits.length ? head + r.hits.map(d => hitLine(d, r.q, me, role)).join("\n") : `${head}（没有找到和「${r.q || raw}」有关的。换个说法、少一点字、或者放宽范围和时间再找找，或者就照实说记不清了。）` };
   const reference = cards.find(m=>m.petReference && m.roleId===role.id);
   result.parts = referenceError ? [{type:'text',text:referenceError}]
-    : petReferenceQuery(raw) && reference ? await petReferenceImageParts(role,reference) : [];
+    : petReferenceQuery(raw) && reference ? await petReferenceImageParts(role,reference,thread) : [];
   return result;
 }
 

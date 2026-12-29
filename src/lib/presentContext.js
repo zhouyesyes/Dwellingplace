@@ -21,7 +21,7 @@ function identity(r, thread) {
   const avatar = r.avatar && (r.avatars || []).find(a => a.img === r.avatar)?.name;
   return [
     `名字：${x.name}｜昵称：${r.nickname || unset}｜模型：${x.model}（${x.mode}）`,
-    `形象：${[x.form, x.outfit].filter(Boolean).join("，") || unset}｜头像：${avatar || (r.avatar ? "未命名图片" : unset)}`,
+    [x.form && `形象：${x.form}，${x.outfit}`, `头像：${avatar || (r.avatar ? "未命名图片" : unset)}`].filter(Boolean).join("｜"),
     `签名：${r.signature || unset}｜${mood(r.id)}`,
   ].join("\n");
 }
