@@ -334,7 +334,7 @@ function remove() {
 
     <div v-if="role" class="views">
       <button :class="{ on: view === 'timeline' }" @click="view = 'timeline'">Timeline</button>
-      <button :class="{ on: view === 'library' }" @click="view = 'library'">资料库</button>
+      <button :class="{ on: view === 'library' }" @click="view = 'library'">Library</button>
       <button :class="{ on: view === 'drawers' }" @click="view = 'drawers'">Drawers</button>
       <button v-if="!solo(role)" :class="{ on: view === 'scene' }" @click="view = 'scene'">Scenes</button>
       <button class="more" :class="{ due: reviewWaiting }" aria-label="更多" @click="menuOpen = !menuOpen">⋯</button>

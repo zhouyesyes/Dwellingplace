@@ -47,7 +47,7 @@ async function go() {
       </div>
       <button class="btn" :disabled="busy" @click="go">{{ busy ? "在翻……" : "翻一翻" }}</button>
       <template v-if="res">
-        <p v-if="res.library" style="white-space: pre-wrap">资料库 · {{ res.count }} 条<br>{{ res.text }}</p>
+        <p v-if="res.library" style="white-space: pre-wrap">Library · {{ res.count }} 条<br>{{ res.text }}</p>
         <p v-else class="meta">ta写的是 [翻记忆:{{ res.raw }}] · 在 {{ res.pool }} 条里找 · 用了 {{ res.ms }} 毫秒 · 找到 {{ res.lines.length }} 条（排在前面的更相关）</p>
         <article v-for="(x, i) in res.lines" :key="i" class="hit"><small>{{ i + 1 }} · {{ x.kind }}</small><p>{{ x.text }}</p></article>
         <p v-if="!res.library && !res.lines.length" class="meta">没找到。换个说法、放宽范围试试。</p>

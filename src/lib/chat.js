@@ -31,7 +31,7 @@ import { avatarReferenceQuery } from "./avatarReference.js";
 import { petReferenceQuery } from "./petReference.js";
 import { recallForAI } from "./recall.js";
 import { pixelStickerRE, pixelStickerHelp, parsePixels, drawPixels } from "./pixelSticker.mjs";
-import { addSticker, stickersForAI } from "./stickers.js";
+import { addSticker, stickersForAI, recentStickerParts } from "./stickers.js";
 import { LETTER_RE, applyLetterTags, lettersForAI } from "./letters.js";
 import { MOMENT_RE, applyMomentTags, momentRule } from "./moment.js";
 import { BOARD_RE, applyBoardTags } from "./board.js";
@@ -459,7 +459,7 @@ async function buildMessages(list, speaker = null, who = null, pdfAsText = false
   }
   if (!out.length || out[0].role !== "user") out.unshift({ role: "user", parts: [{ type: "text", text: "（开始聊天）" }] });
   if (out[out.length - 1].role !== "user") out.push({ role: "user", parts: [{ type: "text", text: "（继续）" }] });
-  return out;
+  return { messages: out, fresh };
 }
 
 // 当前显示的那条对话路径
@@ -615,12 +615,21 @@ export async function generate(thread, parentId, { speaker = null, resume = null
     const system = buildSystem(role, history, { mail: !!thread.mail, group, codex: codex || dsh, thread }) + (privateChat ? await boxPrompt(role) + "\n" + mirrorPrompt : "");
     // 粗略记一下系统提示里各块有多大，用量页里「都花在哪」要用
     msg.est = { system: estTokens(system), tools: estTokens(toolsForAI(serversForMode(role.id, mode).filter(s => s.tools?.length))) };
-    const messages = await buildMessages(history, group ? role.id : null, role, codex || dsh);
+    const { messages, fresh } = await buildMessages(history, group ? role.id : null, role, codex || dsh);
     if (continueFrom) messages.push({ role: "user", parts: [{ type: "text", text: "请从上一条回复断掉的地方接着写，补完剩下的内容。直接接下去，避免重述已经写过的部分。" }] });
     const note = contextNote(role, history, thread, previous);
     messages[messages.length - 1].parts.unshift({ type: "text", text: note.text });
     const tideImgs = await tideImageParts(role).catch(() => []);
     if (tideImgs.length) messages[messages.length - 1].parts.splice(1, 0, ...tideImgs);
+    // CLI 只接收最后一轮的图片。把双方近期发过的表情附在这里，保留原消息中的名称和发送方。
+    const latest = messages.at(-1).parts;
+    const owners = group ? thread.members || [MAIN, CRAB] : [role.id];
+    const stickerMessages = [...fresh].filter(m => !m.share && !m.poke && !m.groupLines && m.text?.includes("[表情")).map(m => ({
+      text: m.from === "ai" ? visibleText(m.text) : m.text,
+      sender: m.from === "user" ? "对方" : group && m.who && m.who !== role.id ? roleById(m.who)?.name || "群成员" : "你",
+    }));
+    const stickers = await recentStickerParts(stickerMessages, owners, latest);
+    if (stickers.length) latest.splice(1 + tideImgs.length, 0, ...stickers);
     const recent = recentToolResults(history);
     if (recent) messages[messages.length - 1].parts.unshift({ type: "text", text: recent });
     if (noFollow && noFollow !== "mail") messages[messages.length - 1].parts.unshift({ type: "text", text: `（这次不能续发：${noFollow}。一次回完就好。）` });

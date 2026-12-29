@@ -3,7 +3,7 @@ import { reactive } from "vue";
 import { decodeImage, fileActivity } from "./filePicker.js";
 import { store, uid, MAIN } from "../store/index.js";
 import { set } from "./kv.js";
-import { imageURL, deleteImage } from "./images.js";
+import { imageURL, deleteImage, imageBase64 } from "./images.js";
 
 export const STICKER_RE = /\[表情[:：]\s*([^\]\n]{1,30})\]/g;
 const ONLY_RE = /^\s*\[表情[:：]\s*([^\]\n]{1,30})\]\s*$/;
@@ -32,6 +32,41 @@ export function withStickers(html) {
     const u = s && stickerUrl(s);
     return u ? `<img class="sticker-inline" src="${u}" alt="${s.name}">` : all;
   });
+}
+
+// 表情图片只从当前窗口能用的库里取。相同表情发过几次也只传一张图。
+export async function recentStickerParts(messages, owners, latest) {
+  if (!messages.length) return [];
+  const available = new Map(owners.flatMap(stickersOf).map(s => [s.name, s]));
+  const sent = new Map();
+  for (const { text, sender } of messages) {
+    const body = text.replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`/g, "");
+    for (const [, name] of body.matchAll(STICKER_RE)) {
+      const sticker = available.get(name.trim());
+      if (!sticker?.img) continue;
+      const senders = sent.get(sticker) || new Set();
+      senders.add(sender);
+      sent.delete(sticker);
+      sent.set(sticker, senders);
+    }
+  }
+  // 给正常附件留出空间，达到通道上限时优先保留最近的表情。
+  const images = latest.filter(p => p.type === "image");
+  let slots = 30 - images.length;
+  let remaining = 8_000_000 - images.reduce((n, p) => n + p.data.length + 32, 0);
+  const parts = [];
+  for (const [s, senders] of [...sent].reverse()) {
+    if (slots <= 0 || remaining <= 0) break;
+    const { name, img } = s;
+    try {
+      const { data, mime } = await imageBase64(img);
+      if (!data || data.length + 32 > remaining || !owners.some(id => stickersOf(id).some(x => x.name === name && x.img === img))) continue;
+      parts.unshift({ type: "text", text: `（${[...senders].join("和")}最近发过的表情「${name}」）` }, { type: "image", data, mime });
+      slots--;
+      remaining -= data.length + 32;
+    } catch { /* 本机还没同步到图时，仍保留聊天原文中的表情名。 */ }
+  }
+  return parts;
 }
 
 // 存图：小的原样存（动图还会动、透明底保留），大的缩到 512 存成 webp
