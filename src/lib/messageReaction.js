@@ -36,7 +36,13 @@ export function toggleUserReaction(m, index, icon) {
   const reactions = m.userReactions ??= {};
   if (reactions[index] === icon) delete reactions[index];
   else reactions[index] = icon;
-  if (!Object.keys(reactions).length) delete m.userReactions;
+  const times = m.userReactionTimes ??= {};
+  if (reactions[index]) times[index] = Date.now();
+  else delete times[index];
+  if (!Object.keys(reactions).length) {
+    delete m.userReactions;
+    delete m.userReactionTimes;
+  }
 }
 
 export function userReactionNote(m, bubbles) {
@@ -47,4 +53,23 @@ export function userReactionNote(m, bubbles) {
     if (label) notes.push("「" + label + "」" + icon);
   }
   return notes.length ? "【对方贴在上条回复下的表情】" + notes.join("、") : "";
+}
+
+// 贴在早先气泡上的新回应，也要进入下一轮。只沿当前分支找，不受摘要和原文窗口裁剪影响。
+export function recentReactionNote(path, split, speaker) {
+  const last = path.findLast(m => m.from === "ai" && (!speaker || m.who === speaker) && !m.pending && !m.error && !m.incomplete);
+  const changes = [];
+  for (const m of path) {
+    if (m.from !== "ai" || !m.userReactions || m.pending || m.error || (speaker && m.who !== speaker)) continue;
+    const bubbles = split(m.text || "");
+    for (const [key, icon] of Object.entries(m.userReactions)) {
+      const at = m.userReactionTimes?.[key] || 0;
+      if (m !== last && (!at || at <= (last?.ts || 0))) continue;
+      const label = key === "image" ? "图片" : bubbles[Number(key)]?.replace(/\s+/g, " ").slice(0, 100);
+      if (label && reactionChoices.includes(icon)) changes.push({ at, text: "「" + label + "」 → " + icon });
+    }
+  }
+  if (!changes.length) return "";
+  return "【对方刚给你的消息贴了表情，箭头左边是你的原话或图片，右边是对方的回应】\n"
+    + changes.sort((a, b) => a.at - b.at).slice(-12).map(c => c.text).join("\n");
 }

@@ -11,7 +11,7 @@ const items = [
   { path: "/", label: "主页", icon: "home", art: "Home" },
   { path: "/record", label: "日常", icon: "calendar", art: "Days" },
   { path: "/memory", label: "记忆", icon: "heart", art: "Memory" },
-  { path: "/settings", label: "设置", icon: "settings", art: "Preferences" },
+  { path: "/settings", label: "设置", icon: "settings", art: "Settings" },
 ];
 const active = computed(() => items.findIndex(item => item.path === route.path));
 </script>

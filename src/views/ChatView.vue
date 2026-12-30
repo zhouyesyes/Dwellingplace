@@ -14,6 +14,7 @@ import { useRoute, useRouter } from "vue-router";
 import { store, MAIN, CRAB, GROUP, GROUP_TID, solo, roleById, threadsOf, createThread, deleteThread, loadMessages, messageCache, saveMessages, flushStore, setRoleModelSettings, replySettingsFor, apiFor, modelFor, BUBBLE_COLORS, fmtTokens } from "../store/index.js";
 import { generating, following, generate, sendMessage, resumeCodexChat, regenerate, editAndResend, deleteMessage, deleteAllVersions, selectVersion, pathOf, splitBubbles, isCodeBubble, fileToAttachment, CODEX_FILE_EXT, CODEX_FILE_LIMIT, summarizeThread, describeError, afterSummary, visibleText } from "../lib/chat.js";
 import { chatRepoSelections, loadRepos, repoState } from "../lib/repos.js";
+import { visibleNote } from "../lib/codexProgress.js";
 import { codexBase } from "../lib/codexJobs.js";
 import { dshApi } from "../lib/dsh.js";
 import { pokeText } from "../lib/poke.js";
@@ -274,7 +275,7 @@ const items = computed(() => {
   };
   for (const m of messages.value) {
     if (m.poke) { event(m, m, "poke"); continue; }
-    const all = (m.notes || []).map((n, i) => [n, i]);
+    const all = (m.notes || []).map((n, i) => [n, i]).filter(([n]) => visibleNote(n));
     const mid = m.from === "ai" && !m.error ? all.filter(([n]) => n.before && n.at > 0) : [];
     all.filter(([n]) => n.before && !mid.some(([x]) => x === n)).forEach(([n, i]) => event(m, n, i));
     if (!mid.length) {
@@ -1112,10 +1113,17 @@ const sumOwner = computed(() => summaryOwner(thread.value));
 const sharedSummary = computed(() => chatSummary(thread.value));
 const sumEdit = ref(null);
 const sumBusy = ref(false);
-function openSummary() { sumEdit.value = { text: sharedSummary.value?.text || "" }; }
+function openSummary() {
+  const text = sharedSummary.value?.text || "";
+  sumEdit.value = { text, base: text };
+}
+watch(() => sharedSummary.value?.text, () => {
+  if (sumEdit.value && sumEdit.value.text === sumEdit.value.base) openSummary();
+});
 function saveSummary() {
   const t = sumOwner.value, text = sumEdit.value.text.trim();
   if (!t) return;
+  if (sumEdit.value.base !== (t.summary?.text || "")) return toast("摘要已更新，请重新打开后编辑");
   if (text !== (t.summary?.text || "")) snapshotSum(t, "summary"); // 改之前的留一个版本
   if (!text) delete t.summary;
   else t.summary = { ...(t.summary || { upTo: null, count: 0 }), text, at: Date.now(), edited: true };
@@ -1126,7 +1134,7 @@ async function compressNow() {
   sumBusy.value = true;
   try {
     const n = await summarizeThread(thread.value, realRole.value);
-    sumEdit.value = { text: sharedSummary.value?.text || "" };
+    if (sumEdit.value) openSummary();
     toast(n ? `把 ${n} 条聊天整理进去了` : sharedSummary.value?.text ? "摘要已重新汇总" : "没有新的聊天要整理");
   } catch (e) {
     toast(`没整理成：${describeError(e)}`, 4000);
@@ -1529,18 +1537,18 @@ onBeforeUnmount(() => clearTimeout(pokeTimer));
       <p class="tip">进群时，每个人都会先看到群摘要和最近 {{ GROUP_TAIL }} 句；群里说的话会按时间记进你们各自主聊天的记录，标「群聊」。</p>
     </Sheet>
 
-    <!-- 摘要记忆：这个对话前面的聊天整理成的，结合新聊天重写整份摘要 -->
+    <!-- 摘要记忆：这个对话前面的聊天整理成的，自动追加，定期合并 -->
     <Sheet :open="!!sumEdit" :title="isGroup ? '群聊摘要' : '摘要记忆'" @close="sumEdit = null">
       <template v-if="sumEdit">
         <SummaryInfo :thread="thread" />
         <BigTextarea v-model="sumEdit.text" rows="10" :title="isGroup ? '群聊摘要' : '摘要记忆'" placeholder="还没有摘要：点下面「现在整理」，或者聊久了会自己整理" />
         <p v-if="isGroup" class="sum-tip">只整理本群聊记录，保存后供本群成员回复时参考。</p>
-        <p v-else class="sum-tip">用这个对话窗口的模型，结合新聊天重写并覆盖整份摘要。看到错的可以直接改。同一个小机的所有聊天窗口共用这份摘要。</p>
+        <p v-else class="sum-tip">小机会从聊天中挑出值得长期记住的事，放进记忆页「待确认」。</p>
         <div class="edit-actions">
           <button class="btn soft" :disabled="sumBusy" @click="compressNow">{{ sumBusy ? "在整理……" : "现在整理" }}</button>
-          <button class="btn" @click="saveSummary">保存</button>
+          <button class="btn" :disabled="sumBusy" @click="saveSummary">保存</button>
         </div>
-        <SumVersions :owner="sumOwner" @restored="sumEdit.text = sharedSummary?.text || ''" />
+        <SumVersions :owner="sumOwner" @restored="openSummary" />
       </template>
     </Sheet>
 

@@ -80,7 +80,7 @@ const BUCKETS = {
   pinned: { label: "常驻", test: m => isLive(m) && accessOf(m) === "pinned", tip: `每次、每个房间都带着，最多 ${PIN_MAX} 张` },
   normal: { label: "普通", test: m => isLive(m) && accessOf(m) === "normal" && memKind(m) === "card", tip: "平时不全带：按你说的话，每次自动想起最相关的几张" },
   archived: { label: "归档", test: m => isLive(m) && accessOf(m) === "archived", tip: "还成立，但不常用了：不自动想起，只在搜索时出现" },
-  pending: { label: "待确认", test: m => m.status === "pending", tip: "讨论室压缩时挑出来的：新的事，或者「建议修改」某张旧卡。你点同意才生效，不要的删掉；确认前不给ta、不自动想起" },
+  pending: { label: "待确认", test: m => m.status === "pending", tip: "小机整理聊天或讨论时挑出来的：新的事，或者「建议修改」某张旧卡。你点同意才生效，不要的删掉；确认前不给ta、不自动想起" },
   obsolete: { label: "已过时", test: m => m.status === "obsolete", tip: "以前成立、现在不是了：留作历史，不当成现在的事" },
   deleted: { label: "回收站", test: m => m.status === "deleted" && memKind(m) !== "insight", tip: "不再给ta；可以恢复，也可以彻底删掉" },
 };
@@ -189,9 +189,14 @@ const sums = computed(() => {
 });
 const sumEdit = ref(null);
 const sumBusy = ref(false);
+function editSummary(t) {
+  const text = chatSummary(t.summaryWindow)?.text || "";
+  sumEdit.value = { t, text, base: text };
+}
 function saveSum() {
   const { text } = sumEdit.value;
   const t = summaryOwner(sumEdit.value.t);
+  if (sumEdit.value.base !== (t.summary?.text || "")) return toast("摘要已更新，请重新打开后编辑");
   if (text.trim() !== (t.summary?.text || "")) snapshotSum(t, "summary"); // 改之前的留一个版本
   if (text.trim()) t.summary = { ...t.summary, text: text.trim(), at: Date.now(), edited: true };
   else delete t.summary;
@@ -201,7 +206,7 @@ async function sumNow() {
   sumBusy.value = true;
   try {
     const n = await summarizeThread(sumEdit.value.t.summaryWindow, role.value, sumEdit.value.t.summaryWindow.id ? {} : { path: [] });
-    sumEdit.value.text = chatSummary(sumEdit.value.t)?.text || "";
+    if (sumEdit.value) editSummary(sumEdit.value.t);
     toast(n ? `把 ${n} 条聊天整理进去了` : "共享摘要已重新汇总");
   } catch (e) { toast(`没整理成：${describeError(e)}`, 4000); } finally { sumBusy.value = false; }
 }
@@ -431,7 +436,7 @@ function remove() {
         </button>
         <div v-if="openDrawer === d.key" class="drw-body">
           <template v-if="d.key === 'sum'">
-      <article v-for="t in sums" :key="t.id" class="sum" @click="sumEdit = { t, text: t.summary.text }">
+      <article v-for="t in sums" :key="t.id" class="sum" @click="editSummary(t)">
         <div class="meta"><span>「{{ t.title }}」 · {{ t.summary.count || 0 }} 条整理成{{ t.summary.from ? `（从「${t.summary.from}」带来）` : "" }}</span><span>{{ t.summary.at ? new Date(t.summary.at).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" }) : "" }}</span></div>
         <p>{{ t.summary.text }}</p>
       </article>
@@ -488,12 +493,12 @@ function remove() {
       <template v-if="sumEdit">
         <SummaryInfo :thread="sumEdit.t.summaryWindow" />
         <BigTextarea v-model="sumEdit.text" rows="10" title="聊天摘要" />
-        <p class="tip">所有聊天窗口共用这份摘要。整理时使用最近聊天窗口的模型，看到错的可以直接改。</p>
+        <p class="tip">所有聊天窗口共用这份摘要。由小机用自己的模型整理，看到错的可以直接改。</p>
         <div class="edit-actions">
           <button class="btn soft" :disabled="sumBusy" @click="sumNow">{{ sumBusy ? "在整理……" : "现在整理" }}</button>
-          <button class="btn" @click="saveSum">保存</button>
+          <button class="btn" :disabled="sumBusy" @click="saveSum">保存</button>
         </div>
-        <SumVersions :owner="summaryOwner(sumEdit.t)" @restored="sumEdit.text = chatSummary(sumEdit.t)?.text || ''" />
+        <SumVersions :owner="summaryOwner(sumEdit.t)" @restored="editSummary(sumEdit.t)" />
       </template>
     </Sheet>
 

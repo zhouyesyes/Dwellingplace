@@ -50,7 +50,7 @@ export function snapshotSum(owner, key) {
   if (!s?.text) return;
   const vers = (owner[key + "Vers"] ??= []);
   const last = vers[vers.length - 1];
-  if (last && last.text === s.text && last.upTo === s.upTo) return;
+  if (last && last.text === s.text && last.upTo === s.upTo && JSON.stringify(last.progress) === JSON.stringify(s.progress)) return;
   vers.push({ ...JSON.parse(JSON.stringify(s)), savedAt: Date.now() });
   if (vers.length > VER_MAX) vers.splice(0, vers.length - VER_MAX);
 }
