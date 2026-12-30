@@ -12,7 +12,7 @@ import { reactive } from "vue";
 import { keys as idbKeys } from "idb-keyval";
 import { get, set, del, onRemoteChange } from "./kv.js";
 import { uid } from "../store/index.js";
-import { pickFile, saveImage, deleteImage, CHAT_IMAGE } from "./images.js";
+import { pickAndCrop, deleteImage } from "./images.js";
 
 export const bench = reactive({ ready: false, orders: {}, notes: {}, folders: {}, tips: {}, cover: null, title: null });
 const kindOf = k => (k.startsWith("bord:") ? "orders" : k.startsWith("note:") ? "notes" : k.startsWith("fold:") ? "folders" : k.startsWith("tip:") ? "tips" : null);
@@ -49,10 +49,9 @@ export async function renameBench(name) {
 // ---------- 首页首图 ----------
 const COVER_KEY = "benchcover";
 // 从相册选一张（先压缩再存）；换图时旧的那张图删掉。取消了返回 false
-export async function pickCover() {
-  const [file] = await pickFile("image/*");
-  if (!file) return false;
-  const img = await saveImage(file, CHAT_IMAGE);
+export async function pickCover(aspect) {
+  const img = await pickAndCrop({ aspect, title: "裁剪工作台首图" });
+  if (!img) return false;
   const old = bench.cover?.img;
   bench.cover = { img, ts: Date.now() };
   await set(COVER_KEY, plain(bench.cover));
@@ -366,10 +365,9 @@ export async function saveOrder(parent, ids) {
   await set("bord:" + key, ids);
   bench.orders[key] = ids;
 }
-export async function folderCover(id, clear = false) {
-  const [file] = clear ? [] : await pickFile("image/*");
-  if (!clear && !file) return;
-  const img = file ? await saveImage(file,CHAT_IMAGE) : null;
+export async function folderCover(id, clear, aspect) {
+  const img = clear ? null : await pickAndCrop({ aspect, title: "裁剪文件夹头图" });
+  if (!clear && !img) return;
   const f = bench.folders[id];
   if (!f) return;
   const old = f.img;

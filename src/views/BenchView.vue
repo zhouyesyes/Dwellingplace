@@ -78,11 +78,14 @@ async function remove() {
 }
 const go = n => router.push(`/bench/n/${n.id}`);
 // ---------- 首页首图（文件夹可单独设置头图）----------
-const coverUrl = useImage(() => bench.cover?.img);
+const coverUrl = useImage(() => inSub.value ? folder.value?.img : bench.cover?.img);
+const frame = ref(null);
+const aspect = () => frame.value.clientWidth / frame.value.clientHeight;
+watch(folderId, () => { q.value = ""; });
 const coverMenu = ref(false);
 async function setCover() {
   coverMenu.value = false;
-  try { await pickCover(); } catch (e) { alert("图没保存：" + (e?.message || "请重试")); }
+  try { await pickCover(aspect()); } catch (e) { alert("图没保存：" + (e?.message || "请重试")); }
 }
 async function dropCover() { coverMenu.value = false; await clearCover(); }
 // 点标题改名（单独同步，两台设备都显示新名字；清空或写回「工作台」就是默认）
@@ -99,10 +102,26 @@ const entries = computed(() => {
   return [...folders.value,...notes.value].sort((a,b)=>(ranks.get(a.id) ?? -1)-(ranks.get(b.id) ?? -1));
 });
 const target = ref(null);
+// 短按进入，长按后才接管拖动。普通滑动仍可滚动列表。
+const dragging = ref(null);
+let blockClick = false;
 function sortStart(e,item) {
+  if (entries.value.length<2 || e.button || !e.isPrimary || e.target.closest(".more")) return;
   const handle = e.currentTarget, parent = folderId.value;
-  handle.setPointerCapture(e.pointerId);
+  blockClick = false;
+  const timer = setTimeout(() => {
+    if (!handle.isConnected || !e.target.closest("button")?.hasPointerCapture(e.pointerId)) return;
+    dragging.value = item.id;
+    blockClick = true;
+  },350);
+  e.target.closest("button")?.setPointerCapture(e.pointerId);
+  const preventScroll = ev => { if (dragging.value && ev.cancelable) ev.preventDefault(); };
+  handle.addEventListener("touchmove",preventScroll,{ passive:false });
   handle.onpointermove = p => {
+    if (!dragging.value) {
+      if (Math.hypot(p.clientX-e.clientX,p.clientY-e.clientY)>7) clearTimeout(timer);
+      return;
+    }
     const row = document.elementFromPoint(p.clientX,p.clientY)?.closest("[data-entry]");
     target.value = row?.dataset.entry || null;
     const page = handle.closest(".workspace-page");
@@ -111,6 +130,10 @@ function sortStart(e,item) {
   };
   handle.onpointercancel = () => { target.value=null; };
   handle.onlostpointercapture = async () => {
+    clearTimeout(timer);
+    handle.removeEventListener("touchmove",preventScroll);
+    dragging.value=null;
+    setTimeout(()=>{ blockClick=false; },350);
     const ids = entries.value.map(v=>v.id);
     const from = ids.indexOf(item.id), to = ids.indexOf(target.value);
     target.value=null;
@@ -124,7 +147,7 @@ function sortStart(e,item) {
 async function changeImage(id,clear=false) {
   menu.value=null;
   addOpen.value=false;
-  try { await folderCover(id,clear); } catch { alert("头图没有保存"); }
+  try { await folderCover(id,clear,aspect()); } catch { alert("头图没有保存"); }
 }
 async function loadFile(map) {
   addOpen.value=false;
@@ -137,6 +160,7 @@ async function loadFile(map) {
 
 <template>
   <div class="page bench">
+    <div ref="frame" aria-hidden="true" class="cover-size" />
     <!-- 最外层：和底栏别的页一样的大标题；里面一层换成返回键 -->
     <!-- 首页：有首图就铺满顶部、往下淡进页面底色，标题压在图的下沿；没图只留一个淡淡的入口 -->
     <div v-if="!inSub && bench.cover && coverUrl" class="hero" :style="{ backgroundImage: `url(${coverUrl})` }" @click="coverMenu = true">
@@ -146,14 +170,13 @@ async function loadFile(map) {
       <h1 class="tab-title lefty plain" @click="renameHome">{{ benchName() }}</h1>
       <button v-if="bench.ready && !bench.cover" class="addcover" @click="setCover"><Icon name="image" :size="15" />加一张首图</button>
     </template>
-    <header v-else class="sub">
+    <header v-else class="sub" :class="{hero: folder?.img && coverUrl}" :style="folder?.img && coverUrl ? { backgroundImage: `url(${coverUrl})` } : null">
       <button class="icon-btn" aria-label="返回" @click="up"><Icon name="back" /></button>
       <div class="t"><h1>{{ title }}</h1><small v-if="crumb">{{ crumb }}</small></div>
       <button class="icon-btn" aria-label="新建" @click="addOpen = true"><Icon name="plus" /></button>
     </header>
 
-    <FolderImage v-if="folder?.img" class="folder-cover" :img="folder.img" />
-    <div class="search">
+    <div v-if="!inSub" class="search">
       <Icon name="search" :size="18" />
       <input v-model="q" type="search" placeholder="搜标题和正文" enterkeyhint="search" />
       <button v-if="q" class="x" aria-label="清掉" @click="q = ''"><Icon name="close" :size="16" /></button>
@@ -161,7 +184,7 @@ async function loadFile(map) {
     </div>
 
     <!-- 搜索结果 -->
-    <section v-if="q.trim()" class="list">
+    <section v-if="!inSub && q.trim()" class="list">
       <button v-for="h in hits" :key="h.note.id" class="row" @click="go(h.note)">
         <span class="ic"><Icon name="file" :size="20" /></span>
         <span class="tx"><b>{{ h.note.title }}</b><small>{{ h.snip }}</small></span>
@@ -186,7 +209,9 @@ async function loadFile(map) {
       </section>
 
       <section class="list">
-        <div v-for="n in entries" :key="n.id" class="rowwrap" :data-entry="n.id" :class="{destination: target===n.id}">
+        <div v-for="n in entries" :key="n.id" class="rowwrap" :data-entry="n.id" :class="{destination: target===n.id, moving:dragging===n.id}"
+          @pointerdown="sortStart($event,n)" @contextmenu.prevent @dragstart.prevent
+          @click.capture="blockClick && $event.stopPropagation()">
           <button v-if="bench.folders[n.id]" class="row" @click="router.push({path:'/bench',query:{f:n.id}})">
             <span class="ic fold"><FolderImage v-if="n.img" class="thumb" :img="n.img"/><Icon v-else name="folder" :size="21"/></span>
             <span class="tx"><b>{{ n.name }}</b><small>{{ count(n) }}</small></span>
@@ -196,9 +221,6 @@ async function loadFile(map) {
             <span class="tx"><b>{{ n.title }}<i v-if="tipsOf(n.id).length" class="dot" title="有小纸条" /></b>
               <small>{{ when(n.ts) }} · {{ snip(n) }}</small>
             </span>
-          </button>
-          <button v-if="entries.length>1" class="grip" aria-label="拖动排序" @pointerdown.prevent="sortStart($event,n)">
-            <svg width="18" height="20" viewBox="0 0 18 20" fill="currentColor"><circle v-for="i in 6" :key="i" :cx="i%2?6:12" :cy="4+6*Math.floor((i-1)/2)" r="1.4"/></svg>
           </button>
           <button class="more" aria-label="更多" @click="menu = { kind: bench.folders[n.id]?'folder':'note', item:n }"><Icon name="more" :size="18" /></button>
         </div>
@@ -229,8 +251,6 @@ async function loadFile(map) {
 
     <Sheet :open="!!menu && !picking" :title="menu ? (menu.item.title || menu.item.name) : ''" @close="menu = null">
       <div class="acts">
-        <button v-if="menu?.kind==='folder'" class="act" @click="changeImage(menu.item.id)">{{ menu.item.img ? '更换头图' : '添加头图' }}</button>
-        <button v-if="menu?.item.img" class="act" @click="changeImage(menu.item.id,true)">移除头图</button>
         <button v-if="menu?.kind==='note'" class="act" @click="exportFile(menu.item);menu=null">导出 Markdown</button>
         <button v-if="menu?.kind==='note'" class="act" @click="exportFile(menu.item, 'txt');menu=null">导出 TXT</button>
         <button class="act" @click="rename"><Icon name="edit" :size="20" />改名</button>
@@ -243,11 +263,15 @@ async function loadFile(map) {
 </template>
 
 <style scoped>
-.folder-cover { display:block; width:100%; height:clamp(140px,28vw,240px); object-fit:cover; border-radius:18px; margin-bottom:14px; }
 .thumb { width:36px; height:36px; border-radius:inherit; object-fit:cover; }
-.grip { background:none; border:0; color:var(--text-3); padding:12px 7px; touch-action:none; cursor:grab; }
 .destination { background:var(--blue); }
-.hero { position: relative; height: calc(var(--safe-top) + 250px); margin: calc(-1 * (var(--safe-top) + 18px)) -18px 8px; background-size: cover; background-position: center; display: flex; align-items: flex-end; cursor: pointer; }
+.page.bench { --side:18px; --height:calc(var(--safe-top) + 285px); max-width:none; }
+@media(min-width:760px) { .page.bench { --side:28px; } }
+.cover-size { height:var(--height); width:100%; visibility:hidden; pointer-events:none; position:absolute; inset:0 0 auto; }
+.page.bench { position:relative; }
+.rowwrap { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+.rowwrap.moving { opacity:.55; }
+.bench .hero { position: relative; height:var(--height); margin: calc(-1 * (var(--safe-top) + 18px)) calc(-1 * var(--side)) 8px; background-size: cover; background-position: center; display: flex; align-items: flex-end; cursor: pointer; }
 /* 往下淡进页面底色：用 --bg，浅色深色都自然 */
 .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 0%, transparent) 35%, color-mix(in srgb, var(--bg) 70%, transparent) 75%, var(--bg) 100%); pointer-events: none; }
 .hero .tab-title { position: relative; z-index: 1; width: 100%; height: auto; padding: 0 18px 4px; margin: 0; text-shadow: 0 1px 8px color-mix(in srgb, var(--bg) 70%, transparent); }
@@ -258,7 +282,12 @@ async function loadFile(map) {
 .sub .t { flex: 1; min-width: 0; }
 .sub h1 { margin: 0; font-size: 1.2rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sub small { color: var(--text-3); font-size: .78rem; }
-.sub .sp { width: 42px; }
+.bench .sub.hero { cursor:default; align-items:flex-start; justify-content:space-between; padding:calc(var(--safe-top) + 18px) var(--side) 0; }
+.sub.hero .icon-btn { position:relative; z-index:1; }
+.sub.hero .t { position:absolute; bottom:26%; left:var(--side); right:var(--side); z-index:1; color:white; text-shadow:0 1px 6px #000b; }
+.sub.hero small { color:inherit; }
+.sub.hero::after { background:linear-gradient(transparent 30%,#0005 70%,var(--bg) 100%); }
+.bench .hero .tab-title { padding:0 var(--side) 4px; }
 .search { position: relative; display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px 0 14px; height: 42px; color: var(--text-3); margin-bottom: 14px; }
 .search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; height: 100%; color: var(--text); font-size: 16px; }
 .search input::-webkit-search-cancel-button { display: none; }
