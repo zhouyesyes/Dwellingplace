@@ -68,7 +68,7 @@ function finish(el) {
 .down .children > .branch:first-child::after { left: 50%; }
 .down .children > .branch:last-child::after { right: 50%; }
 .outline .branch { display: block; padding: 0; }
-.outline .children { border-left: 1px solid var(--rail); padding: 0 0 0 clamp(10px,2vw,24px); margin-left: 12px; }
+.outline .children { border-left: 1px solid var(--rail); padding: 0 0 0 clamp(4px,1vw,10px); margin-left: 12px; }
 .outline .root > .children { padding: 0; margin: 0; border: none; }
 .outline .children::before,.outline .branch::before,.outline .branch::after { display: none; }
 .outline .branch > .topic, .outline .root > .children > .branch > .topic { padding: 3px 0; background: transparent; color: inherit; align-items: flex-start; }
