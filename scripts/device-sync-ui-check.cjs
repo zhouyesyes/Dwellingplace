@@ -69,12 +69,14 @@ const fs=require('node:fs'), os=require('node:os'), path=require('node:path'), h
     await a.getByLabel('确认新密码').fill(password);
     await a.getByRole('button',{name:'保存账号'}).click();
     await a.getByText('账号 · 小屋',{exact:true}).waitFor();
+    assert.equal(await a.locator('.recovery a').getAttribute('href'),front+'/');
     await a.getByRole('button',{name:'生成绑定码',exact:true}).click();
     const output=a.getByLabel('一次性绑定码');await output.waitFor();const code=await output.innerText();
     const b=await makePage(!!process.env.QISUO_ACCOUNT_CHECK);
     await b.evaluate(async()=>{await(await import('/src/lib/kv.js')).set('note:new','新设备离线内容');});
     if(process.env.QISUO_ACCOUNT_CHECK){
-      await b.getByText('设备与服务器',{exact:true}).click();
+      await b.getByText('设备名称（选填）',{exact:true}).click();
+      assert.equal(await b.getByLabel('数据服务器地址').count(),0);
       await b.getByLabel('设备名称').fill('我的平板');
     }else{
       await b.goto(front+'/#/settings/sync');

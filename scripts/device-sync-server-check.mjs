@@ -114,6 +114,14 @@ try {
   assert.equal((await req('/redeem',{body:{code:'错误绑定码',nonce:nonce()}})).status,429);
   clock+=600001;
   assert.equal((await req('/redeem',{body:{code:'错误绑定码',nonce:nonce()}})).status,400);
+  // 所有设备都被撤销后，账号仍能独立取回原数据。
+  await json(await req('/devices/'+first.device.id,{token:first.token,method:'DELETE'}));
+  assert(JSON.parse(readFileSync(join(dir,'sync-devices.json'),'utf8')).devices.every(d=>d.revokedAt));
+  service=createDeviceSync(options);
+  const restored=await json(await login(changed));
+  assert.equal((await json(await req('/item?k=meta',{token:restored.token}))).text,'原来的栖所');
+  assert.equal((await req('/devices',{token:first.token})).status,401);
+  console.log('通过：全部设备撤销后重启服务，仅凭账号密码取回原数据');
   // 账本损坏不能回到“没有设备”，主口令恢复入口仍拒绝。
   writeFileSync(join(dir,'sync-devices.json'),'{bad'); service=createDeviceSync(options);
   assert.equal((await req('/migrate',{token:master,body:{nonce:nonce()}})).status,503);

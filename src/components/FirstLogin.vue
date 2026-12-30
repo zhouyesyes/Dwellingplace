@@ -46,10 +46,10 @@ async function login() {
         <label>账号<input class="input" v-model.trim="username" required maxlength="64" autocomplete="username" autocapitalize="none" spellcheck="false" /></label>
         <label>密码<input class="input" v-model="password" required type="password" minlength="12" maxlength="128" autocomplete="current-password" /></label>
         <details :open="separate">
-          <summary>设备与服务器</summary>
+          <summary>{{ separate ? '设备与服务器' : '设备名称（选填）' }}</summary>
           <label>设备名称<input class="input" v-model.trim="name" maxlength="60" :placeholder="defaultName" autocomplete="off" /></label>
-          <label>数据服务器地址<input class="input" v-model.trim="origin" inputmode="url" autocapitalize="none" autocomplete="off" :required="separate" :placeholder="separate ? 'https://你的服务器域名' : '默认使用当前网址'" /></label>
-          <small>只填自己的服务器域名，不含口令或路径。</small>
+          <label v-if="separate">数据服务器地址<input class="input" v-model.trim="origin" inputmode="url" autocapitalize="none" autocomplete="off" :required="separate" :placeholder="separate ? 'https://你的服务器域名' : '默认使用当前网址'" /></label>
+          <small v-if="separate">只填自己的服务器域名，不含口令或路径。</small>
         </details>
         <button class="btn" :disabled="busy">{{ busy ? '正在登录…' : '登录并同步' }}</button>
         <footer>

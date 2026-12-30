@@ -29,6 +29,14 @@ const accountAction = () => act(async () => {
 const scannerOpen = ref(false), scanned = ref(null);
 const clock = ref(Date.now());
 const bound = computed(() => !!binding.device && !syncState.revoked);
+// 只复制服务器首页，不携带设备凭证、绑定码或旧同步路径。
+const loginUrl = computed(() => binding.server ? new URL('/', binding.server).href : '');
+async function copyLoginUrl() {
+  try {
+    await navigator.clipboard.writeText(loginUrl.value);
+    toast('已复制登录网址，请保存到书签');
+  } catch { toast('请长按上方网址复制'); }
+}
 const remaining = computed(() => Math.max(0, Math.ceil((binding.expiresAt - clock.value) / 1000)));
 const shownCode = computed(() => remaining.value ? binding.code : '');
 const qrResult = computed(() => {
@@ -109,7 +117,12 @@ async function revoke(d) {
       </form>
       <template v-if="bound">
         <template v-if="!editing">
-          <p v-if="binding.username">账号 · {{ binding.username }}</p>
+          <div v-if="binding.username && loginUrl" class="recovery">
+            <b>账号 · {{ binding.username }}</b>
+            <p>请保存这个网址。换设备后打开它，用账号和密码就能找回已同步的内容，无需旧设备在线。</p>
+            <a :href="loginUrl" target="_blank" rel="noreferrer">{{ loginUrl }}</a>
+            <button class="btn small wide" @click="copyLoginUrl">复制登录网址</button>
+          </div>
           <button class="btn soft wide" :disabled="busy" @click="username = binding.username; clearPasswords(); editing = true">{{ binding.username ? '修改账号或密码' : '设置账号和密码' }}</button>
         </template>
         <p><button class="namebtn" :disabled="busy" @click="rename(binding.device)">{{ binding.device.name }} ✎</button></p>
@@ -173,6 +186,9 @@ async function revoke(d) {
 </template>
 
 <style scoped>
+.recovery { margin: 14px 0 0; padding: 14px; border-radius: 16px; background: var(--card-2); overflow-wrap: anywhere; }
+.recovery p { margin: 8px 0; font-size: .92rem; line-height: 1.6; }
+.recovery a { color: var(--text); user-select: text; -webkit-user-select: text; }
 progress { display: block; width: 100%; accent-color: var(--text); }
 h3 { margin: 24px 0 0; font-size: 1rem; }
 .binding-qr { display: block; width: min(100%, 300px); height: auto; margin: 16px auto; background: white; }
