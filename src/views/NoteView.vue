@@ -1,6 +1,7 @@
 <script setup>
 // 一篇笔记：纯文字，自动保存。点正文进入编辑。
 // 底下：ta们挂的小纸条（她点好才改）
+import MindMap from "../components/bench/MindMap.vue";
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Icon from "../components/Icon.vue";
@@ -18,6 +19,7 @@ import {
 const route = useRoute(), router = useRouter();
 const id = computed(() => route.params.id);
 const note = computed(() => bench.notes[id.value]);
+const outline = ref(false);
 const editing = ref(false);
 const body = ref(null), titleEl = ref(null);
 const titleText = ref("");
@@ -30,7 +32,7 @@ watch(note, n => { if (n && document.activeElement !== titleEl.value) titleText.
 // 这篇被别的设备删了：退出到所属列表
 watch(() => [bench.ready, note.value], () => { if (bench.ready && !note.value) exitPage(router); });
 // 换了一篇（点链接跳过去）：回到阅读状态
-watch(id, () => { editing.value = false; });
+watch(id, () => { outline.value = false; editing.value = false; });
 
 const back = () => { flushNote(id.value); exitPage(router); };
 onBeforeUnmount(() => flushNote(id.value));
@@ -82,13 +84,15 @@ async function remove() {
     <header class="top">
       <button class="icon-btn" aria-label="返回" @click="back"><Icon name="back" /></button>
       <span class="crumb">{{ crumb }}</span>
-      <button class="icon-btn" :aria-label="editing ? '完成' : '编辑'" @click="editing ? (editing = false, flushNote(id)) : startEdit()"><Icon :name="editing ? 'check' : 'edit'" /></button>
+      <button class="outline-toggle" v-if="note.mindMap" @click="outline = !outline; editing = outline; flushNote(id)">{{ outline ? "看导图" : "编辑大纲" }}</button>
+      <button v-else class="icon-btn" :aria-label="editing ? '完成' : '编辑'" @click="editing ? (editing = false, flushNote(id)) : startEdit()"><Icon :name="editing ? 'check' : 'edit'" /></button>
       <button class="icon-btn" aria-label="更多" @click="menu = true"><Icon name="more" /></button>
     </header>
 
     <input ref="titleEl" v-model="titleText" class="title" placeholder="标题" enterkeyhint="done" @blur="saveTitle" @keydown.enter.prevent="$event.target.blur()" />
 
-    <textarea v-if="editing" ref="body" v-model="text" v-auto-grow class="body" placeholder="写点什么…" @blur="flushNote(id)" />
+    <MindMap v-if="note.mindMap && !outline" :key="id" v-model="text" :title="note.title" @rename="titleEl.focus(); titleEl.select()" />
+    <textarea v-else-if="editing" ref="body" v-model="text" v-auto-grow class="body" :placeholder="note.mindMap ? '每行一个分支，行首加两个空格表示下一级' : '写点什么…'" @blur="flushNote(id)" />
     <div v-else class="body read" @click="startEdit">{{ text }}<span v-if="!text" class="ph">点一下开始写…</span></div>
 
     <!-- ta们的建议：她点好才生效 -->
@@ -116,6 +120,7 @@ async function remove() {
 </template>
 
 <style scoped>
+.outline-toggle { border: 0; background: var(--card); border-radius: 18px; padding: 9px 14px; box-shadow: var(--shadow-soft); }
 .top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .crumb { flex: 1; min-width: 0; color: var(--text-3); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .title { width: 100%; border: 0; background: none; outline: none; font-size: 1.5rem; font-weight: 600; padding: 8px 2px; color: var(--text); }

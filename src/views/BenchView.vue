@@ -34,14 +34,14 @@ const crumb = computed(() => (folderId.value ? pathOf(folderId.value).slice(0, -
 const up = () => exitPage(router);
 
 const count = f => { const s = folderStats(f.id); return s.notes + s.folders ? `${notesIn(f.id).length} 篇${s.folders ? ` · ${s.folders} 个文件夹` : ""}` : "空的"; };
-const snip = n => String(n.body || "").replace(/\s+/g, " ").trim().slice(0, 40) || "（还没写）";
+const snip = n => n.mindMap ? "思维导图 · " + (n.body.trim().replace(/\s+/g, " ").slice(0, 36) || "点开添加分支") : String(n.body || "").replace(/\s+/g, " ").trim().slice(0, 40) || "（还没写）";
 const when = ts => { const d = new Date(ts), n = new Date(); return d.toDateString() === n.toDateString() ? `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : `${d.getMonth() + 1}.${d.getDate()}`; };
 
 // ---------- 新建 ----------
 const addOpen = ref(false);
-async function addNote() {
+async function addNote(mindMap = false) {
   addOpen.value = false;
-  const n = await newNote({ title: "没起名字", folder: folderId.value });
+  const n = await newNote({ mindMap, title: mindMap ? "中心主题" : "没起名字", folder: folderId.value });
   router.push({ path: `/bench/n/${n.id}`, query: { fresh: 1 } });
 }
 async function addFolder() {
@@ -173,7 +173,8 @@ const aiName = id => store.roles.find(r => r.id === id)?.name || "ta";
 
     <Sheet :open="addOpen" title="新建" @close="addOpen = false">
       <div class="acts">
-        <button class="act" @click="addNote"><Icon name="file" :size="20" />新建笔记</button>
+        <button class="act" @click="addNote()"><Icon name="file" :size="20" />新建笔记</button>
+        <button class="act" @click="addNote(true)"><Icon name="bulb" :size="20" />新建思维导图</button>
         <button class="act" @click="addFolder"><Icon name="folder" :size="20" />新建文件夹</button>
       </div>
     </Sheet>

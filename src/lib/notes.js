@@ -201,9 +201,9 @@ export async function deleteFolder(id) {
 }
 
 // ---------- 笔记 ----------
-export async function newNote({ title = "", body = "", folder = null } = {}) {
+export async function newNote({ title = "", body = "", folder = null, mindMap = false } = {}) {
   const now = Date.now();
-  const n = { id: uid(), title: uniqueTitle(title || "没起名字"), body, folder: folder || null, created: now, ts: now };
+  const n = { ...(mindMap ? { mindMap } : {}), id: uid(), title: uniqueTitle(title || "没起名字"), body, folder: folder || null, created: now, ts: now };
   bench.notes[n.id] = n;
   await saveNow(n);
   return n;
