@@ -4,6 +4,7 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { syncState, syncNow, startSync, enableSync, disableSync, hasMigrationBackup, restoreMigrationBackup } from '../lib/sync.js';
 import { binding, saveAccount, createBindingCode, listDevices, revokeDevice, renameDevice } from '../lib/deviceSync.js';
 import { toast } from '../lib/toast.js';
+import Icon from '../components/Icon.vue';
 import SubHeader from '../components/SubHeader.vue';
 import FirstLogin from '../components/FirstLogin.vue';
 import { createBindingPayload, qrSvg } from '../lib/bindingQr.js';
@@ -31,6 +32,22 @@ const accountAction = () => act(async () => {
 });
 const clock = ref(Date.now());
 const bound = computed(() => !!binding.device && !syncState.revoked);
+const activeCount = computed(() => binding.devices.filter(d => !d.revokedAt).length);
+const status = computed(() => {
+  if (syncState.revoked) return '设备已撤销';
+  if (syncState.busy) return '正在同步';
+  if (syncState.error) return '同步未完成';
+  if (!bound.value && !syncState.on) return '仅保存在本机';
+  if (syncState.pending) return `${syncState.pending} 项待同步`;
+  if (syncState.deferred) return '等待同步';
+  return syncState.lastAt ? '已同步' : '等待同步';
+});
+const lastSync = computed(() => {
+  if (!syncState.lastAt) return '联网后自动同步';
+  const time = new Date(syncState.lastAt);
+  const day = time.toDateString() === new Date(clock.value).toDateString() ? '今天' : time.toLocaleDateString('zh-CN');
+  return '上次同步 · ' + day + ' ' + time.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
+});
 // 只复制服务器首页，不携带设备凭证、绑定码或旧同步路径。
 const loginUrl = computed(() => binding.server ? new URL('/', binding.server).href : '');
 async function copyLoginUrl() {
@@ -79,7 +96,7 @@ async function rename(d) {
 }
 async function revoke(d) {
   const self = d.id === binding.device?.id;
-  if (!confirm(self ? '撤销这台设备？本地内容会保留，再次访问云端需要新的绑定码。' : `撤销「${d.name}」？它将不能再读取或修改云端数据，已下载的本地副本无法远程删除。`)) return;
+  if (!confirm(self ? '撤销这台设备？本地内容会保留，再次访问云端需重新登录。' : `撤销「${d.name}」？它将不能再读取或修改云端数据，已下载的本地副本无法远程删除。`)) return;
   await act(async () => {
     await revokeDevice(d.id);
     if (self) await disableSync();
@@ -91,50 +108,58 @@ async function revoke(d) {
   <div :class="{ page: !props.embedded }">
     <SubHeader v-if="!props.embedded" title="设备与同步" />
     <Teleport to="body"><FirstLogin v-if="loginOpen" @enter="finishLogin" /></Teleport>
-    <div class="card body">
-      <h2>{{ bound ? '这台设备已绑定' : syncState.revoked ? '这台设备已被撤销' : '登录栖所' }}</h2>
-      <p class="desc">所有设备共用云端同一份栖所。本地保留离线副本，重新联网后自动合并。</p>
-      <p v-if="syncState.error || binding.error" role="status" class="warn">{{ binding.error || syncState.error }}</p>
-      <form v-if="bound && editing" @submit.prevent="accountAction">
+    <section class="card body overview">
+      <div class="status-line">
+        <span class="symbol" :class="{ problem: syncState.error || syncState.revoked, muted: !syncState.on }">
+          <Icon name="refresh" :size="24" />
+        </span>
+        <div class="grow" role="status">
+          <h2>{{ status }}</h2>
+          <small>{{ bound || syncState.on ? lastSync : '登录后可在其他设备上继续使用' }}</small>
+        </div>
+      </div>
+      <p v-if="syncState.error" role="alert" class="warn">{{ syncState.error }}</p>
+      <div v-if="syncState.progress?.total" class="desc">
+        正在处理 {{ syncState.progress.done }} / {{ syncState.progress.total }} 项
+        <progress aria-label="同步进度" :max="syncState.progress.total" :value="syncState.progress.done"></progress>
+      </div>
+      <button v-if="bound || syncState.on" class="btn wide" :disabled="busy || syncState.busy" @click="syncNow(true)">{{ syncState.busy ? '同步中…' : '现在同步' }}</button>
+      <button v-else class="btn wide" :disabled="busy" @click="loginOpen = true">打开登录卡片</button>
+    </section>
+    <p v-if="binding.error" role="alert" class="warn">{{ binding.error }}</p>
+    <div class="card options">
+      <details v-if="bound" class="account" name="sync-options" @toggle="if (!$event.target.open) { editing=false; clearPasswords() }">
+        <summary>登录账号<span>{{ binding.username || '设置账号和密码' }}</span><Icon name="right" :size="16" /></summary>
+        <div class="panel">
+      <form v-if="editing" @submit.prevent="accountAction">
         <label>账号<input v-model.trim="username" class="input" required maxlength="64" autocapitalize="none" spellcheck="false" autocomplete="username" /></label>
-        <label v-if="bound && binding.username">当前密码<input v-model="current" class="input" required type="password" maxlength="128" autocomplete="current-password" /></label>
-        <label>{{ bound ? '新密码' : '密码' }}<input v-model="password" class="input" type="password" required minlength="12" maxlength="128" :autocomplete="bound ? 'new-password' : 'current-password'" :placeholder="bound ? '至少 12 位' : ''" /></label>
+        <label v-if="binding.username">当前密码<input v-model="current" class="input" required type="password" maxlength="128" autocomplete="current-password" /></label>
+        <label>新密码<input v-model="password" class="input" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="至少 12 位" /></label>
         <label v-if="bound">确认新密码<input v-model="repeat" class="input" type="password" required minlength="12" maxlength="128" autocomplete="new-password" /></label>
-        <p class="desc">{{ bound ? '修改密码后，已经绑定的设备仍可同步。可以在下方单独撤销设备。' : '第一次使用账号登录，请先在已绑定的设备上设置账号和密码。登录后会合并这台设备的本地内容。' }}</p>
-        <button class="btn wide" :disabled="busy">{{ bound ? '保存账号' : '登录并同步' }}</button>
+        <p class="desc">修改密码后，已绑定的设备仍可同步。</p>
+        <button class="btn wide" :disabled="busy">保存账号</button>
         <button v-if="bound" type="button" class="btn soft wide" :disabled="busy" @click="editing = false; clearPasswords()">取消</button>
       </form>
-      <template v-if="bound">
+
         <template v-if="!editing">
           <div v-if="binding.username && loginUrl" class="recovery">
-            <b>账号 · {{ binding.username }}</b>
-            <p>请保存这个网址。换设备后打开它，用账号和密码就能找回已同步的内容，无需旧设备在线。</p>
+
+            <p>换设备时，在这个网址登录即可找回已同步的内容。</p>
             <a :href="loginUrl" target="_blank" rel="noreferrer">{{ loginUrl }}</a>
-            <button class="btn small wide" @click="copyLoginUrl">复制登录网址</button>
+            <button class="btn soft wide" @click="copyLoginUrl">复制登录网址</button>
           </div>
           <button class="btn soft wide" :disabled="busy" @click="username = binding.username; clearPasswords(); editing = true">{{ binding.username ? '修改账号或密码' : '设置账号和密码' }}</button>
         </template>
-        <p><button class="namebtn" :disabled="busy" @click="rename(binding.device)">{{ binding.device.name }} ✎</button></p>
-        <p class="desc">{{ syncState.busy ? '正在同步…' : syncState.lastAt ? '已经同步过' : '等待同步' }}<template v-if="syncState.pending"> · {{ syncState.pending }} 项待同步</template></p>
-        <div v-if="syncState.progress?.total" class="desc">
-          处理云端变更 · {{ syncState.progress.done }} / {{ syncState.progress.total }}
-          <progress aria-label="同步进度" :max="syncState.progress.total" :value="syncState.progress.done"></progress>
         </div>
-        <button class="btn wide" :disabled="busy || syncState.busy" @click="syncNow">现在同步</button>
-        <button v-if="backupAt" class="btn soft wide" :disabled="busy" @click="restore">恢复到同步升级之前</button>
-      </template>
-      <button v-else class="btn wide" @click="loginOpen = true">打开登录卡片</button>
-
-    </div>
-
-    <template v-if="bound">
-      <div class="section-label devices-heading">已绑定设备
-        <div>
-          <button class="btn soft small" :disabled="busy" :aria-expanded="pairing" @click="togglePairing">{{ pairing ? '收起' : '添加设备' }}</button>
-          <button class="btn soft small" :disabled="busy" @click="act(listDevices)">刷新</button>
-        </div>
-      </div>
-      <div v-if="pairing" class="card body">
+      </details>
+      <details v-if="bound" class="devices" name="sync-options" @toggle="pairing = $event.target.open && pairing">
+        <summary>已绑定设备<span>{{ activeCount ? activeCount + ' 台' : '管理' }}</span><Icon name="right" :size="16" /></summary>
+        <div class="panel">
+          <div class="actions">
+            <button class="btn soft small" :disabled="busy" :aria-expanded="pairing" @click="togglePairing">{{ pairing ? '收起' : '添加设备' }}</button>
+            <button class="btn soft small" :disabled="busy" @click="act(listDevices)">刷新</button>
+          </div>
+      <div v-if="pairing" class="pair">
         <p class="desc">新设备在登录卡片上扫码或输入下方绑定码，5 分钟内限用一次。</p>
         <template v-if="shownCode">
           <output class="pair-code" aria-label="一次性绑定码">{{ shownCode }}</output>
@@ -144,34 +169,40 @@ async function revoke(d) {
         <p v-if="qrError" class="warn" role="status">{{ qrError }}</p>
         <button v-if="!busy" class="btn soft wide" @click="act(createBindingCode)">重新生成绑定码</button>
       </div>
-      <div class="card body">
+
         <div v-for="d in binding.devices" :key="d.id" class="device">
           <div class="grow"><b :class="{ namebtn: !d.revokedAt }" @click="!d.revokedAt && !busy && rename(d)">{{ d.name }}<template v-if="!d.revokedAt"> ✎</template></b><small>{{ d.id === binding.device.id ? '这台设备 · ' : '' }}{{ d.revokedAt ? '已撤销' : '可同步' }}<br />绑定于 {{ new Date(d.createdAt).toLocaleDateString() }}</small></div>
           <button v-if="!d.revokedAt" class="btn soft danger" :disabled="busy" @click="revoke(d)">撤销</button>
         </div>
         <p class="tip">撤销会阻止后续云端访问，无法抹掉设备已经下载的内容。</p>
       </div>
-    </template>
-    <details class="card body advanced">
-      <summary>旧设备迁移</summary>
-      <p class="desc">首次升级会把已有同步配置无损迁移为设备凭证；若已完成迁移，请直接登录。本地与云端内容都会保留。</p>
+      </details>
+      <details name="sync-options">
+        <summary>迁移与恢复<span></span><Icon name="right" :size="16" /></summary>
+        <div class="panel">
+          <template v-if="bound && backupAt">
+            <p class="desc">恢复旧快照会替换本机在同步升级后写入的内容。</p>
+            <button class="btn soft wide danger" :disabled="busy || syncState.busy" @click="restore">恢复到同步升级之前</button>
+          </template>
+          <p class="desc">只在首次迁移旧版同步配置时填写。已有账号可直接登录。</p>
       <label>旧同步地址（仅用于首次迁移或恢复）<input v-model="url" type="password" class="input" autocomplete="off" placeholder="旧服务器同步地址" /></label>
       <button class="btn soft wide" :disabled="busy || !url.trim()" @click="migrate">无损迁移旧配置</button>
-    </details>
-    <p class="tip">启动、回到前台和恢复网络时会自动同步；失败后保留本地修改并重试。冲突优先保留云端同字段版本，本地冲突副本仍留在此设备。</p>
+        </div>
+      </details>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.recovery { margin: 14px 0 0; padding: 14px; border-radius: 16px; background: var(--card-2); overflow-wrap: anywhere; }
+.recovery { overflow-wrap: anywhere; }
 .recovery p { margin: 8px 0; font-size: .92rem; line-height: 1.6; }
 .recovery a { color: var(--text); user-select: text; -webkit-user-select: text; }
 progress { display: block; width: 100%; accent-color: var(--text); }
-h3 { margin: 24px 0 0; font-size: 1rem; }
+
 .binding-qr { display: block; width: min(100%, 300px); height: auto; margin: 16px auto; background: white; }
 .scan-confirm { border: 1px solid var(--line); padding: 12px; margin-top: 12px; border-radius: 12px; overflow-wrap: anywhere; }
 .body { padding: 16px 18px; }
-h2 { margin: 0 0 8px; font-size: 1.1rem; }
+h2 { margin: 0 0 4px; font-size: 1.28rem; }
 .desc { margin: 8px 0 12px; color: var(--text-2); line-height: 1.7; font-size: .93rem; }
 label { display: block; margin-top: 12px; font-size: .85rem; color: var(--text-2); }
 .input { margin-top: 6px; width: 100%; font-size: 16px; }
@@ -186,7 +217,21 @@ label { display: block; margin-top: 12px; font-size: .85rem; color: var(--text-2
 .namebtn { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--text); cursor: pointer; text-align: left; }
 .danger { color: var(--danger); }
 .tip { color: var(--text-3); font-size: .8rem; line-height: 1.7; margin: 12px 6px; }
-.advanced { margin-top: 24px; }
-summary { cursor: pointer; color: var(--text-2); }
-.devices-heading { display: flex; align-items: center; justify-content: space-between; }
+.status-line, .actions, summary { display:flex; align-items:center; gap:12px; }
+.status-line { margin: 4px 0 9px; }
+.status-line small, summary span { color: var(--text-2); font-size: .9rem; }
+.symbol { background: color-mix(in srgb, #71b397 18%, var(--card)); color: color-mix(in srgb, #459572 75%, var(--text)); width:46px; height:46px; flex:none; border-radius:50%; display:grid; place-items:center; }
+.symbol.muted { background:var(--bg-deep); color:var(--text-2); }
+.symbol.problem { background:var(--pink); color:var(--danger); }
+.overview .btn { min-height:44px; }
+.options { margin-top:14px; padding:0 18px; }
+details + details { border-top:1px solid var(--line); }
+summary { cursor:pointer; min-height:54px; list-style:none; font-weight:500; }
+summary::-webkit-details-marker { display:none; }
+summary span { flex:1; min-width:0; text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:400; }
+summary :deep(svg) { color:var(--text-2); }
+details[open] > summary :deep(svg) { transform:rotate(90deg); }
+.panel { padding-bottom:16px; }
+.actions { justify-content:space-between; }
+.pair { text-align:center; margin:16px 0; }
 </style>

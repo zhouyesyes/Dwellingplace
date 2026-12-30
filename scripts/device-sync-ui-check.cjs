@@ -61,15 +61,16 @@ const fs=require('node:fs'), os=require('node:os'), path=require('node:path'), h
     assert.equal(await a.evaluate(async()=>(await import('/src/lib/kv.js')).get('note:local')),'旧设备离线内容');
     assert.equal((await a.evaluate(async()=>(await import('/src/lib/kv.js')).get('msgs:kept')))[0].text,'原来云端的聊天');
     await a.goto(front+'/#/settings/sync');
-    await a.getByRole('heading',{name:'这台设备已绑定',exact:true}).waitFor();
+    await a.locator('.account summary').click();
     const password=crypto.randomBytes(18).toString('hex');
     await a.getByRole('button',{name:'设置账号和密码'}).click();
     await a.getByLabel('账号',{exact:true}).fill('小屋');
     await a.getByLabel('新密码',{exact:true}).fill(password);
     await a.getByLabel('确认新密码').fill(password);
     await a.getByRole('button',{name:'保存账号'}).click();
-    await a.getByText('账号 · 小屋',{exact:true}).waitFor();
+    await a.getByText('小屋',{exact:true}).waitFor();
     assert.equal(await a.locator('.recovery a').getAttribute('href'),front+'/');
+    await a.locator('.devices summary').click();
     await a.getByRole('button',{name:'添加设备',exact:true}).click();
     const output=a.getByLabel('一次性绑定码');await output.waitFor();const code=await output.innerText();
     const b=await makePage(!!process.env.QISUO_ACCOUNT_CHECK);
@@ -166,13 +167,13 @@ const fs=require('node:fs'), os=require('node:os'), path=require('node:path'), h
       const fresh=await a.locator('.binding-qr').screenshot();
       await open();await file(fresh);await b.getByRole('region',{name:'确认二维码服务器'}).waitFor();assert.equal(redeems,1);
       await b.getByRole('button',{name:'确认此服务器并绑定',exact:true}).click();
-      await b.getByRole('heading',{name:'这台设备已绑定',exact:true}).waitFor();assert.equal(redeems,2);assert.equal(external,0);
+      await b.locator('.devices summary').waitFor();assert.equal(redeems,2);assert.equal(external,0);
       console.log('通过：实际二维码图片和相机实时识别、拒绝授权/坏图/非法协议/不安全 origin、跨源仅展示确认、关闭 tracks、过期失败保留、确认后复用兑换接口');
     }else{
       await b.getByLabel('绑定码',{exact:true}).fill(code);
       await b.getByRole('button',{name:'登录并同步',exact:true}).click();
     }
-    await b.getByRole('heading',{name:'这台设备已绑定',exact:true}).waitFor();
+    await b.locator('.devices summary').waitFor();
     await until(()=>b.evaluate(async()=>(await import('/src/lib/kv.js')).get('msgs:kept').then(v=>v?.[0]?.text==='原来云端的聊天')));
     assert.equal(await b.evaluate(async()=>(await import('/src/lib/kv.js')).get('note:new')),'新设备离线内容');
     const confs=await Promise.all([a,b].map(p=>p.evaluate(async()=>{const c=await(await import('/node_modules/.vite/deps/idb-keyval.js')).get('sync:conf');return {token:c.device.token,id:c.device.id};})));
@@ -181,9 +182,11 @@ const fs=require('node:fs'), os=require('node:os'), path=require('node:path'), h
     await a.getByRole('button',{name:'收起',exact:true}).click();
     await a.getByRole('button',{name:'刷新',exact:true}).click();
     await a.locator('.device b').filter({hasText:'我的平板'}).waitFor();
+    await a.locator(".devices summary").click();
     for(const theme of ['light','dark']){await a.evaluate(t=>document.documentElement.dataset.theme=t,theme);await a.waitForTimeout(220);await a.screenshot({path:`/tmp/device-sync-${theme}.png`,fullPage:true,animations:'disabled'});}
     await a.setViewportSize({width:820,height:1180});await a.screenshot({path:'/tmp/device-sync-tablet.png',fullPage:true});
     // UI 撤销另一台，原设备仍能读，新设备无法同步，也不能从旧 API 配置绕回主口令。
+    await a.locator(".devices summary").click();
     a.once('dialog',d=>d.accept());
     await a.locator('.device').filter({hasText:'我的平板'}).getByRole('button',{name:'撤销'}).click();
     await until(()=>a.locator('.device').filter({hasText:'我的平板'}).innerText().then(s=>s.includes('已撤销')));
