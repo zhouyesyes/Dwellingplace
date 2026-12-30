@@ -232,6 +232,7 @@ async function loadFile(map) {
         <button v-if="menu?.kind==='folder'" class="act" @click="changeImage(menu.item.id)">{{ menu.item.img ? '更换头图' : '添加头图' }}</button>
         <button v-if="menu?.item.img" class="act" @click="changeImage(menu.item.id,true)">移除头图</button>
         <button v-if="menu?.kind==='note'" class="act" @click="exportFile(menu.item);menu=null">导出 Markdown</button>
+        <button v-if="menu?.kind==='note'" class="act" @click="exportFile(menu.item, 'txt');menu=null">导出 TXT</button>
         <button class="act" @click="rename"><Icon name="edit" :size="20" />改名</button>
         <button class="act" @click="picking = true"><Icon name="folder" :size="20" />挪动</button>
         <button class="act danger" @click="remove"><Icon name="trash" :size="20" />删除</button>

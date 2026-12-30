@@ -14,14 +14,20 @@ export async function importFile(folder, mindMap) {
   return newNote({ title, body: rows.join("\n"), folder, mindMap });
 }
 
-export function exportFile(note) {
+export function exportFile(note, format = "md") {
+  const txt = format === "txt";
   const body = note.mindMap && note.body
     ? note.body.split("\n").map(line => line.replace(/^([ \t]*)/,"$1- ")).join("\n")
     : note.body;
-  const url = URL.createObjectURL(new Blob(["# ", note.title, "\n", body],{type:"text/markdown;charset=utf-8"}));
+  // TXT 用文件名保留标题，正文不加列表符号，重新导入时不会多出一个根节点。
+  const content = txt
+    ? (note.mindMap ? note.body.replace(/(\*\*|~~|==|\*)(.+?)\1/g, "$2") : note.body)
+    : `# ${note.title}\n${body}`;
+  const type = txt ? "text/plain;charset=utf-8" : "text/markdown;charset=utf-8";
+  const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = note.title.replace(/[\\/:*?"<>|]/g,"_") + ".md";
+  link.download = note.title.replace(/[\\/:*?"<>|]/g,"_") + (txt ? ".txt" : ".md");
   link.click();
   setTimeout(()=>URL.revokeObjectURL(url),60000);
 }

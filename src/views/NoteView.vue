@@ -114,6 +114,7 @@ async function remove() {
     <Sheet :open="menu && !picking" :title="note.title" @close="menu = false">
       <div class="acts">
         <button class="act" @click="exportFile(note); menu=false"><Icon name="file" :size="20" />导出 Markdown</button>
+        <button class="act" @click="exportFile(note, 'txt'); menu=false"><Icon name="file" :size="20" />导出 TXT</button>
         <button class="act" @click="picking = true"><Icon name="folder" :size="20" />挪动</button>
         <button class="act danger" @click="remove"><Icon name="trash" :size="20" />删除</button>
       </div>
