@@ -30,8 +30,10 @@ const { randomBytes } = require('node:crypto');
       assert.equal(await p.locator('.app-workspace').count(),0);
       await p.screenshot({path:'/tmp/login-'+theme+'.png'});
       if(theme==='pair'){
-        await p.getByText('扫码或用绑定码',{exact:true}).click();
-        await p.getByText('扫码或识别二维码图片',{exact:true}).waitFor();
+        await p.getByRole('button',{name:'绑定码',exact:true}).click();
+        await p.getByLabel('绑定码',{exact:true}).waitFor();
+        await p.getByRole('button',{name:'扫码',exact:true}).click();
+        await p.getByRole('button',{name:'开启摄像头'}).waitFor();
       }else{
         if(theme==='dark'){
           await p.getByText('暂时跳过',{exact:true}).click();

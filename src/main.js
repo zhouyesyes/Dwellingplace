@@ -58,10 +58,9 @@ Promise.all([firstVisit(), ...stylesReady]).then(async ([showLogin]) => {
   if (showLogin) {
     await new Promise(resolve => {
       const welcome = createApp(FirstLogin, {
-        async onEnter(pair) {
+        async onEnter() {
           await set("sync:welcome", "done").catch(() => {});
           welcome.unmount();
-          if (pair) await router.replace("/settings/data");
           resolve();
         },
       });

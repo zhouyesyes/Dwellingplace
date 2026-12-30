@@ -1,14 +1,21 @@
 <script setup>
 const props = defineProps({ embedded: Boolean }); // 嵌在「数据」页里时不要自己的标题和外框
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
-import { syncState, syncNow, startSync, signInDevice, bindDevice, enableSync, disableSync, hasMigrationBackup, restoreMigrationBackup } from '../lib/sync.js';
+import { syncState, syncNow, startSync, enableSync, disableSync, hasMigrationBackup, restoreMigrationBackup } from '../lib/sync.js';
 import { binding, saveAccount, createBindingCode, listDevices, revokeDevice, renameDevice } from '../lib/deviceSync.js';
 import { toast } from '../lib/toast.js';
 import SubHeader from '../components/SubHeader.vue';
-import BindingScanner from '../components/BindingScanner.vue';
-import { createBindingPayload, parseBindingPayload, qrSvg } from '../lib/bindingQr.js';
-
-const code = ref(''), name = ref('我的设备'), url = ref(''), origin = ref(''), busy = ref(false);
+import FirstLogin from '../components/FirstLogin.vue';
+import { createBindingPayload, qrSvg } from '../lib/bindingQr.js';
+const loginOpen = ref(false), pairing = ref(false), url = ref(''), busy = ref(false);
+async function finishLogin() {
+  loginOpen.value = false;
+  if (bound.value) await act(listDevices);
+}
+function togglePairing() {
+  pairing.value = !pairing.value;
+  if (pairing.value && !shownCode.value) act(createBindingCode);
+}
 const username = ref(''), password = ref(''), current = ref(''), repeat = ref('');
 const editing = ref(false);
 function clearPasswords() { password.value = current.value = repeat.value = ''; }
@@ -20,13 +27,8 @@ const accountAction = () => act(async () => {
     await saveAccount(username.value.trim(), secret, old);
     editing.value = false;
     toast('账号已保存，新设备可以登录了');
-  } else {
-    await signInDevice(username.value.trim(), secret, name.value, origin.value);
-    await listDevices();
-    toast('已登录这台设备');
   }
 });
-const scannerOpen = ref(false), scanned = ref(null);
 const clock = ref(Date.now());
 const bound = computed(() => !!binding.device && !syncState.revoked);
 // 只复制服务器首页，不携带设备凭证、绑定码或旧同步路径。
@@ -48,13 +50,6 @@ const qrResult = computed(() => {
 });
 const qrImage = computed(() => qrResult.value.src);
 const qrError = computed(() => qrResult.value.error);
-function scannedResult(result) { scanned.value = result; scannerOpen.value = false; }
-const confirmScan = () => act(async () => {
-  // 再校验一次；确认前不发现服务器、不修改配置，也不兑换。
-  const result = parseBindingPayload(JSON.stringify(scanned.value));
-  await bindDevice(result.code, name.value, result.origin);
-  scanned.value = null; await listDevices(); toast('这台设备已绑定');
-});
 const backupAt = ref(false);
 const restore = () => act(async () => {
   if (!confirm('把这台设备的数据恢复成同步升级之前的样子？升级之后新写的内容会被换掉。')) return;
@@ -73,11 +68,6 @@ async function act(fn) {
   try { await fn(); } catch (e) { binding.error = e.message || '暂时没连上，请稍后重试'; }
   finally { busy.value = false; }
 }
-const bind = () => act(async () => {
-  await bindDevice(code.value, name.value, origin.value);
-  code.value = ''; await listDevices();
-  toast('这台设备已绑定，正在同步原来的栖所');
-});
 const migrate = () => act(async () => {
   await enableSync(url.value); url.value = '';
   if (binding.device) await listDevices();
@@ -100,13 +90,12 @@ async function revoke(d) {
 <template>
   <div :class="{ page: !props.embedded }">
     <SubHeader v-if="!props.embedded" title="设备与同步" />
-    <BindingScanner v-if="scannerOpen" @result="scannedResult" @close="scannerOpen = false" />
+    <Teleport to="body"><FirstLogin v-if="loginOpen" @enter="finishLogin" /></Teleport>
     <div class="card body">
       <h2>{{ bound ? '这台设备已绑定' : syncState.revoked ? '这台设备已被撤销' : '登录栖所' }}</h2>
       <p class="desc">所有设备共用云端同一份栖所。本地保留离线副本，重新联网后自动合并。</p>
       <p v-if="syncState.error || binding.error" role="status" class="warn">{{ binding.error || syncState.error }}</p>
-      <form v-if="!bound || editing" @submit.prevent="accountAction">
-        <label v-if="!bound">这台设备的名字<input v-model="name" class="input" maxlength="60" placeholder="例如：我的 iPad" autocomplete="off" /></label>
+      <form v-if="bound && editing" @submit.prevent="accountAction">
         <label>账号<input v-model.trim="username" class="input" required maxlength="64" autocapitalize="none" spellcheck="false" autocomplete="username" /></label>
         <label v-if="bound && binding.username">当前密码<input v-model="current" class="input" required type="password" maxlength="128" autocomplete="current-password" /></label>
         <label>{{ bound ? '新密码' : '密码' }}<input v-model="password" class="input" type="password" required minlength="12" maxlength="128" :autocomplete="bound ? 'new-password' : 'current-password'" :placeholder="bound ? '至少 12 位' : ''" /></label>
@@ -134,37 +123,27 @@ async function revoke(d) {
         <button class="btn wide" :disabled="busy || syncState.busy" @click="syncNow">现在同步</button>
         <button v-if="backupAt" class="btn soft wide" :disabled="busy" @click="restore">恢复到同步升级之前</button>
       </template>
-      <form v-else @submit.prevent="bind">
-        <h3>或用绑定码</h3>
-        <button type="button" class="btn soft wide" @click="scanned = null; scannerOpen = true">扫码或识别二维码图片</button>
-        <section v-if="scanned" class="scan-confirm" aria-label="确认二维码服务器">
-          <p>二维码指定的数据服务器：</p>
-          <strong>{{ scanned.origin }}</strong>
-          <p>请确认这是你自己的服务器。确认前不会连接或切换服务器；二维码是否过期由服务器核验。</p>
-          <button type="button" class="btn wide" :disabled="busy" @click="confirmScan">确认此服务器并绑定</button>
-          <button type="button" class="btn soft wide" :disabled="busy" @click="scanned = null">取消二维码绑定</button>
-        </section>
-        <p class="desc">在一台已绑定的设备打开这里，点「绑定新设备」，再把绑定码填到下面。不需要同步链接或服务器口令。</p>
-        <label>绑定码<input v-model="code" class="input pairing-input" maxlength="32" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" /></label>
-        <button class="btn wide" :disabled="busy || !code.trim()">{{ busy ? '正在绑定…' : '绑定这台设备' }}</button>
-      </form>
+      <button v-else class="btn wide" @click="loginOpen = true">打开登录卡片</button>
 
     </div>
 
     <template v-if="bound">
-      <div class="section-label">绑定新设备</div>
-      <div class="card body">
-        <p class="desc">在新设备打开同一个栖所网址，输入下方绑定码。5 分钟内有效，只能绑定一台设备。重新生成会作废上一个码。</p>
-        <button class="btn wide" :disabled="busy" @click="act(createBindingCode)">{{ shownCode ? '重新生成绑定码' : '生成绑定码' }}</button>
+      <div class="section-label devices-heading">已绑定设备
+        <div>
+          <button class="btn soft small" :disabled="busy" :aria-expanded="pairing" @click="togglePairing">{{ pairing ? '收起' : '添加设备' }}</button>
+          <button class="btn soft small" :disabled="busy" @click="act(listDevices)">刷新</button>
+        </div>
+      </div>
+      <div v-if="pairing" class="card body">
+        <p class="desc">新设备在登录卡片上扫码或输入下方绑定码，5 分钟内限用一次。</p>
         <template v-if="shownCode">
           <output class="pair-code" aria-label="一次性绑定码">{{ shownCode }}</output>
           <p class="desc">{{ remaining }} 秒后失效 · 只给你自己的新设备</p>
         </template>
         <img v-if="qrImage" :src="qrImage" class="binding-qr" alt="5 分钟有效的一次性栖所设备绑定二维码" />
-        <p v-if="qrImage" class="desc">在新设备打开同步页，点「扫码或识别二维码图片」。二维码与上方绑定码共用一次绑定机会。</p>
         <p v-if="qrError" class="warn" role="status">{{ qrError }}</p>
+        <button v-if="!busy" class="btn soft wide" @click="act(createBindingCode)">重新生成绑定码</button>
       </div>
-      <div class="section-label devices-heading">已绑定设备<button class="btn soft" :disabled="busy" @click="act(listDevices)">刷新</button></div>
       <div class="card body">
         <div v-for="d in binding.devices" :key="d.id" class="device">
           <div class="grow"><b :class="{ namebtn: !d.revokedAt }" @click="!d.revokedAt && !busy && rename(d)">{{ d.name }}<template v-if="!d.revokedAt"> ✎</template></b><small>{{ d.id === binding.device.id ? '这台设备 · ' : '' }}{{ d.revokedAt ? '已撤销' : '可同步' }}<br />绑定于 {{ new Date(d.createdAt).toLocaleDateString() }}</small></div>
@@ -174,10 +153,8 @@ async function revoke(d) {
       </div>
     </template>
     <details class="card body advanced">
-      <summary>高级服务器配置与旧设备迁移</summary>
-      <p class="desc">通常不用填写。若网页和数据服务器不在同一域名，由部署时配置公开服务器域名；也可在这里临时指定，不包含口令。</p>
-      <label>公开服务器域名<input v-model="origin" class="input" inputmode="url" placeholder="https://你的服务器域名" autocomplete="off" /></label>
-      <p class="desc">首次升级会把已有同步配置无损迁移为设备凭证；若另一台设备已先完成迁移，请用它生成绑定码。本地与云端内容都会保留。</p>
+      <summary>旧设备迁移</summary>
+      <p class="desc">首次升级会把已有同步配置无损迁移为设备凭证；若已完成迁移，请直接登录。本地与云端内容都会保留。</p>
       <label>旧同步地址（仅用于首次迁移或恢复）<input v-model="url" type="password" class="input" autocomplete="off" placeholder="旧服务器同步地址" /></label>
       <button class="btn soft wide" :disabled="busy || !url.trim()" @click="migrate">无损迁移旧配置</button>
     </details>

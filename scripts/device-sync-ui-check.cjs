@@ -70,7 +70,7 @@ const fs=require('node:fs'), os=require('node:os'), path=require('node:path'), h
     await a.getByRole('button',{name:'保存账号'}).click();
     await a.getByText('账号 · 小屋',{exact:true}).waitFor();
     assert.equal(await a.locator('.recovery a').getAttribute('href'),front+'/');
-    await a.getByRole('button',{name:'生成绑定码',exact:true}).click();
+    await a.getByRole('button',{name:'添加设备',exact:true}).click();
     const output=a.getByLabel('一次性绑定码');await output.waitFor();const code=await output.innerText();
     const b=await makePage(!!process.env.QISUO_ACCOUNT_CHECK);
     await b.evaluate(async()=>{await(await import('/src/lib/kv.js')).set('note:new','新设备离线内容');});
@@ -80,7 +80,10 @@ const fs=require('node:fs'), os=require('node:os'), path=require('node:path'), h
       await b.getByLabel('设备名称').fill('我的平板');
     }else{
       await b.goto(front+'/#/settings/sync');
-      await b.getByLabel('这台设备的名字').fill('我的平板');
+      await b.getByText('打开登录卡片',{exact:true}).click();
+      await b.getByText('设备名称（选填）',{exact:true}).click();
+      await b.getByLabel('设备名称').fill('我的平板');
+      await b.getByRole('button',{name:process.env.QISUO_QR_CHECK?'扫码':'绑定码',exact:true}).click();
     }
     if(process.env.QISUO_ACCOUNT_CHECK){
       await b.getByLabel('账号',{exact:true}).fill('小屋');
@@ -122,7 +125,6 @@ const fs=require('node:fs'), os=require('node:os'), path=require('node:path'), h
         const c=document.createElement('canvas');c.width=c.height=390;c.getContext('2d').drawImage(img,0,0,390,390);return c.toDataURL('image/png').split(',')[1];
       },text),'base64');
       const original=await a.locator('.binding-qr').screenshot();
-      await open();
       await b.evaluate(()=>{Object.defineProperty(navigator.mediaDevices,'getUserMedia',{configurable:true,value:async()=>{throw Object.assign(new Error(),{name:'NotAllowedError'});}});});
       await b.getByRole('button',{name:'开启摄像头',exact:true}).click();await b.getByRole('alert').filter({hasText:'授权'}).waitFor();
       await file(Buffer.from('bad'),'text/plain');await b.getByRole('alert').filter({hasText:'请选择'}).waitFor();
@@ -133,7 +135,7 @@ const fs=require('node:fs'), os=require('node:os'), path=require('node:path'), h
       await file(await pngFor(JSON.stringify({...payload,origin:'https://untrusted.example'})));
       await b.getByRole('region',{name:'确认二维码服务器'}).waitFor();assert.equal(redeems,0);assert.equal(external,0);
       assert((await b.getByRole('region',{name:'确认二维码服务器'}).innerText()).includes('https://untrusted.example'));
-      await b.getByRole('button',{name:'取消二维码绑定',exact:true}).click();assert.equal(await b.getByLabel('绑定码',{exact:true}).inputValue(),'');
+      await b.getByRole('button',{name:'取消二维码绑定',exact:true}).click();assert.equal(await b.getByRole('region',{name:'确认二维码服务器'}).count(),0);
       // 真实 Canvas MediaStream 走 video/jsqr 实时解码；不访问真实摄像头。
       await b.evaluate(async png=>{
         const img=new Image();img.src='data:image/png;base64,'+png;await img.decode();
@@ -157,7 +159,7 @@ const fs=require('node:fs'), os=require('node:os'), path=require('node:path'), h
       for(const theme of ['light','dark']){await b.evaluate(t=>document.documentElement.dataset.theme=t,theme);await b.waitForTimeout(220);await b.screenshot({path:`/tmp/device-qr-confirm-${theme}.png`,fullPage:true,animations:'disabled'});}
       serverOffset=360000;
       await b.getByRole('button',{name:'确认此服务器并绑定',exact:true}).click();
-      await b.getByRole('status').filter({hasText:'过期'}).waitFor();assert.equal(redeems,1);
+      await b.getByRole('alert').filter({hasText:'过期'}).waitFor();assert.equal(redeems,1);
       assert(!await b.evaluate(async()=>(await import('/node_modules/.vite/deps/idb-keyval.js')).get('sync:conf')));
       serverOffset=0;await a.getByRole('button',{name:'重新生成绑定码',exact:true}).click();
       await until(async()=>await output.innerText()!==code);
@@ -168,7 +170,7 @@ const fs=require('node:fs'), os=require('node:os'), path=require('node:path'), h
       console.log('通过：实际二维码图片和相机实时识别、拒绝授权/坏图/非法协议/不安全 origin、跨源仅展示确认、关闭 tracks、过期失败保留、确认后复用兑换接口');
     }else{
       await b.getByLabel('绑定码',{exact:true}).fill(code);
-      await b.getByRole('button',{name:'绑定这台设备',exact:true}).click();
+      await b.getByRole('button',{name:'登录并同步',exact:true}).click();
     }
     await b.getByRole('heading',{name:'这台设备已绑定',exact:true}).waitFor();
     await until(()=>b.evaluate(async()=>(await import('/src/lib/kv.js')).get('msgs:kept').then(v=>v?.[0]?.text==='原来云端的聊天')));
@@ -176,6 +178,7 @@ const fs=require('node:fs'), os=require('node:os'), path=require('node:path'), h
     const confs=await Promise.all([a,b].map(p=>p.evaluate(async()=>{const c=await(await import('/node_modules/.vite/deps/idb-keyval.js')).get('sync:conf');return {token:c.device.token,id:c.device.id};})));
     assert(confs[0].token!==confs[1].token);
     for(const p of [a,b])assert(!p.url().includes(master));
+    await a.getByRole('button',{name:'收起',exact:true}).click();
     await a.getByRole('button',{name:'刷新',exact:true}).click();
     await a.locator('.device b').filter({hasText:'我的平板'}).waitFor();
     for(const theme of ['light','dark']){await a.evaluate(t=>document.documentElement.dataset.theme=t,theme);await a.waitForTimeout(220);await a.screenshot({path:`/tmp/device-sync-${theme}.png`,fullPage:true,animations:'disabled'});}
