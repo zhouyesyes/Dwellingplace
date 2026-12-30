@@ -1,6 +1,9 @@
 <script setup>
+import FolderImage from "../components/bench/FolderImage.vue";
+import { folderCover, saveOrder } from "../lib/notes.js";
+import { importFile, exportFile } from "../lib/benchFiles.js";
 // 工作台：她的笔记本。手机上一次看一列：最外层 → 点文件夹进去 → 返回 / 左边缘右划回来。
-// 路由 /bench?f=<文件夹 id>（文件夹）；首页最上面可以放一张首图（只有首页有）；笔记本身在 /bench/n/:id
+// 路由 /bench?f=<文件夹 id>（文件夹）；首页最上面可以放一张首图（文件夹可单独设置头图）；笔记本身在 /bench/n/:id
 import { ref, computed, watch, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Icon from "../components/Icon.vue";
@@ -34,7 +37,7 @@ const crumb = computed(() => (folderId.value ? pathOf(folderId.value).slice(0, -
 const up = () => exitPage(router);
 
 const count = f => { const s = folderStats(f.id); return s.notes + s.folders ? `${notesIn(f.id).length} 篇${s.folders ? ` · ${s.folders} 个文件夹` : ""}` : "空的"; };
-const snip = n => n.mindMap ? "思维导图 · " + (n.body.trim().replace(/\s+/g, " ").slice(0, 36) || "点开添加分支") : String(n.body || "").replace(/\s+/g, " ").trim().slice(0, 40) || "（还没写）";
+const snip = n => n.mindMap ? "思维导图 · " + (n.body.trim().replace(/(\*\*|~~|==|\*)(.+?)\1/g,"$2").replace(/\s+/g, " ").slice(0, 36) || "点开添加分支") : String(n.body || "").replace(/\s+/g, " ").trim().slice(0, 40) || "（还没写）";
 const when = ts => { const d = new Date(ts), n = new Date(); return d.toDateString() === n.toDateString() ? `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : `${d.getMonth() + 1}.${d.getDate()}`; };
 
 // ---------- 新建 ----------
@@ -74,7 +77,7 @@ async function remove() {
   if (confirm(`删掉文件夹「${m.item.name}」？${more}删了就找不回来了。`)) await deleteFolder(m.item.id);
 }
 const go = n => router.push(`/bench/n/${n.id}`);
-// ---------- 首页首图（只有首页有）----------
+// ---------- 首页首图（文件夹可单独设置头图）----------
 const coverUrl = useImage(() => bench.cover?.img);
 const coverMenu = ref(false);
 async function setCover() {
@@ -89,6 +92,47 @@ async function renameHome() {
   await renameBench(name);
 }
 const aiName = id => store.roles.find(r => r.id === id)?.name || "ta";
+
+const entries = computed(() => {
+  const order = bench.orders[folderId.value || "root"] || [];
+  const ranks = new Map(order.map((id,i)=>[id,i]));
+  return [...folders.value,...notes.value].sort((a,b)=>(ranks.get(a.id) ?? -1)-(ranks.get(b.id) ?? -1));
+});
+const target = ref(null);
+function sortStart(e,item) {
+  const handle = e.currentTarget, parent = folderId.value;
+  handle.setPointerCapture(e.pointerId);
+  handle.onpointermove = p => {
+    const row = document.elementFromPoint(p.clientX,p.clientY)?.closest("[data-entry]");
+    target.value = row?.dataset.entry || null;
+    const page = handle.closest(".workspace-page");
+    if (page && p.clientY < 70) page.scrollBy(0,-10);
+    if (page && p.clientY > innerHeight-80) page.scrollBy(0,10);
+  };
+  handle.onpointercancel = () => { target.value=null; };
+  handle.onlostpointercapture = async () => {
+    const ids = entries.value.map(v=>v.id);
+    const from = ids.indexOf(item.id), to = ids.indexOf(target.value);
+    target.value=null;
+    handle.onpointermove = handle.onlostpointercapture = null;
+    if (parent!==folderId.value || from<0 || to<0 || from===to) return;
+    ids.splice(from,1);
+    ids.splice(to,0,item.id);
+    try { await saveOrder(parent,ids); } catch { alert("排序没有保存"); }
+  };
+}
+async function changeImage(id,clear=false) {
+  menu.value=null;
+  addOpen.value=false;
+  try { await folderCover(id,clear); } catch { alert("头图没有保存"); }
+}
+async function loadFile(map) {
+  addOpen.value=false;
+  try {
+    const note = await importFile(folderId.value,map);
+    if (note) go(note);
+  } catch { alert("导入失败，请选择 Markdown 或纯文本文件"); }
+}
 </script>
 
 <template>
@@ -108,6 +152,7 @@ const aiName = id => store.roles.find(r => r.id === id)?.name || "ta";
       <button class="icon-btn" aria-label="新建" @click="addOpen = true"><Icon name="plus" /></button>
     </header>
 
+    <FolderImage v-if="folder?.img" class="folder-cover" :img="folder.img" />
     <div class="search">
       <Icon name="search" :size="18" />
       <input v-model="q" type="search" placeholder="搜标题和正文" enterkeyhint="search" />
@@ -141,22 +186,21 @@ const aiName = id => store.roles.find(r => r.id === id)?.name || "ta";
       </section>
 
       <section class="list">
-        <div v-for="f in folders" :key="f.id" class="rowwrap">
-          <button class="row" @click="router.push({ path: '/bench', query: { f: f.id } })">
-            <span class="ic fold"><Icon name="folder" :size="21" /></span>
-            <span class="tx"><b>{{ f.name }}</b><small>{{ count(f) }}</small></span>
+        <div v-for="n in entries" :key="n.id" class="rowwrap" :data-entry="n.id" :class="{destination: target===n.id}">
+          <button v-if="bench.folders[n.id]" class="row" @click="router.push({path:'/bench',query:{f:n.id}})">
+            <span class="ic fold"><FolderImage v-if="n.img" class="thumb" :img="n.img"/><Icon v-else name="folder" :size="21"/></span>
+            <span class="tx"><b>{{ n.name }}</b><small>{{ count(n) }}</small></span>
           </button>
-          <button class="more" aria-label="更多" @click="menu = { kind: 'folder', item: f }"><Icon name="more" :size="18" /></button>
-        </div>
-        <div v-for="n in notes" :key="n.id" class="rowwrap">
-          <button class="row" @click="go(n)">
+          <button v-else class="row" @click="go(n)">
             <span class="ic"><Icon name="file" :size="20" /></span>
-            <span class="tx">
-              <b>{{ n.title }}<i v-if="tipsOf(n.id).length" class="dot" title="有小纸条" /></b>
+            <span class="tx"><b>{{ n.title }}<i v-if="tipsOf(n.id).length" class="dot" title="有小纸条" /></b>
               <small>{{ when(n.ts) }} · {{ snip(n) }}</small>
             </span>
           </button>
-          <button class="more" aria-label="更多" @click="menu = { kind: 'note', item: n }"><Icon name="more" :size="18" /></button>
+          <button v-if="entries.length>1" class="grip" aria-label="拖动排序" @pointerdown.prevent="sortStart($event,n)">
+            <svg width="18" height="20" viewBox="0 0 18 20" fill="currentColor"><circle v-for="i in 6" :key="i" :cx="i%2?6:12" :cy="4+6*Math.floor((i-1)/2)" r="1.4"/></svg>
+          </button>
+          <button class="more" aria-label="更多" @click="menu = { kind: bench.folders[n.id]?'folder':'note', item:n }"><Icon name="more" :size="18" /></button>
         </div>
         <p v-if="bench.ready && !folders.length && !notes.length" class="empty-hint">
           {{ folder ? "这个文件夹是空的" : "还没有笔记，点右上的 + 新建第一篇" }}
@@ -175,12 +219,19 @@ const aiName = id => store.roles.find(r => r.id === id)?.name || "ta";
       <div class="acts">
         <button class="act" @click="addNote()"><Icon name="file" :size="20" />新建笔记</button>
         <button class="act" @click="addNote(true)"><Icon name="bulb" :size="20" />新建思维导图</button>
+        <button class="act" @click="loadFile(false)">导入笔记（MD / TXT）</button>
+        <button class="act" @click="loadFile(true)">导入思维导图（MD / TXT）</button>
+        <button v-if="folder" class="act" @click="changeImage(folder.id)">{{ folder.img ? '更换头图' : '添加头图' }}</button>
+        <button v-if="folder?.img" class="act" @click="changeImage(folder.id,true)">移除头图</button>
         <button class="act" @click="addFolder"><Icon name="folder" :size="20" />新建文件夹</button>
       </div>
     </Sheet>
 
     <Sheet :open="!!menu && !picking" :title="menu ? (menu.item.title || menu.item.name) : ''" @close="menu = null">
       <div class="acts">
+        <button v-if="menu?.kind==='folder'" class="act" @click="changeImage(menu.item.id)">{{ menu.item.img ? '更换头图' : '添加头图' }}</button>
+        <button v-if="menu?.item.img" class="act" @click="changeImage(menu.item.id,true)">移除头图</button>
+        <button v-if="menu?.kind==='note'" class="act" @click="exportFile(menu.item);menu=null">导出 Markdown</button>
         <button class="act" @click="rename"><Icon name="edit" :size="20" />改名</button>
         <button class="act" @click="picking = true"><Icon name="folder" :size="20" />挪动</button>
         <button class="act danger" @click="remove"><Icon name="trash" :size="20" />删除</button>
@@ -191,6 +242,10 @@ const aiName = id => store.roles.find(r => r.id === id)?.name || "ta";
 </template>
 
 <style scoped>
+.folder-cover { display:block; width:100%; height:clamp(140px,28vw,240px); object-fit:cover; border-radius:18px; margin-bottom:14px; }
+.thumb { width:36px; height:36px; border-radius:inherit; object-fit:cover; }
+.grip { background:none; border:0; color:var(--text-3); padding:12px 7px; touch-action:none; cursor:grab; }
+.destination { background:var(--blue); }
 .hero { position: relative; height: calc(var(--safe-top) + 250px); margin: calc(-1 * (var(--safe-top) + 18px)) -18px 8px; background-size: cover; background-position: center; display: flex; align-items: flex-end; cursor: pointer; }
 /* 往下淡进页面底色：用 --bg，浅色深色都自然 */
 .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 0%, transparent) 35%, color-mix(in srgb, var(--bg) 70%, transparent) 75%, var(--bg) 100%); pointer-events: none; }

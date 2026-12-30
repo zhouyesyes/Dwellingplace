@@ -14,8 +14,8 @@ import { get, set, del, onRemoteChange } from "./kv.js";
 import { uid } from "../store/index.js";
 import { pickFile, saveImage, deleteImage, CHAT_IMAGE } from "./images.js";
 
-export const bench = reactive({ ready: false, notes: {}, folders: {}, tips: {}, cover: null, title: null });
-const kindOf = k => (k.startsWith("note:") ? "notes" : k.startsWith("fold:") ? "folders" : k.startsWith("tip:") ? "tips" : null);
+export const bench = reactive({ ready: false, orders: {}, notes: {}, folders: {}, tips: {}, cover: null, title: null });
+const kindOf = k => (k.startsWith("bord:") ? "orders" : k.startsWith("note:") ? "notes" : k.startsWith("fold:") ? "folders" : k.startsWith("tip:") ? "tips" : null);
 const idOfKey = k => k.slice(5);
 
 // ---------- 取和存 ----------
@@ -197,7 +197,13 @@ export function folderStats(id) {
 export async function deleteFolder(id) {
   const ids = descendants(id);
   for (const n of noteList().filter(n => ids.includes(n.folder))) await deleteNote(n.id);
-  for (const fid of ids) { delete bench.folders[fid]; await del(`fold:${fid}`); }
+  for (const fid of ids) {
+    const img = bench.folders[fid]?.img;
+    delete bench.folders[fid];
+    await del(`fold:${fid}`);
+    if (img) deleteImage(img);
+    if (bench.orders[fid]) { delete bench.orders[fid]; await del(`bord:${fid}`); }
+  }
 }
 
 // ---------- 笔记 ----------
@@ -352,4 +358,22 @@ export async function benchTool(name, args = {}, by = "") {
     return { text: `已经在「${n.title}」旁边挂了一张小纸条，等她点好或不要。`, isError: false };
   }
   return { text: `工作台没有叫「${name}」的工具。`, isError: true };
+}
+
+// 每层只写一个顺序表，拖动不会改动笔记的编辑时间。
+export async function saveOrder(parent, ids) {
+  const key = parent || "root";
+  await set("bord:" + key, ids);
+  bench.orders[key] = ids;
+}
+export async function folderCover(id, clear = false) {
+  const [file] = clear ? [] : await pickFile("image/*");
+  if (!clear && !file) return;
+  const img = file ? await saveImage(file,CHAT_IMAGE) : null;
+  const f = bench.folders[id];
+  if (!f) return;
+  const old = f.img;
+  await set("fold:" + id, plain({ ...f, img, ts: Date.now() }));
+  f.img = img;
+  if (old) deleteImage(old);
 }

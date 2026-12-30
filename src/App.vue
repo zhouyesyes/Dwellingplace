@@ -23,6 +23,7 @@ import { fileActivity } from "./lib/filePicker.js";
 
 useAppearance();
 const route = useRoute();
+const inFile = computed(() => route.path.startsWith("/bench/n/"));
 const router = useRouter();
 useSwipeBack(() => { if (route.path !== '/') exitPage(router); });
 const tab = computed(() => route.meta.tab);
@@ -106,10 +107,10 @@ watch(() => store.settings.fontSize, size => {
   <GlobalNav v-if="showNav" />
   </div>
   </div>
-  <Foreground v-if="tab || store.settings.appearance?.theme === 'christmas' || store.settings.foreground === 'snow'" />
-  <button v-if="!tabletLayout" class="music-edge-tab" :class="{ 'is-open': worldOpen, 'christmas-bookmark':store.settings.appearance?.theme==='christmas' }" :aria-hidden="worldOpen" :tabindex="worldOpen ? -1 : 0" aria-label="展开音乐抽屉，可左右拖动" @pointerdown="startMusicResize" @click="event => { if (event.detail === 0) worldOpen = true; }"><span /></button>
+  <Foreground v-if="!inFile && tab !== 'bench' && (tab || store.settings.appearance?.theme === 'christmas' || store.settings.foreground === 'snow')" />
+  <button v-if="!tabletLayout && !inFile" class="music-edge-tab" :class="{ 'is-open': worldOpen, 'christmas-bookmark':store.settings.appearance?.theme==='christmas' }" :aria-hidden="worldOpen" :tabindex="worldOpen ? -1 : 0" aria-label="展开音乐抽屉，可左右拖动" @pointerdown="startMusicResize" @click="event => { if (event.detail === 0) worldOpen = true; }"><span /></button>
   <WorldDrawer :open="worldOpen" @close="worldOpen = false" />
-  <FloatingLyrics />
+  <FloatingLyrics v-if="!inFile" />
   <DeviceWindow />
   <Cropper />
   <FullEditor />

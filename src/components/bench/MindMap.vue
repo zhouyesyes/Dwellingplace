@@ -183,17 +183,18 @@ function startDrag(e,n) {
     if (!hit || !canvas.value.contains(hit)) return;
     const id = Number(hit.dataset.node);
     if (id >= n.id && id < n.end) return;
-    const r = hit.getBoundingClientRect(), y = (p.clientY-r.top)/r.height;
+    const r = hit.getBoundingClientRect();
+    const y = down.value && !props.outline ? (p.clientX-r.left)/r.width : (p.clientY-r.top)/r.height;
     drop.value = { id, position: id < 0 ? "child" : y < .3 ? "before" : y > .7 ? "after" : "child" };
   };
-  handle.onlostpointercapture = p => {
+  handle.onpointerup = () => {
     const d = drop.value;
     setTimeout(() => { dragged = false; }, 0);
     drop.value = ghost.value = null;
-    handle.onpointermove = handle.onlostpointercapture = null;
+    handle.onpointermove = handle.onpointerup = null;
     if (d && get(n.id)?.label === n.label) move(n,get(d.id),d.position);
   };
-  handle.onpointercancel = () => { drop.value = null; };
+  handle.onpointercancel = () => { ghost.value = drop.value = null; dragged = false; handle.onpointermove = handle.onpointerup = null; };
 }
 function pan(e) {
   if (props.outline || e.pointerType === "touch" || e.target.closest(".topic") || e.button) return;
@@ -203,7 +204,10 @@ function pan(e) {
   el.onlostpointercapture = () => { el.onpointermove = null; };
 }
 function center(id = active.value) {
-  field(id)?.scrollIntoView({ inline:"center", block:"nearest" });
+  const treeBox = canvas.value?.querySelector(".drawing > .branch");
+  const fits = treeBox && treeBox.getBoundingClientRect().width <= canvas.value.clientWidth-24;
+  const target = !props.outline && fits && treeBox.getBoundingClientRect().height <= canvas.value.clientHeight ? treeBox : field(id);
+  target?.scrollIntoView({ inline:"center", block:props.outline ? "nearest" : "center" });
 }
 watch([down,zoom,()=>props.outline], () => {
   panel.value = "";
@@ -221,7 +225,7 @@ onMounted(() => {
   window.visualViewport?.addEventListener("resize",fit);
   window.visualViewport?.addEventListener("scroll",fit);
   window.addEventListener("resize",fit);
-  center(-1);
+  nextTick(()=>center(-1));
   if (props.fresh) { focus(-1,0,props.title.length); }
 });
 onBeforeUnmount(() => {
@@ -311,15 +315,14 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
           <button :aria-pressed="!down" @click="down=false; panel=''">向右排列</button>
           <button :aria-pressed="down" @click="down=true; panel=''">向下排列</button>
         </template>
-        <template v-else>
+      </div>
+      <div v-if="editing!==null" class="bar formats">
           <button aria-label="加粗" @click="format('**')"><b>B</b></button>
           <button aria-label="斜体" @click="format('*')"><i>I</i></button>
           <button aria-label="删除线" @click="format('~~')"><s>S</s></button>
           <button aria-label="高亮" @click="format('==')"><mark>A</mark></button>
-        </template>
       </div>
       <div class="bar">
-        <button v-if="outline || editing!==null" aria-label="文字格式" @click="panel=panel==='format'?'':'format'"><MapIcon name="type"/></button>
         <button aria-label="添加同级" @click="insert(false)"><MapIcon name="peer"/></button>
         <button aria-label="添加子分支" @click="insert(true)"><MapIcon name="child"/></button>
         <template v-if="outline">
@@ -343,13 +346,14 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
   --paper: #1d1d20; --fg: #dedee1; --soft: #333438; --rail: #424348; --muted: #92949e; --focus: #92b5eb;
 }
 .canvas { height: 100%; overflow: auto; overscroll-behavior: contain; scroll-padding: 26px 14px 96px; cursor: grab; }
-.drawing { display: flex; width: max-content; min-width: 100%; min-height: 100%; justify-content: center; padding: 60px 15vw 140px; }
+.drawing { display: flex; width: max-content; min-width: 100%; min-height: 100%; justify-content: center; padding: 55dvh 55vw; }
 .outline .drawing { display:block; width:100%; padding: 22px clamp(12px,3vw,50px) 130px; }
 .outline .canvas { cursor: auto; }
 .editor :deep(button) { background: transparent; color: inherit; border: 0; padding: 0; font: inherit; display: grid; place-items: center; cursor: pointer; }
 .editor :deep(button:disabled) { opacity: .3; }
-.dock { position:absolute; right:16px; bottom:var(--dock); }
+.dock { display:flex; align-items:center; gap:8px; max-width:calc(100% - 32px); position:absolute; right:16px; bottom:var(--dock); }
 .bar,.popup,.return { display:flex; padding:5px 9px; background:var(--paper); border-radius:32px; box-shadow:0 2px 18px #0002; border:1px solid var(--soft); }
+.formats { min-width:0; overflow-x:auto; scrollbar-width:none; touch-action:pan-x; }
 .bar button,.popup button { height:40px; min-width:48px; }
 .popup { position:absolute; right:0; bottom:calc(100% + 8px); white-space:nowrap; }
 .popup button { min-width:40px; padding:0 8px; border-radius:20px; }
@@ -363,7 +367,8 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
 .ghost { position: fixed; pointer-events: none; transform: translate(-20%,-125%); max-width: 210px; overflow:hidden; white-space: nowrap; text-overflow: ellipsis; padding: 8px 16px; background: var(--soft); box-shadow: var(--shadow); border-radius: 10px; z-index: 5; }
 @media (max-width: 520px) {
   .dock { right:10px; }
-  .bar button { min-width:min(14vw,46px); }
+  .bar button { min-width:min(11vw,40px); }
+  .dock { max-width:calc(100% - 20px); }
   .popup button { padding:0 6px; min-width:36px; }
 }
 </style>

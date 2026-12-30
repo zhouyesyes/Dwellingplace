@@ -1,4 +1,5 @@
 <script setup>
+import { exportFile } from "../lib/benchFiles.js";
 // 一篇笔记：纯文字，自动保存。点正文进入编辑。
 // 底下：ta们挂的小纸条（她点好才改）
 import MapIcon from "../components/bench/MapIcon.vue";
@@ -112,6 +113,7 @@ async function remove() {
 
     <Sheet :open="menu && !picking" :title="note.title" @close="menu = false">
       <div class="acts">
+        <button class="act" @click="exportFile(note); menu=false"><Icon name="file" :size="20" />导出 Markdown</button>
         <button class="act" @click="picking = true"><Icon name="folder" :size="20" />挪动</button>
         <button class="act danger" @click="remove"><Icon name="trash" :size="20" />删除</button>
       </div>

@@ -13,13 +13,14 @@ function finish(el) {
 
 <template>
   <div class="branch" :class="{ root: node.id === -1 }">
-    <div class="topic" :data-node="node.id" :class="[drop?.id === node.id ? drop.position : '',{chosen:selected===node.id}]">
-      <button v-if="outline && node.id >= 0" class="handle" aria-label="拖动分支" @pointerdown.stop.prevent="startDrag($event,node)" @click="pick(node)">•</button>
+    <div class="topic" @click="!outline && editing!==node.id && pick(node)" :data-drag="!outline && editing!==node.id && node.id>=0 ? 'yes' : null"
+      @pointerdown="!outline && editing!==node.id && node.id>=0 && !$event.target.closest('button') && startDrag($event,node)" :data-node="node.id" :class="[drop?.id === node.id ? drop.position : '',{chosen:selected===node.id}]">
+      <button v-if="outline && node.id >= 0" class="handle" aria-label="拖动分支" @pointerdown.stop.prevent="startDrag($event,node)" @click="pick(node)"></button>
       <div class="node-text" role="textbox" v-map-text="node.label" :contenteditable="outline || editing===node.id"
         :aria-label="node.id < 0 ? '中心主题' : '分支 ' + (node.id+1)"
         :data-placeholder="node.id < 0 ? '标题' : '输入内容'"
-        @click="!outline && editing!==node.id && pick(node)"
-        @pointerdown="!outline && editing!==node.id && node.id>=0 && startDrag($event,node)"
+
+
         @focus="active=node.id; editing=node.id; selected=null"
         @blur="finish($event.target)" @input="input($event,node)" @paste="paste($event,node)"
         @compositionstart="$event.target.composing=true" @compositionend="$event.target.composing=false; input($event,node)"
@@ -50,6 +51,9 @@ function finish(el) {
 .topic button.branch-add { position:absolute; left:calc(100% + 5px); top:calc(50% - 13px); width:26px; height:26px; border-radius:50%; color:var(--paper); background:var(--fg); }
 .down .topic button.branch-add { left:calc(50% - 13px); top:calc(100% + 5px); }
 .branch .topic .handle,.branch .topic .fold { width: 24px; height: 28px; flex: none; color: var(--muted); }
+.topic[data-drag] { touch-action:none; cursor:grab; }
+.topic .handle::before { content:""; width:5px; height:5px; border-radius:50%; background:currentColor; }
+.branch .topic .handle { height:1.65em; font-size:16px; }
 .topic .handle { touch-action: none; cursor: grab; user-select: none; -webkit-touch-callout: none; font-size: 20px; }
 .root > .topic .fold { color: inherit; }
 .children { padding-left: 40px; }
