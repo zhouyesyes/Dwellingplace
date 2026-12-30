@@ -1,6 +1,7 @@
 <script setup>
 // 一篇笔记：纯文字，自动保存。点正文进入编辑。
 // 底下：ta们挂的小纸条（她点好才改）
+import MapIcon from "../components/bench/MapIcon.vue";
 import MindMap from "../components/bench/MindMap.vue";
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -84,7 +85,7 @@ async function remove() {
     <header class="top">
       <button class="icon-btn" aria-label="返回" @click="back"><Icon name="back" /></button>
       <span class="crumb">{{ crumb }}</span>
-      <button class="outline-toggle" v-if="note.mindMap" @click="outline = !outline; flushNote(id)">{{ outline ? "思维导图" : "文本大纲" }}</button>
+      <button class="icon-btn" v-if="note.mindMap" :aria-label="outline ? '思维导图' : '文本大纲'" @click="outline = !outline; flushNote(id)"><MapIcon :name="outline ? 'map' : 'list'" /></button>
       <button v-else class="icon-btn" :aria-label="editing ? '完成' : '编辑'" @click="editing ? (editing = false, flushNote(id)) : startEdit()"><Icon :name="editing ? 'check' : 'edit'" /></button>
       <button class="icon-btn" aria-label="更多" @click="menu = true"><Icon name="more" /></button>
     </header>
@@ -123,7 +124,6 @@ async function remove() {
 .page.mapped { max-width: none; padding: var(--safe-top) 0 0; background: var(--card); }
 .mapped .top { margin: 0; padding: 5px 14px; height: 54px; }
 .mapped .tips { padding: 12px 20px 90px; }
-.outline-toggle { border: 0; background: var(--card); border-radius: 18px; padding: 9px 14px; box-shadow: var(--shadow-soft); }
 .top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .crumb { flex: 1; min-width: 0; color: var(--text-3); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .title { width: 100%; border: 0; background: none; outline: none; font-size: 1.5rem; font-weight: 600; padding: 8px 2px; color: var(--text); }

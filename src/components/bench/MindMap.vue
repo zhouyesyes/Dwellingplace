@@ -1,8 +1,12 @@
 <script setup>
-import { computed, ref, nextTick, provide, watch, onMounted, onBeforeUnmount } from "vue";
+import { toRef, computed, ref, nextTick, provide, watch, onMounted, onBeforeUnmount } from "vue";
 import { parseOutline, relocate, childDepth } from "../../lib/mapOutline.js";
 import MapBranch from "./MapBranch.vue";
 
+import MapIcon from "./MapIcon.vue";
+import Sheet from "../Sheet.vue";
+import { markdown, offsets, selectText, splitText, render } from "../../lib/mapText.js";
+const selected = ref(null), editing = ref(null), scope = ref(-1), menu = ref(false), position = ref({});
 const props = defineProps({ title: String, modelValue: String, outline: Boolean, fresh: Boolean });
 const emit = defineEmits(["update:modelValue", "update:title", "save"]);
 const canvas = ref(), active = ref(-1), zoom = ref(1), down = ref(false), panel = ref("");
@@ -10,13 +14,16 @@ const folded = ref(new Set()), empty = ref(false), drop = ref(null), ghost = ref
 const tree = computed(() => parseOutline(props.modelValue, props.title, empty.value));
 const get = id => tree.value.nodes[id + 1];
 const current = computed(() => get(active.value) || tree.value.root);
-const field = id => canvas.value?.querySelector(`[data-node="${id}"] textarea`);
+const field = id => canvas.value?.querySelector(`[data-node="${id}"] .node-text`);
 const save = () => emit("save");
 function focus(id, start, end = start) {
   const el = field(id);
   if (!el) return;
+  selected.value = null;
+  editing.value = id;
+  el.contentEditable = "true";
   el.focus({ preventScroll: true });
-  el.setSelectionRange(start ?? el.value.length, end ?? el.value.length);
+  selectText(el,start ?? el.textContent.length,end ?? el.textContent.length);
   el.scrollIntoView({ inline: "nearest", block: "nearest" });
 }
 function write(lines) {
@@ -24,18 +31,24 @@ function write(lines) {
   emit("update:modelValue", lines.join("\n"));
 }
 function commit(lines, id, pos) {
+  selected.value = null;
+  scope.value = -1;
   folded.value.clear();
   active.value = id;
   write(lines);
   nextTick(() => focus(id, pos));
 }
 function input(e, n) {
-  const value = e.target.value.replace(/[\r\n]/g, " ");
+  if (e.target.composing) return;
+  const value = markdown(e.target).replace(/[\r\n]/g, " ");
+  // 手打成对标记时在行尾即时排版，不打断输入法组词。
+  if (e.inputType === "insertText" && /(?:\*\*[^*]+\*\*|(?<!\*)\*[^*]+\*|~~[^~]+~~|==[^=]+==)$/.test(e.target.textContent)
+      && offsets(e.target)[1] === e.target.textContent.length) render(e.target,value);
   if (n.id < 0) return emit("update:title", value);
   const lines = tree.value.lines.slice();
   // 行首空格留给缩进，避免输入时意外换父节点。
   const label = value.replace(/^[ \t]+/, "");
-  if (value !== label) e.target.value = label;
+  if (value !== label) render(e.target,label);
   lines[n.id] = n.indent + label;
   write(lines);
 }
@@ -47,18 +60,25 @@ function insert(child, split = false) {
   let tail = "";
   if (split && !child) {
     const el = field(n.id);
-    tail = el.value.slice(el.selectionEnd);
-    lines[n.id] = n.indent + el.value.slice(0, el.selectionStart);
+    const halves = splitText(el);
+    tail = halves[1];
+    lines[n.id] = n.indent + halves[0];
   }
   lines.splice(at, 0, " ".repeat(depth) + tail);
   commit(lines, at, 0);
 }
 function paste(e, n) {
   const text = e.clipboardData?.getData("text/plain");
-  if (!text || !/[\r\n]/.test(text)) return;
   e.preventDefault();
+  if (!text) return;
+  if (!/[\r\n]/.test(text)) {
+    document.execCommand("insertText",false,text);
+    render(e.target,markdown(e.target));
+    return;
+  }
   const el = e.target, lines = tree.value.lines.slice();
-  const rows = (el.value.slice(0,el.selectionStart) + text.replace(/\r\n?/g,"\n") + el.value.slice(el.selectionEnd)).split("\n");
+  const [left,right] = splitText(el);
+  const rows = (left + text.replace(/\r\n?/g,"\n") + right).split("\n");
   if (n.id < 0) emit("update:title", rows.shift());
   const at = Math.max(n.id,0);
   lines.splice(at, n.id < 0 ? 0 : 1, ...rows.map(row => (n.indent || "") + row));
@@ -89,19 +109,20 @@ function toggle(n) {
   }
 }
 function format(mark) {
-  const el = field(current.value.id);
+  const n = current.value, el = field(n.id);
   if (!el) return;
-  let a = el.selectionStart, b = el.selectionEnd;
-  if (a === b && el.value) { a = 0; b = el.value.length; }
-  const len = mark.length;
-  if (a >= len && el.value.slice(a-len,a) === mark && el.value.slice(b,b+len) === mark) {
-    a -= len; b += len;
-  }
-  const part = el.value.slice(a,b);
-  const undo = part.length >= 2*len && part.startsWith(mark) && part.endsWith(mark);
-  el.setRangeText(undo ? part.slice(len,-len) : mark+part+mark,a,b);
-  input({target:el}, current.value);
-  focus(current.value.id, undo ? a : a+len, undo ? b-2*len : b+len);
+  let [a,b] = offsets(el);
+  if (a === b) { a = 0; b = el.textContent.length; }
+  focus(n.id,a,b);
+  if (a === b) return;
+  const [left,right] = splitText(el);
+  const text = el.textContent.slice(a,b);
+  const original = markdown(el);
+  const formatted = mark + text + mark;
+  const label = original === left + formatted + right ? left + text + right : left + formatted + right;
+  render(el,label);
+  selectText(el,a,b);
+  input({target:el},n);
 }
 function before(e) {
   if (!e.isComposing && ["insertLineBreak","insertParagraph"].includes(e.inputType)) {
@@ -111,15 +132,12 @@ function before(e) {
 // 用与输入框同宽的测量层判断光标是否已经在第一或最后一行。
 function atEdge(el, dir) {
   const line = parseFloat(getComputedStyle(el).lineHeight);
-  const measure = el.parentElement.querySelector(".measure");
-  if (measure.offsetHeight < line * 1.6 || !el.value) return true;
-  if (el.selectionStart !== el.selectionEnd) return false;
-  const range = document.createRange();
-  const pos = Math.min(el.selectionStart, el.value.length - 1);
-  range.setStart(measure.firstChild, pos);
-  range.setEnd(measure.firstChild, pos + 1);
-  const cursor = range.getBoundingClientRect(), box = measure.getBoundingClientRect();
-  const scaled = line * box.height / measure.offsetHeight;
+  const [a,b] = offsets(el);
+  if (a !== b) return false;
+  if (!el.textContent || el.offsetHeight < line*1.6) return true;
+  const cursor = window.getSelection().getRangeAt(0).getBoundingClientRect();
+  const box = el.getBoundingClientRect();
+  const scaled = line * box.height / el.offsetHeight;
   return (dir < 0 ? cursor.top - box.top : box.bottom - cursor.bottom) < scaled;
 }
 function keys(e,n) {
@@ -132,27 +150,30 @@ function keys(e,n) {
     e.preventDefault(); insert(cmd,!cmd);
   } else if (e.key === "Tab") {
     e.preventDefault(); indent(e.shiftKey);
-  } else if (e.key === "Backspace" && !el.value && !n.children.length && n.id >= 0) {
+  } else if (e.key === "Backspace" && !el.textContent && !n.children.length && n.id >= 0) {
     e.preventDefault(); remove();
   } else if (["ArrowUp","ArrowDown"].includes(e.key) && !cmd && !e.shiftKey && !e.altKey) {
     const dir = e.key === "ArrowUp" ? -1 : 1;
     // 长段落内部保留原生换行导航，首尾再跳到相邻可见节点。
     if (!atEdge(el,dir)) return;
-    const all = [...canvas.value.querySelectorAll("textarea")];
+    const all = [...canvas.value.querySelectorAll(".node-text")];
     const next = all[all.indexOf(el)+dir];
     if (next) {
       e.preventDefault();
-      focus(Number(next.closest(".topic").dataset.node),el.selectionStart);
+      focus(Number(next.closest(".topic").dataset.node),offsets(el)[0]);
     }
   }
 }
 
 // 在手柄上拖动整支；落在目标中间成为子项，上下边缘用来排序。
+let dragged = false;
 function startDrag(e,n) {
+  dragged = false;
   const handle = e.currentTarget;
   handle.setPointerCapture(e.pointerId);
   handle.onpointermove = p => {
     if (!ghost.value && Math.hypot(p.clientX-e.clientX,p.clientY-e.clientY)<5) return;
+    dragged = true;
     ghost.value = { x:p.clientX, y:p.clientY, label:n.label || "空分支" };
     const bounds = canvas.value.getBoundingClientRect();
     const step = (v,lo,hi) => v < lo+28 ? -12 : v > hi-28 ? 12 : 0;
@@ -167,6 +188,7 @@ function startDrag(e,n) {
   };
   handle.onlostpointercapture = p => {
     const d = drop.value;
+    setTimeout(() => { dragged = false; }, 0);
     drop.value = ghost.value = null;
     handle.onpointermove = handle.onlostpointercapture = null;
     if (d && get(n.id)?.label === n.label) move(n,get(d.id),d.position);
@@ -200,27 +222,92 @@ onMounted(() => {
   window.visualViewport?.addEventListener("scroll",fit);
   window.addEventListener("resize",fit);
   center(-1);
-  if (props.fresh) { focus(-1); field(-1)?.select(); }
+  if (props.fresh) { focus(-1,0,props.title.length); }
 });
 onBeforeUnmount(() => {
   window.visualViewport?.removeEventListener("resize",fit);
   window.visualViewport?.removeEventListener("scroll",fit);
   window.removeEventListener("resize",fit);
 });
-provide("map",{ active,folded,drop,keys,input,startDrag,toggle,save,paste,before });
+function pick(n) {
+  if (dragged) { dragged = false; return; }
+  panel.value = "";
+  if (selected.value === n.id) return focus(n.id);
+  active.value = selected.value = n.id;
+  const box = canvas.value.getBoundingClientRect();
+  const r = field(n.id).getBoundingClientRect();
+  position.value = {
+    left: Math.min(box.width-126,Math.max(126,r.left+r.width/2-box.left))+"px",
+    top: Math.max(4,Math.min(box.height-125,r.top-box.top-58))+"px",
+  };
+}
+function enter(n) {
+  scope.value = n.id;
+  folded.value.delete(n.id);
+  selected.value = null;
+  nextTick(()=>center(n.id));
+}
+async function action(kind) {
+  const n = current.value, lines = tree.value.lines.slice();
+  menu.value = false;
+  const block = lines.slice(n.id,n.end);
+  if (kind === "copy" || kind === "cut") {
+    try { await navigator.clipboard.writeText(block.join("\n")); }
+    catch { alert("无法写入剪贴板，内容已保留"); return; }
+    if (kind === "copy" || get(n.id) !== n) return;
+  }
+  if (kind === "duplicate") {
+    lines.splice(n.end,0,...block);
+    commit(lines,n.end);
+  } else if (kind === "remove") remove();
+  else if (kind === "single") {
+    if (!confirm("仅删除这个主题，保留下级？")) return;
+    const delta = (n.children[0]?.depth ?? n.depth)-n.depth;
+    const rest = block.slice(1).map((_,i)=>{
+      const item = get(n.id+1+i);
+      return " ".repeat(item.depth-delta)+item.label;
+    });
+    lines.splice(n.id,block.length,...rest);
+    commit(lines,n.id-1);
+  } else if (kind === "cut") {
+    lines.splice(n.id,block.length);
+    commit(lines,n.id-1);
+  }
+}
+watch(()=>props.outline,()=>{ selected.value=null; scope.value=-1; });
+provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, active,folded,drop,keys,input,startDrag,toggle,save,paste,before });
 </script>
 
 <template>
   <section class="editor" :class="{ outline, down:down && !outline }" :style="{height:height+'px'}">
-    <div class="canvas" ref="canvas" @pointerdown="panel=''; pan($event)">
+    <div class="canvas" ref="canvas" @scroll="selected=null" @pointerdown="panel=''; if (!$event.target.closest('.topic')) selected=null; pan($event)">
       <div class="drawing" :style="{zoom:outline ? 1 : zoom}">
-        <MapBranch :node="tree.root" />
+        <MapBranch :node="get(scope) || tree.root" />
       </div>
     </div>
     <div v-if="ghost" class="ghost" :style="{left:ghost.x+'px',top:ghost.y+'px'}">{{ ghost.label }}</div>
-    <div class="dock" @mousedown.prevent>
+    <button v-if="scope>=0" class="return" aria-label="返回完整导图" @click="enter(tree.root)"><MapIcon name="back"/></button>
+    <div v-if="selected!==null" class="context" :style="position" @pointerdown.prevent>
+      <button v-if="current.children.length" @click="toggle(current); selected=null">{{folded.has(current.id)?'展开':'收缩'}}</button>
+      <button v-if="current.id>=0 && scope!==current.id" @click="enter(current)">进入此主题</button>
+      <button @click="focus(current.id)">编辑</button>
+      <button v-if="current.id>=0" aria-label="更多操作" @click="menu=true"><MapIcon name="more"/></button>
+    </div>
+    <Sheet :open="menu" title="更多操作" @close="menu=false">
+      <div class="options">
+        <button @click="action('copy')">复制</button>
+        <button @click="action('cut')">剪切</button>
+        <button @click="action('duplicate')">创建副本</button>
+        <button class="danger" @click="action('single')">仅删除当前主题</button>
+        <button class="danger" @click="action('remove')">删除当前主题及下级主题</button>
+      </div>
+    </Sheet>
+    <div class="dock" @pointerdown.prevent>
       <div v-if="panel" class="popup">
         <template v-if="panel==='layout'">
+          <button aria-label="缩小" :disabled="zoom<=.25" @click="zoom-=.25"><MapIcon name="minus"/></button>
+          <button @click="zoom=1; center(scope)">{{ zoom*100 }}%</button>
+          <button aria-label="放大" :disabled="zoom>=2" @click="zoom+=.25"><MapIcon name="plus"/></button>
           <button :aria-pressed="!down" @click="down=false; panel=''">向右排列</button>
           <button :aria-pressed="down" @click="down=true; panel=''">向下排列</button>
         </template>
@@ -232,25 +319,16 @@ provide("map",{ active,folded,drop,keys,input,startDrag,toggle,save,paste,before
         </template>
       </div>
       <div class="bar">
-        <button aria-label="文字格式" @click="panel=panel==='format'?'':'format'">Aa</button>
-        <button aria-label="添加同级" @click="insert(false)">＋</button>
-        <button aria-label="添加子分支" @click="insert(true)">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 4v11h7m5-4v8m-4-4h8"/></svg>
-        </button>
-        <button aria-label="减少缩进" :disabled="!(current.parent >= 0)" @click="indent(true)">⇤</button>
-        <button aria-label="增加缩进" :disabled="current.prev == null" @click="indent(false)">⇥</button>
-        <button aria-label="删除分支" :disabled="current.id < 0" @click="remove">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>
-        </button>
-        <button v-if="!outline" aria-label="布局" @click="panel=panel==='layout'?'':'layout'">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" :style="{transform:down?'rotate(90deg)':''}"><path d="M7 12h4M16 5h-5v14h5"/><circle cx="5" cy="12" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="18" cy="19" r="2"/></svg>
-        </button>
+        <button v-if="outline || editing!==null" aria-label="文字格式" @click="panel=panel==='format'?'':'format'"><MapIcon name="type"/></button>
+        <button aria-label="添加同级" @click="insert(false)"><MapIcon name="peer"/></button>
+        <button aria-label="添加子分支" @click="insert(true)"><MapIcon name="child"/></button>
+        <template v-if="outline">
+          <button aria-label="减少缩进" :disabled="!(current.parent >= 0)" @click="indent(true)"><MapIcon name="out"/></button>
+          <button aria-label="增加缩进" :disabled="current.prev == null" @click="indent(false)"><MapIcon name="in"/></button>
+          <button aria-label="主题操作" :disabled="current.id<0" @click="menu=true"><MapIcon name="more"/></button>
+        </template>
+        <button v-else aria-label="布局" @click="panel=panel==='layout'?'':'layout'"><MapIcon name="map"/></button>
       </div>
-    </div>
-    <div v-if="!outline" class="scale" @mousedown.prevent>
-      <button aria-label="缩小" :disabled="zoom<=.25" @click="zoom-=.25">−</button>
-      <button aria-label="回到中心" @click="zoom=1; active=-1; center(-1)">{{ zoom*100 }}%</button>
-      <button aria-label="放大" :disabled="zoom>=2" @click="zoom+=.25">＋</button>
     </div>
   </section>
 </template>
@@ -270,21 +348,22 @@ provide("map",{ active,folded,drop,keys,input,startDrag,toggle,save,paste,before
 .outline .canvas { cursor: auto; }
 .editor :deep(button) { background: transparent; color: inherit; border: 0; padding: 0; font: inherit; display: grid; place-items: center; cursor: pointer; }
 .editor :deep(button:disabled) { opacity: .3; }
-.dock,.scale { position: absolute; bottom: var(--dock); }
-.dock { right: 16px; }
-.scale { left: 16px; font-size: 13px; }
-.bar,.scale,.popup { display: flex; padding: 4px 7px; align-items: center; background: var(--paper); border-radius: 32px; border: 1px solid var(--rail); box-shadow: 0 5px 24px #0001; }
-.popup { position: absolute; right: 0; bottom: calc(100% + 8px); white-space: nowrap; }
-.popup button { padding: 0 10px; border-radius: 20px; }
-.popup button[aria-pressed=true] { background: var(--soft); }
-.bar,.popup { font-size: 16px; }
-.editor button { height: 40px; min-width: 42px; }
-.scale button { min-width: 36px; }
+.dock { position:absolute; right:16px; bottom:var(--dock); }
+.bar,.popup,.return { display:flex; padding:5px 9px; background:var(--paper); border-radius:32px; box-shadow:0 2px 18px #0002; border:1px solid var(--soft); }
+.bar button,.popup button { height:40px; min-width:48px; }
+.popup { position:absolute; right:0; bottom:calc(100% + 8px); white-space:nowrap; }
+.popup button { min-width:40px; padding:0 8px; border-radius:20px; }
+.popup button[aria-pressed=true] { background:var(--soft); }
+.editor .return { position:absolute; top:10px; left:12px; background:var(--paper); width:40px; height:40px; }
+.context { position:absolute; transform:translateX(-50%); background:var(--fg); color:var(--paper); display:flex; border-radius:9px; white-space:nowrap; z-index:4; box-shadow:0 3px 12px #0002; }
+.context button { height:36px; padding:0 10px; font-size:13px; }
+.context button+button { border-left:1px solid #8886; }
+.options button { display:block; width:100%; text-align:left; background:none; border:0; padding:16px; border-bottom:1px solid var(--line); }
+.options .danger { color:var(--danger); }
 .ghost { position: fixed; pointer-events: none; transform: translate(-20%,-125%); max-width: 210px; overflow:hidden; white-space: nowrap; text-overflow: ellipsis; padding: 8px 16px; background: var(--soft); box-shadow: var(--shadow); border-radius: 10px; z-index: 5; }
 @media (max-width: 520px) {
-  .scale { top: 6px; bottom: auto; left: auto; right: 10px; padding: 0 3px; }
-  .dock { right: 50%; transform: translateX(50%); }
-  .bar button { min-width: min(12.6vw,44px); }
-  .canvas { scroll-padding-top: 64px; }
+  .dock { right:10px; }
+  .bar button { min-width:min(14vw,46px); }
+  .popup button { padding:0 6px; min-width:36px; }
 }
 </style>

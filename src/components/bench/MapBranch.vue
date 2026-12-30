@@ -1,23 +1,31 @@
 <script setup>
-import { computed, inject } from "vue";
+import { inject } from "vue";
 const props = defineProps({ node: Object });
-const { active, folded, drop, keys, input, startDrag, toggle, save, paste, before } = inject("map");
-const parts = computed(() => props.node.label.split(/(\*\*[^*]+\*\*|~~[^~]+~~|==[^=]+==|\*[^*]+\*)/g));
+import MapIcon from "./MapIcon.vue";
+import { vMapText, markdown, render } from "../../lib/mapText.js";
+const { active, folded, drop, keys, input, startDrag, toggle, save, paste, before, outline, editing, pick, selected, insert } = inject("map");
+function finish(el) {
+  render(el,markdown(el));
+  editing.value = null;
+  if (props.node.id < 0) save();
+}
 </script>
 
 <template>
   <div class="branch" :class="{ root: node.id === -1 }">
-    <div class="topic" :data-node="node.id" :class="drop?.id === node.id ? drop.position : ''">
-      <button v-if="node.id >= 0" class="handle" aria-label="拖动分支" @pointerdown.stop.prevent="startDrag($event,node)">•</button>
-      <div class="node-text">
-        <div class="mirror" aria-hidden="true"><template v-for="(part,i) in parts" :key="i"><span v-if="i % 2 === 0">{{ part }}</span><strong v-else-if="part.startsWith('**')">{{ part.slice(2,-2) }}</strong><del v-else-if="part.startsWith('~~')">{{ part.slice(2,-2) }}</del><mark v-else-if="part.startsWith('==')">{{ part.slice(2,-2) }}</mark><em v-else>{{ part.slice(1,-1) }}</em></template></div>
-        <div class="measure" aria-hidden="true">{{ node.label || " " }}</div>
-        <textarea rows="1" :aria-label="node.id < 0 ? '中心主题' : '分支 ' + (node.id+1)" :value="node.label"
-          :placeholder="node.id < 0 ? '标题' : '输入内容'" @focus="active = node.id"
-          @blur="node.id < 0 && save()" @input="input($event,node)" @paste="paste($event,node)"
-          @keydown="keys($event,node)" @beforeinput="before($event,node)" />
-      </div>
-      <button v-if="node.children.length" class="fold" :aria-label="folded.has(node.id) ? '展开' : '折叠'" @click="toggle(node)">{{ folded.has(node.id) ? '›' : '⌄' }}</button>
+    <div class="topic" :data-node="node.id" :class="[drop?.id === node.id ? drop.position : '',{chosen:selected===node.id}]">
+      <button v-if="outline && node.id >= 0" class="handle" aria-label="拖动分支" @pointerdown.stop.prevent="startDrag($event,node)" @click="pick(node)">•</button>
+      <div class="node-text" role="textbox" v-map-text="node.label" :contenteditable="outline || editing===node.id"
+        :aria-label="node.id < 0 ? '中心主题' : '分支 ' + (node.id+1)"
+        :data-placeholder="node.id < 0 ? '标题' : '输入内容'"
+        @click="!outline && editing!==node.id && pick(node)"
+        @pointerdown="!outline && editing!==node.id && node.id>=0 && startDrag($event,node)"
+        @focus="active=node.id; editing=node.id; selected=null"
+        @blur="finish($event.target)" @input="input($event,node)" @paste="paste($event,node)"
+        @compositionstart="$event.target.composing=true" @compositionend="$event.target.composing=false; input($event,node)"
+        @drop.prevent @keydown="keys($event,node)" @beforeinput="before($event,node)" />
+      <button v-if="outline && node.children.length" class="fold" :aria-label="folded.has(node.id) ? '展开' : '折叠'" @click="toggle(node)"><MapIcon name="fold" :style="{transform:folded.has(node.id)?'rotate(-90deg)':''}"/></button>
+      <button v-if="!outline && selected===node.id" class="branch-add" aria-label="添加下级" @click.stop="insert(true)"><MapIcon name="plus"/></button>
     </div>
     <div v-if="node.children.length && !folded.has(node.id)" class="children">
       <MapBranch v-for="child in node.children" :key="child.id" :node="child" />
@@ -34,15 +42,13 @@ const parts = computed(() => props.node.label.split(/(\*\*[^*]+\*\*|~~[^~]+~~|==
 .topic:focus-within,.topic.child { outline: 1.5px solid var(--focus); outline-offset: 2px; }
 .topic.before { box-shadow: 0 -3px var(--focus); }
 .topic.after { box-shadow: 0 3px var(--focus); }
-.node-text { position: relative; display: grid; min-width: 2em; max-width: min(420px,65vw); }
-.measure,.mirror,textarea { grid-area: 1/1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; letter-spacing: inherit; text-align: left; }
-.measure { visibility: hidden; }
-.mirror { pointer-events: none; }
-.node-text:focus-within .mirror { visibility: hidden; }
-textarea { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: none; outline: none; resize: none; background: transparent; color: inherit; overflow: hidden; appearance: none; }
-textarea:not(:focus):not(:placeholder-shown) { color: transparent; -webkit-text-fill-color: transparent; }
-.node-text:has(textarea:placeholder-shown) { min-width: 5em; }
-mark { background: #f4dc86; color: #30270d; border-radius: 3px; }
+.node-text { min-width: 1em; max-width: min(420px,65vw); white-space: pre-wrap; overflow-wrap: anywhere; outline: none; }
+.node-text[contenteditable=false] { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.node-text:empty::before { content: attr(data-placeholder); opacity: .5; }
+.node-text :deep(mark) { background: #f4dc86; color: #30270d; border-radius: 3px; }
+.topic.chosen { outline: 2px solid var(--rail); z-index: 2; }
+.topic button.branch-add { position:absolute; left:calc(100% + 5px); top:calc(50% - 13px); width:26px; height:26px; border-radius:50%; color:var(--paper); background:var(--fg); }
+.down .topic button.branch-add { left:calc(50% - 13px); top:calc(100% + 5px); }
 .branch .topic .handle,.branch .topic .fold { width: 24px; height: 28px; flex: none; color: var(--muted); }
 .topic .handle { touch-action: none; cursor: grab; user-select: none; -webkit-touch-callout: none; font-size: 20px; }
 .root > .topic .fold { color: inherit; }
