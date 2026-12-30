@@ -80,19 +80,19 @@ async function remove() {
 </script>
 
 <template>
-  <div v-if="note" class="page note">
+  <div v-if="note" class="page note" :class="{ mapped: note.mindMap }">
     <header class="top">
       <button class="icon-btn" aria-label="返回" @click="back"><Icon name="back" /></button>
       <span class="crumb">{{ crumb }}</span>
-      <button class="outline-toggle" v-if="note.mindMap" @click="outline = !outline; editing = outline; flushNote(id)">{{ outline ? "看导图" : "编辑大纲" }}</button>
+      <button class="outline-toggle" v-if="note.mindMap" @click="outline = !outline; flushNote(id)">{{ outline ? "思维导图" : "文本大纲" }}</button>
       <button v-else class="icon-btn" :aria-label="editing ? '完成' : '编辑'" @click="editing ? (editing = false, flushNote(id)) : startEdit()"><Icon :name="editing ? 'check' : 'edit'" /></button>
       <button class="icon-btn" aria-label="更多" @click="menu = true"><Icon name="more" /></button>
     </header>
 
-    <input ref="titleEl" v-model="titleText" class="title" placeholder="标题" enterkeyhint="done" @blur="saveTitle" @keydown.enter.prevent="$event.target.blur()" />
+    <input v-if="!note.mindMap" ref="titleEl" v-model="titleText" class="title" placeholder="标题" enterkeyhint="done" @blur="saveTitle" @keydown.enter.prevent="$event.target.blur()" />
 
-    <MindMap v-if="note.mindMap && !outline" :key="id" v-model="text" :title="note.title" @rename="titleEl.focus(); titleEl.select()" />
-    <textarea v-else-if="editing" ref="body" v-model="text" v-auto-grow class="body" :placeholder="note.mindMap ? '每行一个分支，行首加两个空格表示下一级' : '写点什么…'" @blur="flushNote(id)" />
+    <MindMap v-if="note.mindMap" :key="id" v-model="text" v-model:title="titleText" :outline="outline" :fresh="!!route.query.fresh" @save="saveTitle" />
+    <textarea v-else-if="editing" ref="body" v-model="text" v-auto-grow class="body" placeholder="写点什么…" @blur="flushNote(id)" />
     <div v-else class="body read" @click="startEdit">{{ text }}<span v-if="!text" class="ph">点一下开始写…</span></div>
 
     <!-- ta们的建议：她点好才生效 -->
@@ -120,6 +120,9 @@ async function remove() {
 </template>
 
 <style scoped>
+.page.mapped { max-width: none; padding: var(--safe-top) 0 0; background: var(--card); }
+.mapped .top { margin: 0; padding: 5px 14px; height: 54px; }
+.mapped .tips { padding: 12px 20px 90px; }
 .outline-toggle { border: 0; background: var(--card); border-radius: 18px; padding: 9px 14px; box-shadow: var(--shadow-soft); }
 .top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .crumb { flex: 1; min-width: 0; color: var(--text-3); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
