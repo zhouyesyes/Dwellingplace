@@ -619,7 +619,7 @@ export function startWake(router) {
     if (document.visibilityState === "visible") checkInbox(true);
     else syncNow(); // 离开栖所时立刻同步，TA 醒来时看到的才是最新的
   });
-  // 开着栖所时常去看看：TA 被花园叫醒、正在行动，这边很快就能看到；有人正在醒来时看得更勤
+  // 开着栖所时常去看看：TA 醒来后正在行动，这边很快就能看到；有人正在醒来时看得更勤
   let lastPoll = 0;
   setInterval(() => {
     if (document.visibilityState !== "visible") return;
