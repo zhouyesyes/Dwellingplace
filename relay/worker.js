@@ -974,7 +974,6 @@ async function runWakeInner(env, cfg, role, reasons, now = Date.now()) {
   const seen = new Map();
   for (const r of reasons) seen.set(r.text, (seen.get(r.text) || 0) + 1);
   const reasonText = [...seen].map(([t, n]) => (n > 1 ? `${t}（${n} 次）` : t)).join("；");
-  const game = reasons.some(r => r.kind === "garden" && /game|turn|游戏|轮到/i.test(r.text));
   const lastTs = history.length ? history[history.length - 1].ts : 0;
   const alarms = await listAlarms(env, role.id);
 
@@ -1000,9 +999,7 @@ async function runWakeInner(env, cfg, role, reasons, now = Date.now()) {
   const notice = [
     `（这条不是${me}发的消息）${nowLine}\n你醒来了：${reasonText}。`,
     mind ? `\n你此刻的内在状态（心潮，这是你自己的心境，不是要说给${me}听的数据；让它自然地影响你想做什么、想说什么，不用报数字）：\n${mind}\n` : "",
-    game
-      ? `这是游戏轮到你了：先用工具看局面，然后马上把你这一步交上去（每步有时限，拖久了系统会替你走）。交上去、工具说成功了就算做完，不用再查一遍状态确认；只有还要接着走（比如摸完牌还要出牌）才再看。做完这一步再决定要不要给${me}发消息。`
-      : `${me}现在不一定在看手机。你可以给${me}发消息，也可以先用工具做点自己的事（看看邮箱、逛逛别的地方……），做什么都随你的心意。`,
+    `${me}现在不一定在看手机。你可以给${me}发消息，也可以先用工具做点自己的事（看看邮箱、逛逛别的地方……），做什么都随你的心意。`,
     `小房间和心得本已停用。忽略旧记录里的进房间和记心得约定，直接使用当前工具处理事情，不创建房间卡片或心得。`,
     role.wakeHint || "",
     `上面是你们最近的聊天和你醒来的记录。别重复已经说过的意思（同样的问候、道歉、同一句惦记）；没有新的想说，就去做点自己的事，或者不发消息。`,
@@ -1302,15 +1299,6 @@ async function runEvent(env, cfg, role, reasons, now = Date.now()) {
 async function resave(env, item) {
   const { push: _p, ...saved } = item;
   await env.KV.put(`box:${item.ts.toString(36)}:${item.id}`, JSON.stringify(saved), { expirationTtl: 30 * 86400 });
-}
-
-// 花园叫醒的去向留一笔（最近 12 条，栖所的唤醒页能看到），出了问题好查是断在哪一步
-async function logPoke(env, rec) {
-  try {
-    const list = (await env.KV.get("pokes", "json")) || [];
-    list.unshift({ at: Date.now(), ...rec });
-    await env.KV.put("pokes", JSON.stringify(list.slice(0, 12)));
-  } catch { /* 记不上就算了 */ }
 }
 
 // ---------- 到点直接发的话：不叫醒 TA、不请求模型 ----------
@@ -1698,8 +1686,7 @@ async function wakeRoute(path, req, env) {
         skipped: sched.skipped || null, waiting, retryAt: sched.retry?.at || null };
     }
     const subs = await readSubs(env);
-    const pokes = (await env.KV.get("pokes", "json")) || [];
-    return json({ roles, pokes, syncedAt: cfg.syncedAt || 0, tick: Number(await env.KV.get("tick")) || 0, devices: subs.length });
+    return json({ roles, syncedAt: cfg.syncedAt || 0, tick: Number(await env.KV.get("tick")) || 0, devices: subs.length });
   }
 
   if (path === "/wake/alarm") {
@@ -1726,23 +1713,6 @@ async function wakeRoute(path, req, env) {
     }
   }
 
-  // 花园唤醒桥（galatea-garden-wake-bridge）：游戏轮到 TA 了，服务器上的桥调这里把 TA 叫醒
-  if (path === "/wake/poke") {
-    const cfg = await env.KV.get("cfg", "json");
-    const role = cfg?.roles?.find(r => r.id === body.roleId);
-    if (!role?.wake?.enabled) { await logPoke(env, { reason: String(body.reason || "").slice(0, 60), to: "none", error: `中转里没有角色「${body.roleId}」（QISUO_ROLE_ID 对不对？栖所有没有同步？）` }); return json({ error: "还没有同步这个角色：先在栖所打开 TA 的唤醒" }, 404); }
-    const msg = String(body.message || "").slice(0, 4000) || "花园那边有事找你。";
-    try {
-      const why = [{ kind: "garden", text: `花园那边来了提醒（${String(body.reason || "wake").slice(0, 60)}）：${msg}` }];
-      // 花园提醒直接在主聊天醒来，共用小机的工具，不再按房间跳转。
-      const reason = String(body.reason || "").slice(0, 60);
-      const item = await runWake(env, cfg, role, why);
-      await logPoke(env, { reason, to: "main" });
-      return json({ ok: true, item });
-    } catch (e) {
-      return json({ error: e.message || String(e) }, 502);
-    }
-  }
 
   // 试试能不能连上心潮的桥（只看，不取走）
   if (path === "/wake/bridge-test") {
@@ -1847,7 +1817,7 @@ export default {
         const get = k => (t.match(new RegExp(`^${k}=(.*)$`, "m")) || [])[1] || "";
         where = { colo: get("colo"), loc: get("loc") };
       } catch { /* 查不到就算了 */ }
-      return json({ ok: true, version: 45, features: ["search", "mcp", "fetch", ...(env.KV ? ["wake", "bridge", "daily-special"] : [])], providers: Object.keys(PROVIDERS), ready, kv: !!env.KV, tick, where });
+      return json({ ok: true, version: 46, features: ["search", "mcp", "fetch", ...(env.KV ? ["wake", "bridge", "daily-special"] : [])], providers: Object.keys(PROVIDERS), ready, kv: !!env.KV, tick, where });
     }
 
     if (path === "/search" && req.method === "POST") {
