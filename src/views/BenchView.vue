@@ -284,9 +284,9 @@ async function loadFile(map) {
 .sub small { color: var(--text-3); font-size: .78rem; }
 .bench .sub.hero { cursor:default; align-items:flex-start; justify-content:space-between; padding:calc(var(--safe-top) + 18px) var(--side) 0; }
 .sub.hero .icon-btn { position:relative; z-index:1; }
-.sub.hero .t { position:absolute; bottom:26%; left:var(--side); right:var(--side); z-index:1; color:white; text-shadow:0 1px 6px #000b; }
+.sub.hero .t { position:absolute; bottom:26%; left:var(--side); right:var(--side); z-index:1; color:var(--text); text-shadow:0 1px 5px var(--bg); }
 .sub.hero small { color:inherit; }
-.sub.hero::after { background:linear-gradient(transparent 30%,#0005 70%,var(--bg) 100%); }
+:root[data-theme="dark"] .sub.hero::after { background:linear-gradient(transparent 30%,#0005 70%,var(--bg) 100%); }
 .bench .hero .tab-title { padding:0 var(--side) 4px; }
 .search { position: relative; display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px 0 14px; height: 42px; color: var(--text-3); margin-bottom: 14px; }
 .search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; height: 100%; color: var(--text); font-size: 16px; }

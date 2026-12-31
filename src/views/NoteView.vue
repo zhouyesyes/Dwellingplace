@@ -21,7 +21,20 @@ import {
 const route = useRoute(), router = useRouter();
 const id = computed(() => route.params.id);
 const note = computed(() => bench.notes[id.value]);
-const outline = ref(false);
+// 视图偏好按文件保存在当前设备，不触发笔记编辑或同步。
+const outline = ref(false), down = ref(false), zoom = ref(1);
+const viewKey = computed(() => "bench-view:" + id.value);
+watch(viewKey, key => {
+  let view;
+  try { view = JSON.parse(localStorage.getItem(key)); } catch {}
+  outline.value = view?.outline === true;
+  down.value = view?.down === true;
+  zoom.value = Number.isFinite(view?.zoom) ? Math.max(.25,Math.min(2,view.zoom)) : 1;
+}, { immediate:true });
+watch([outline,down,zoom], ([outline,down,zoom]) => {
+  if (!note.value?.mindMap) return;
+  try { localStorage.setItem(viewKey.value,JSON.stringify({outline,down,zoom})); } catch {}
+});
 const editing = ref(false);
 const body = ref(null), titleEl = ref(null);
 const titleText = ref("");
@@ -34,7 +47,7 @@ watch(note, n => { if (n && document.activeElement !== titleEl.value) titleText.
 // 这篇被别的设备删了：退出到所属列表
 watch(() => [bench.ready, note.value], () => { if (bench.ready && !note.value) exitPage(router); });
 // 换了一篇（点链接跳过去）：回到阅读状态
-watch(id, () => { outline.value = false; editing.value = false; });
+watch(id, () => { editing.value = false; });
 
 const back = () => { flushNote(id.value); exitPage(router); };
 onBeforeUnmount(() => flushNote(id.value));
@@ -93,7 +106,7 @@ async function remove() {
 
     <input v-if="!note.mindMap" ref="titleEl" v-model="titleText" class="title" placeholder="标题" enterkeyhint="done" @blur="saveTitle" @keydown.enter.prevent="$event.target.blur()" />
 
-    <MindMap v-if="note.mindMap" :key="id" v-model="text" v-model:title="titleText" :outline="outline" :fresh="!!route.query.fresh" @save="saveTitle" />
+    <MindMap v-if="note.mindMap" :key="id" v-model="text" v-model:title="titleText" :outline="outline" v-model:down="down" v-model:zoom="zoom" :fresh="!!route.query.fresh" @save="saveTitle" />
     <textarea v-else-if="editing" ref="body" v-model="text" v-auto-grow class="body" placeholder="写点什么…" @blur="flushNote(id)" />
     <div v-else class="body read" @click="startEdit">{{ text }}<span v-if="!text" class="ph">点一下开始写…</span></div>
 

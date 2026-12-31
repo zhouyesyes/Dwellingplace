@@ -49,7 +49,7 @@ function finish(el) {
 .node-text :deep(mark) { background: #f4dc86; color: #30270d; border-radius: 3px; }
 .topic.chosen { outline: 2px solid var(--rail); z-index: 2; }
 .topic button.branch-add { position:absolute; left:calc(100% + 5px); top:calc(50% - 13px); width:26px; height:26px; border-radius:50%; color:var(--paper); background:var(--fg); }
-.down .topic button.branch-add { left:calc(50% - 13px); top:calc(100% + 5px); }
+.down .drawing > .branch > .topic button.branch-add { left:calc(50% - 13px); top:calc(100% + 5px); }
 .branch .topic .handle,.branch .topic .fold { width: 24px; height: 28px; flex: none; color: var(--muted); }
 .topic[data-drag] { touch-action:none; cursor:grab; }
 .topic .handle::before { content:""; width:5px; height:5px; border-radius:50%; background:currentColor; }
@@ -64,13 +64,22 @@ function finish(el) {
 .children > .branch::after { top: 0; bottom: 0; border: none; border-left: 1px solid var(--rail); }
 .children > .branch:first-child::after { top: 50%; }
 .children > .branch:last-child::after { bottom: 50%; }
-.down .branch { flex-direction: column; padding: 0 12px; }
-.down .children { display: flex; padding: 40px 0 0; }
-.down .children::before,.down .children > .branch::before { left: 50%; top: -20px; height: 20px; width: 0; border: none; border-left: 1px solid var(--rail); }
-.down .children::before { top: 0; }
-.down .children > .branch::after { top: -20px; left: 0; right: 0; width: auto; height: 0; border: none; border-top: 1px solid var(--rail); }
-.down .children > .branch:first-child::after { left: 50%; }
-.down .children > .branch:last-child::after { right: 50%; }
+.down .drawing > .branch { flex-direction:column; padding:0 12px; }
+.down .drawing > .branch > .children { display:flex; padding:40px 0 0; }
+.down .drawing > .branch > .children::before { top:0; left:50%; height:20px; width:0; border-left:1px solid var(--rail); }
+.down .drawing > .branch > .children > .branch { flex-direction:column; align-items:flex-start; padding:0 20px; }
+.down .drawing > .branch > .children > .branch::before { top:-20px; left:50%; height:20px; width:0; border-left:1px solid var(--rail); }
+.down .drawing > .branch > .children > .branch::after { top:-20px; left:0; right:0; width:auto; height:0; border:none; border-top:1px solid var(--rail); }
+.down .drawing > .branch > .children > .branch:first-child::after { left:50%; }
+.down .drawing > .branch > .children > .branch:last-child::after { right:50%; }
+.down .drawing > .branch > .children > .branch > .topic { width:100%; justify-content:center; background:var(--soft); }
+.down .children .children { padding:0 0 0 32px; }
+.down .children .children::before { display:none; }
+.down .children .children > .branch { flex-direction:column; align-items:flex-start; padding:10px 0 0; }
+.down .children .children > .branch::before { top:29px; left:-16px; width:16px; }
+.down .children .children > .branch::after { top:0; left:-16px; }
+.down .children .children > .branch:last-child::after { height:29px; }
+.down .drawing > .branch > .children > .branch > .children { margin-left:0; }
 .outline .branch { display: block; padding: 0; }
 .outline .children { border-left: 1px solid var(--rail); padding: 0 0 0 clamp(4px,1vw,10px); margin-left: 12px; }
 .outline .root > .children { padding: 0; margin: 0; border: none; }

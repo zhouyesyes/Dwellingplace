@@ -9,7 +9,9 @@ import { markdown, offsets, selectText, splitText, render } from "../../lib/mapT
 const selected = ref(null), editing = ref(null), scope = ref(-1), menu = ref(false), position = ref({});
 const props = defineProps({ title: String, modelValue: String, outline: Boolean, fresh: Boolean });
 const emit = defineEmits(["update:modelValue", "update:title", "save"]);
-const canvas = ref(), active = ref(-1), zoom = ref(1), down = ref(false), panel = ref("");
+const canvas = ref(), active = ref(-1), panel = ref("");
+const zoom = defineModel("zoom",{ type:Number, default:1 });
+const down = defineModel("down",{ type:Boolean, default:false });
 const folded = ref(new Set()), empty = ref(false), drop = ref(null), ghost = ref(null);
 const tree = computed(() => parseOutline(props.modelValue, props.title, empty.value));
 const get = id => tree.value.nodes[id + 1];
@@ -166,10 +168,11 @@ function keys(e,n) {
 }
 
 // 在手柄上拖动整支；落在目标中间成为子项，上下边缘用来排序。
-let dragged = false;
+let dragged = false, dragHandle = null;
 function startDrag(e,n) {
+  if (!e.isPrimary || pinch) return;
   dragged = false;
-  const handle = e.currentTarget;
+  const handle = dragHandle = e.currentTarget;
   handle.setPointerCapture(e.pointerId);
   handle.onpointermove = p => {
     if (!ghost.value && Math.hypot(p.clientX-e.clientX,p.clientY-e.clientY)<5) return;
@@ -184,17 +187,18 @@ function startDrag(e,n) {
     const id = Number(hit.dataset.node);
     if (id >= n.id && id < n.end) return;
     const r = hit.getBoundingClientRect();
-    const y = down.value && !props.outline ? (p.clientX-r.left)/r.width : (p.clientY-r.top)/r.height;
+    const y = down.value && !props.outline && get(id)?.parent === scope.value ? (p.clientX-r.left)/r.width : (p.clientY-r.top)/r.height;
     drop.value = { id, position: id < 0 ? "child" : y < .3 ? "before" : y > .7 ? "after" : "child" };
   };
   handle.onpointerup = () => {
+    dragHandle = null;
     const d = drop.value;
     setTimeout(() => { dragged = false; }, 0);
     drop.value = ghost.value = null;
     handle.onpointermove = handle.onpointerup = null;
     if (d && get(n.id)?.label === n.label) move(n,get(d.id),d.position);
   };
-  handle.onpointercancel = () => { ghost.value = drop.value = null; dragged = false; handle.onpointermove = handle.onpointerup = null; };
+  handle.onpointercancel = () => { dragHandle = null; ghost.value = drop.value = null; dragged = false; handle.onpointermove = handle.onpointerup = null; };
 }
 function pan(e) {
   if (props.outline || e.pointerType === "touch" || e.target.closest(".topic") || e.button) return;
@@ -209,7 +213,33 @@ function center(id = active.value) {
   const target = !props.outline && fits && treeBox.getBoundingClientRect().height <= canvas.value.clientHeight ? treeBox : field(id);
   target?.scrollIntoView({ inline:"center", block:props.outline ? "nearest" : "center" });
 }
-watch([down,zoom,()=>props.outline], () => {
+// 按两指间距缩放，以两指中点下的导图内容为锚点。
+let pinch = null;
+function gesture(e) {
+  if (props.outline || e.touches.length !== 2) { pinch = null; return; }
+  if (e.cancelable) e.preventDefault();
+  dragHandle?.onpointercancel?.();
+  const [a,b] = e.touches;
+  const distance = Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY));
+  const x = (a.clientX+b.clientX)/2, y = (a.clientY+b.clientY)/2;
+  const box = canvas.value.querySelector(".drawing > .branch");
+  if (!box) return;
+  if (!pinch) {
+    const r = box.getBoundingClientRect();
+    pinch = { distance, scale:zoom.value, x:(x-r.left)/zoom.value, y:(y-r.top)/zoom.value };
+    panel.value = "";
+    selected.value = null;
+    return;
+  }
+  const anchor = pinch;
+  zoom.value = Math.max(.25,Math.min(2,Math.round(anchor.scale*distance/anchor.distance*100)/100));
+  nextTick(()=>{
+    if (!canvas.value) return;
+    const r = box.getBoundingClientRect();
+    canvas.value.scrollBy(r.left+anchor.x*zoom.value-x,r.top+anchor.y*zoom.value-y);
+  });
+}
+watch([down,()=>props.outline], () => {
   panel.value = "";
   nextTick(() => center());
 });
@@ -284,7 +314,7 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
 
 <template>
   <section class="editor" :class="{ outline, down:down && !outline }" :style="{height:height+'px'}">
-    <div class="canvas" ref="canvas" @scroll="selected=null" @pointerdown="panel=''; if (!$event.target.closest('.topic')) selected=null; pan($event)">
+    <div class="canvas" ref="canvas" @touchstart="gesture" @touchmove="gesture" @touchend="gesture" @touchcancel="gesture" @scroll="selected=null" @pointerdown="panel=''; if (!$event.target.closest('.topic')) selected=null; pan($event)">
       <div class="drawing" :style="{zoom:outline ? 1 : zoom}">
         <MapBranch :node="get(scope) || tree.root" />
       </div>
@@ -309,9 +339,9 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
     <div class="dock" @pointerdown.prevent>
       <div v-if="panel" class="popup">
         <template v-if="panel==='layout'">
-          <button aria-label="缩小" :disabled="zoom<=.25" @click="zoom-=.25"><MapIcon name="minus"/></button>
-          <button @click="zoom=1; center(scope)">{{ zoom*100 }}%</button>
-          <button aria-label="放大" :disabled="zoom>=2" @click="zoom+=.25"><MapIcon name="plus"/></button>
+          <button aria-label="缩小" :disabled="zoom<=.25" @click="zoom=Math.max(.25,zoom-.25); nextTick(()=>center())"><MapIcon name="minus"/></button>
+          <button @click="zoom=1; nextTick(()=>center(scope))">{{ Math.round(zoom*100) }}%</button>
+          <button aria-label="放大" :disabled="zoom>=2" @click="zoom=Math.min(2,zoom+.25); nextTick(()=>center())"><MapIcon name="plus"/></button>
           <button :aria-pressed="!down" @click="down=false; panel=''">向右排列</button>
           <button :aria-pressed="down" @click="down=true; panel=''">向下排列</button>
         </template>
