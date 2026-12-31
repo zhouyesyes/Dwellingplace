@@ -829,7 +829,10 @@ export async function generate(thread, parentId, { speaker = null, resume = null
       msg.usage.input += res.usage.input;
       msg.usage.output += res.usage.output;
       msg.usage.cached = (msg.usage.cached || 0) + (res.usage.cached || 0);
-      if (api) recordUsage(api.id, model, res.usage.input, res.usage.output);
+      if (api) {
+        if (actualModel) msg.actualModel = actualModel;
+        recordUsage(api.id, actualModel || model, res.usage.input, res.usage.output);
+      }
 
       // AI 要用 MCP 工具：网页去调用，再把结果交回给 AI
       const tc = servers.length ? text.match(TOOL_CALL_RE) : null;

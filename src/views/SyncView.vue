@@ -32,7 +32,7 @@ const accountAction = () => act(async () => {
 });
 const clock = ref(Date.now());
 const bound = computed(() => !!binding.device && !syncState.revoked);
-const activeCount = computed(() => binding.devices.filter(d => !d.revokedAt).length);
+const activeDevices = computed(() => binding.devices.filter(d => !d.revokedAt));
 const status = computed(() => {
   if (syncState.revoked) return '设备已撤销';
   if (syncState.busy) return '正在同步';
@@ -153,7 +153,7 @@ async function revoke(d) {
         </div>
       </details>
       <details v-if="bound" class="devices" name="sync-options" @toggle="pairing = $event.target.open && pairing">
-        <summary>已绑定设备<span>{{ activeCount ? activeCount + ' 台' : '管理' }}</span><Icon name="right" :size="16" /></summary>
+        <summary>已绑定设备<span>{{ activeDevices.length + ' 台' }}</span><Icon name="right" :size="16" /></summary>
         <div class="panel">
           <div class="actions">
             <button class="btn soft small" :disabled="busy" :aria-expanded="pairing" @click="togglePairing">{{ pairing ? '收起' : '添加设备' }}</button>
@@ -170,9 +170,9 @@ async function revoke(d) {
         <button v-if="!busy" class="btn soft wide" @click="act(createBindingCode)">重新生成绑定码</button>
       </div>
 
-        <div v-for="d in binding.devices" :key="d.id" class="device">
-          <div class="grow"><b :class="{ namebtn: !d.revokedAt }" @click="!d.revokedAt && !busy && rename(d)">{{ d.name }}<template v-if="!d.revokedAt"> ✎</template></b><small>{{ d.id === binding.device.id ? '这台设备 · ' : '' }}{{ d.revokedAt ? '已撤销' : '可同步' }}<br />绑定于 {{ new Date(d.createdAt).toLocaleDateString() }}</small></div>
-          <button v-if="!d.revokedAt" class="btn soft danger" :disabled="busy" @click="revoke(d)">撤销</button>
+        <div v-for="d in activeDevices" :key="d.id" class="device">
+          <div class="grow"><b class="namebtn" @click="!busy && rename(d)">{{ d.name }} ✎</b><small>{{ d.id === binding.device.id ? '这台设备 · ' : '' }}可同步<br />绑定于 {{ new Date(d.createdAt).toLocaleDateString() }}</small></div>
+          <button class="btn soft danger" :disabled="busy" @click="revoke(d)">撤销</button>
         </div>
         <p class="tip">撤销会阻止后续云端访问，无法抹掉设备已经下载的内容。</p>
       </div>

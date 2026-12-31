@@ -46,6 +46,10 @@ function hash(s) {
   return (h >>> 0).toString(36) + s.length;
 }
 const ttsUrls = new Map();
+export function releaseSpeechCache() {
+  for (const url of ttsUrls.values()) URL.revokeObjectURL(url);
+  ttsUrls.clear();
+}
 export async function speak(text, role) {
   const c = cfg("tts", role);
   if (!ttsReady(role)) throw new Error("这位成员还没有设置声音");

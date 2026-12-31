@@ -1,7 +1,9 @@
 <script setup>
 // API 管理：每个 API 在这台手机上每天用了多少次、多少 tokens；DeepSeek、OpenRouter 还能直接查账户余额和花费
 import { ref, computed, onMounted } from "vue";
-import { store, fmtTokens, today, roleById, MAIN, CRAB } from "../store/index.js";
+import { get } from "../lib/kv.js";
+import { calendarDays, replyCounter } from "../lib/chatUsage.js";
+import { messageCache, store, fmtTokens, today, roleById, MAIN, CRAB } from "../store/index.js";
 import { isPlan, isCrabApi } from "../lib/providers.js";
 import { planPercents } from "../lib/quota.js";
 import { useRouter } from "vue-router";
@@ -89,11 +91,30 @@ async function check(a) {
     account.value[a.id] = { error: /Failed to fetch|NetworkError|Load failed/i.test(e.message) ? "连不上（可能要开梯子）" : e.message };
   }
 }
-const refresh = () => { store.apis.forEach(check); planApis.value.forEach(a => { checkPlan(a); checkCodex(a); }); if (crabApi.value) checkPlan(crabApi.value); };
+const refresh = () => { readReplies(); store.apis.forEach(check); planApis.value.forEach(a => { checkPlan(a); checkCodex(a); }); if (crabApi.value) checkPlan(crabApi.value); };
 onMounted(refresh);
 
 // 这台手机上记下来的：最近 14 天，每天每个 API 的次数和 tokens（点开看每个模型）
-const days = computed(() => Object.keys(store.usage || {}).sort().reverse().slice(0, 14));
+const days = ref(calendarDays());
+const replies = ref([]), reading = ref(true), partial = ref(false);
+let version = 0;
+async function readReplies() {
+  const current = ++version;
+  days.value = calendarDays();
+  const counter = replyCounter(days.value);
+  reading.value = true;
+  partial.value = false;
+  for (const t of store.threads) {
+    if (current !== version) return;
+    if (t.mail || t.studio) continue;
+    try {
+      counter.add(messageCache[t.id] ?? await get("msgs:" + t.id) ?? []);
+    } catch { if (current === version) partial.value = true; }
+  }
+  if (current !== version) return;
+  replies.value = counter.rows();
+  reading.value = false;
+}
 const open = ref({});
 // ids：几个接口合在一起算（小螃蟹的聊天 + 工作室）
 const merge = us => us.reduce((s, u) => {
@@ -119,10 +140,24 @@ const showTurns = ref(false);
       <button class="btn small" @click="router.push('/settings/api/new')">添加 API</button>
     </SubHeader>
 
+    <section class="card body">
+      <b>近 14 天聊天回复<span v-if="!reading"> · {{ replies.reduce((n,r)=>n+r.count,0) }} 轮</span></b>
+      <p class="muted small">按本机已有的私聊和群聊回复统计，含重新生成，不含唤醒。下方 API 请求另计，可能包含后台任务，不含 Codex 聊天。</p>
+      <p v-if="reading" class="muted small">正在读取聊天记录…</p>
+      <p v-else-if="!replies.length" class="muted small">暂无可统计的回复。</p>
+      <p v-if="partial" class="muted small">部分对话读取失败，统计可能不完整。</p>
+      <details v-for="(r,i) in replies" :key="r.day" class="day" :open="i===0">
+        <summary>{{ short(r.day) }}　{{ r.count }} 轮</summary>
+        <div v-for="m in r.models" :key="m.key" class="reply-model">
+          <span>{{ m.key }}</span><span>{{ m.count }} 轮</span>
+          <small v-if="m.input || m.output">已记录输入 {{ fmtTokens(m.input) }} · 输出 {{ fmtTokens(m.output) }}</small>
+        </div>
+      </details>
+    </section>
     <div v-for="a in planApis" :key="a.id" class="card plan api-item">
       <button class="api-edit" @click="router.push(`/settings/api/${a.id}`)">
         <Icon :name="a.id === store.defaultApiId ? 'star' : 'key'" :size="20" />
-        <span class="grow"><b>{{ heName }}（ChatGPT 订阅）</b><span v-if="a.id === store.defaultApiId" class="tag">默认</span><span class="model">{{ a.model || "未选模型" }}</span></span>
+        <span class="grow"><b>{{ heName }}（ChatGPT 订阅）</b><span v-if="a.id === store.defaultApiId" class="tag">默认</span><span class="model">默认模型 · {{ a.model || "未选模型" }}</span></span>
         <span class="edit-label">编辑</span><Icon name="right" :size="18" />
       </button>
 
@@ -149,7 +184,7 @@ const showTurns = ref(false);
         <p v-if="!bars(plan[a.id].st.limits).length" class="muted small">OpenAI 不告诉栖所还剩多少，准确的数字在 ChatGPT 里看：</p>
         <p v-if="bars(plan[a.id].st.limits).length && plan[a.id].st.limits?.at" class="muted small">（{{ ago(plan[a.id].st.limits.at) }}聊天时 OpenAI 带回来的）</p>
       </template>
-        <div class="total">最近 14 天：{{ sum(a).calls }} 次 · 输入 {{ fmtTokens(sum(a).input) }} · 输出 {{ fmtTokens(sum(a).output) }}</div>
+        <div class="total">近 14 天 API 请求 · {{ sum(a).calls }} 次 · 输入 {{ fmtTokens(sum(a).input) }} · 输出 {{ fmtTokens(sum(a).output) }}</div>
         <div v-for="r in rowsOf(a)" :key="r.d" class="day" @click="open[a.id + r.d] = !open[a.id + r.d]">
           <div class="day-row">
             <b>{{ short(r.d) }}</b>
@@ -162,9 +197,9 @@ const showTurns = ref(false);
             <div v-for="(m, name) in r.u.models" :key="name" class="m-row"><span class="m-name">{{ name }}</span><span>{{ m.calls }} 次 · {{ fmtTokens(m.input) }} / {{ fmtTokens(m.output) }}</span></div>
           </div>
         </div>
-        <p v-if="!rowsOf(a).length" class="muted small">最近 14 天在这台手机上还没用过。</p>
+        <p v-if="!rowsOf(a).length" class="muted small">近 14 天没有 API 请求记录。</p>
       <div class="plan-foot">
-        <span>今天在这台设备上聊了 {{ todayCalls(a) }} 次</span>
+        <span>今天记录的 API 请求 {{ todayCalls(a) }} 次</span>
         <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener">ChatGPT 里看用量 ›</a>
       </div>
     </div>
@@ -187,7 +222,7 @@ const showTurns = ref(false);
         <p v-if="!bars(plan[crabApi.id].st.limits).length" class="muted small">和{{ crabName }}聊一句以后，这里就有「5 小时」和「每周」还剩多少了</p>
         <p v-else-if="plan[crabApi.id].st.limits?.at" class="muted small">（{{ ago(plan[crabApi.id].st.limits.at) }}聊天时 Claude 带回来的，和 Claude 网页、Claude Code 共用）</p>
       </template>
-      <div class="total">最近 14 天：{{ sum(crabApi, crabIds).calls }} 次 · 输入 {{ fmtTokens(sum(crabApi, crabIds).input) }} · 输出 {{ fmtTokens(sum(crabApi, crabIds).output) }}</div>
+      <div class="total">近 14 天 API 请求 · {{ sum(crabApi, crabIds).calls }} 次 · 输入 {{ fmtTokens(sum(crabApi, crabIds).input) }} · 输出 {{ fmtTokens(sum(crabApi, crabIds).output) }}</div>
       <div v-for="r in rowsOf(crabApi, crabIds)" :key="r.d" class="day" @click="open[crabApi.id + r.d] = !open[crabApi.id + r.d]">
         <div class="day-row">
           <b>{{ short(r.d) }}</b>
@@ -200,9 +235,9 @@ const showTurns = ref(false);
           <div v-for="(m, name) in r.u.models" :key="name" class="m-row"><span class="m-name">{{ name }}</span><span>{{ m.calls }} 次 · {{ fmtTokens(m.input) }} / {{ fmtTokens(m.output) }}</span></div>
         </div>
       </div>
-      <p v-if="!rowsOf(crabApi, crabIds).length" class="muted small">最近 14 天在这台手机上还没用过。</p>
+      <p v-if="!rowsOf(crabApi, crabIds).length" class="muted small">近 14 天没有 API 请求记录。</p>
       <div class="plan-foot">
-        <span>今天在这台设备上聊了 {{ todayCalls(crabApi, crabIds) }} 次</span>
+        <span>今天记录的 API 请求 {{ todayCalls(crabApi, crabIds) }} 次</span>
         <a href="https://claude.ai/settings/usage" target="_blank" rel="noopener">Claude 里看用量 ›</a>
       </div>
     </div>
@@ -211,7 +246,7 @@ const showTurns = ref(false);
       <div class="card body api-item">
       <button class="api-edit" @click="router.push(`/settings/api/${a.id}`)">
         <Icon :name="a.id === store.defaultApiId ? 'star' : 'key'" :size="20" />
-        <span class="grow"><b>{{ a.name || "未命名" }}</b><span v-if="a.id === store.defaultApiId" class="tag">默认</span><span class="model">{{ a.model || "未选模型" }}</span></span>
+        <span class="grow"><b>{{ a.name || "未命名" }}</b><span v-if="a.id === store.defaultApiId" class="tag">默认</span><span class="model">默认模型 · {{ a.model || "未选模型" }}</span></span>
         <span class="edit-label">编辑</span><Icon name="right" :size="18" />
       </button>
 
@@ -226,7 +261,7 @@ const showTurns = ref(false);
         </template>
         <p v-else class="muted small">暂无余额信息，下面是这台设备记录的用量。</p>
 
-        <div class="total">最近 14 天：{{ sum(a).calls }} 次 · 输入 {{ fmtTokens(sum(a).input) }} · 输出 {{ fmtTokens(sum(a).output) }}</div>
+        <div class="total">近 14 天 API 请求 · {{ sum(a).calls }} 次 · 输入 {{ fmtTokens(sum(a).input) }} · 输出 {{ fmtTokens(sum(a).output) }}</div>
         <div v-for="r in rowsOf(a)" :key="r.d" class="day" @click="open[a.id + r.d] = !open[a.id + r.d]">
           <div class="day-row">
             <b>{{ short(r.d) }}</b>
@@ -239,20 +274,20 @@ const showTurns = ref(false);
             <div v-for="(m, name) in r.u.models" :key="name" class="m-row"><span class="m-name">{{ name }}</span><span>{{ m.calls }} 次 · {{ fmtTokens(m.input) }} / {{ fmtTokens(m.output) }}</span></div>
           </div>
         </div>
-        <p v-if="!rowsOf(a).length" class="muted small">最近 14 天在这台手机上还没用过。</p>
+        <p v-if="!rowsOf(a).length" class="muted small">近 14 天没有 API 请求记录。</p>
       </div>
     </template>
     <details class="card body how">
       <summary>额度到底怎么算</summary>
       <template v-if="planApis.length">
-        <p><i>ChatGPT 订阅额度</i>不按次数、也不按条数。OpenAI 按这一轮让模型算了多少来扣：输入、输出（连同思考）的 tokens，模型越大、思考越多扣得越多，折成「5 小时」和「每周」两个百分比。具体怎么换算 OpenAI 没公开；下面「最近每一轮」里，栖所在每轮之后看一眼百分比，记下这一轮大概用掉了多少。</p>
+        <p><i>ChatGPT 订阅额度</i>不按次数、也不按条数。OpenAI 按这一轮让模型算了多少来扣：输入、输出（连同思考）的 tokens，模型越大、思考越多扣得越多，折成「5 小时」和「每周」两个百分比。具体换算方式未公开。</p>
       </template>
       <p v-if="otherApis.length"><i>用 Key 的 API</i>（DeepSeek、OpenRouter、Claude 等）按 tokens 收钱：输入多少、输出多少（思考也算输出），命中缓存的输入便宜很多。请求次数本身不收钱。</p>
       <p>两种都一样的一点：<b>每多请求一次，前面的设定、记忆、摘要和最近的聊天就要再发一遍输入</b>。用工具、翻记忆、搜索、续发，每一步都要多请求一次；按空行分气泡、[停顿] 都是同一次生成，不多花。</p>
     </details>
 
     <div v-if="turns.length" class="card body">
-      <div class="turn-head" @click="showTurns = !showTurns"><b>最近每一轮</b><span class="muted small">{{ turns.length }} 轮 {{ showTurns ? "▴" : "▾" }}</span></div>
+      <div class="turn-head" @click="showTurns = !showTurns"><b>最近的用量日志</b><span class="muted small">{{ turns.length }} 轮 {{ showTurns ? "▴" : "▾" }}</span></div>
       <template v-if="showTurns">
         <div v-for="t in turns" :key="t.ts" class="turn">
           <div class="turn-row"><span>{{ hm(t.ts) }}</span><span class="grow">{{ t.wake ? `唤醒 · ${t.wake.reasons.join("；")}` : apiName(t.apiId) }}</span><b :class="{ many: t.rounds > 1 }">{{ t.wake?.direct ? "直接发，没请求" : `请求 ${t.rounds} 次` }}<template v-if="t.sends">（续发 {{ t.sends }}）</template></b></div>
@@ -264,11 +299,14 @@ const showTurns = ref(false);
 
     <p v-if="!store.apis.length" class="muted center">还没有添加 API。</p>
     <p v-if="planApis.length" class="note">订阅额度是 OpenAI 按自己的方式算的（和 ChatGPT 本身共用），栖所只能显示 OpenAI 告诉它的部分。</p>
-    <p class="note">次数和 tokens 是栖所在这台手机上记的（聊天、群聊都算）；唤醒是中转去调用的，记在「唤醒」页每次醒来的那一条里。余额和花费是服务商那边的数字。</p>
+    <p class="note">聊天轮数和 API 请求有重叠，请勿相加。模型优先显示回复回执中的名称，缺少回执时显示当次记录的请求型号。余额和花费以服务商为准。</p>
   </div>
 </template>
 
 <style scoped>
+.reply-model { display:grid; grid-template-columns:1fr auto; gap:3px 12px; margin:9px 0 3px 16px; font-size:.9rem; overflow-wrap:anywhere; }
+.reply-model small { grid-column:1/-1; color:var(--text-2); }
+summary { cursor:pointer; }
 .api-item { margin-bottom: 14px; }
 .api-edit { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0 0 12px; margin-bottom: 12px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text); text-align: left; }
 .api-edit .grow { flex: 1; min-width: 0; }

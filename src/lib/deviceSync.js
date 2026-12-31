@@ -105,6 +105,7 @@ export async function createBindingCode() {
 }
 export async function revokeDevice(id) {
   await deviceRequest(`/devices/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  binding.devices = binding.devices.filter(d => d.id !== id);
   if (id === binding.device?.id) { binding.code = ''; binding.expiresAt = 0; }
   await listDevices().catch(e => { if (id !== binding.device?.id) throw e; });
 }
