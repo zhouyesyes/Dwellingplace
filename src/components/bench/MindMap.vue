@@ -343,11 +343,21 @@ watch([down,()=>props.outline], () => {
   nextTick(() => { paintScale(); center(); });
 });
 const height = ref(0);
+const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const accessory = ref(false);
 function fit() {
   if (!canvas.value) return;
   const vv = window.visualViewport;
-  height.value = Math.max(110,(vv?.height || innerHeight) + (vv?.offsetTop || 0) - canvas.value.getBoundingClientRect().top);
-  if (canvas.value.contains(document.activeElement)) nextTick(() => document.activeElement.scrollIntoView({block:"nearest",inline:"nearest"}));
+  // iOS 的上一项/下一项/完成浮条仍在可视区内。仅软键盘收窄视口时避让。
+  const visible = vv ? vv.height * vv.scale : innerHeight;
+  accessory.value = appleTouch && innerHeight - visible > 100;
+  const bottom = vv ? vv.height + vv.offsetTop : innerHeight;
+  height.value = Math.max(110,bottom - canvas.value.getBoundingClientRect().top);
+  const field = document.activeElement;
+  if (canvas.value.contains(field)) nextTick(() => {
+    if (document.activeElement === field) field.scrollIntoView({block:"nearest",inline:"nearest"});
+  });
 }
 onMounted(() => {
   observer = new ResizeObserver(() => paintScale(pinch?.scale));
@@ -418,7 +428,7 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
 </script>
 
 <template>
-  <section class="editor" :class="{ outline, down:down && !outline }" :style="{height:height+'px'}">
+  <section class="editor" :class="{ outline, down:down && !outline, accessory:accessory && editing!==null }" :style="{height:height+'px'}">
     <div class="canvas" :class="{ dragging:ghost }" ref="canvas" @touchstart="gesture" @touchmove="gesture" @touchend="gesture" @touchcancel="gesture" @scroll="cancelDrag || (selected=null)" @pointerdown="canvasDown">
       <div class="stage" ref="stage">
         <div class="drawing" ref="drawing">
@@ -482,6 +492,9 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
 :root[data-theme="dark"] .editor {
   --paper: #1d1d20; --fg: #dedee1; --soft: #333438; --rail: #424348; --muted: #92949e; --focus: #92b5eb;
 }
+.editor.accessory { --dock: 72px; }
+.accessory .canvas { scroll-padding-bottom: 140px; }
+.accessory.outline .drawing { padding-bottom: 150px; }
 .canvas { height: 100%; overflow: auto; overscroll-behavior: contain; scroll-padding: 26px 14px 96px; cursor: grab; }
 .editor:not(.outline) .canvas { touch-action: pan-x pan-y; overflow-anchor: none; scroll-behavior: auto; }
 .stage { position:relative; overflow:clip; }
