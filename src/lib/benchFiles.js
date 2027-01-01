@@ -1,3 +1,4 @@
+import { markdownOutline } from "./mapOutline.js";
 import { pickFile } from "./filePicker.js";
 import { newNote } from "./notes.js";
 
@@ -6,6 +7,9 @@ export async function importFile(folder, mindMap) {
   if (!file) return;
   const rows = (await file.text()).replace(/\r\n?/g,"\n").split("\n");
   const title = /^#\s+/.test(rows[0]) ? rows.shift().slice(2).trim() : file.name.replace(/\.[^.]+$/,"");
+  if (mindMap && /\.m(?:d|arkdown)$/i.test(file.name)) {
+    return newNote({ title, body: markdownOutline(rows), folder, mindMap });
+  }
   if (mindMap) {
     if (rows.at(-1) === "") rows.pop();
     if (rows[0] === "" && rows.length > 1 && /^[-*+] /.test(rows[1])) rows.shift();
