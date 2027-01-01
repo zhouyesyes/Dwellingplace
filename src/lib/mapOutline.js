@@ -18,6 +18,15 @@ export function parseOutline(body, title, empty = false) {
 }
 export const childDepth = n => n.children[0]?.depth ?? (n.id < 0 ? 0 : n.depth + 2);
 
+// 只接到紧邻的同级条目，不跨过子树，也不合并到标题。下级保留原缩进。
+export function joinPrevious(tree, node) {
+  if (node.id <= 0 || node.prev !== node.id - 1) return;
+  const lines = tree.lines.slice();
+  lines[node.prev] += node.label;
+  lines.splice(node.id, 1);
+  return lines;
+}
+
 export function relocate(tree, source, target, position) {
   if (!source || !target || source.id < 0 || (target.id >= source.id && target.id < source.end)) return;
   const lines = tree.lines.slice();

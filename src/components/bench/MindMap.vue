@@ -1,6 +1,6 @@
 <script setup>
 import { toRef, computed, ref, nextTick, provide, watch, onMounted, onBeforeUnmount } from "vue";
-import { parseOutline, relocate, childDepth } from "../../lib/mapOutline.js";
+import { parseOutline, relocate, childDepth, joinPrevious } from "../../lib/mapOutline.js";
 import { mapTargets, chooseDrop } from "../../lib/mapDrop.js";
 import { mapViewport } from "../../lib/mapViewport.js";
 import MapBranch from "./MapBranch.vue";
@@ -125,7 +125,8 @@ function input(e, n) {
 function insert(child, split = false) {
   const n = current.value, lines = tree.value.lines.slice();
   child ||= n.id < 0;
-  const at = child ? n.id + 1 : n.end;
+  // 子条目追加到整棵子树末尾，同级也插在子树之后。
+  const at = n.end;
   const depth = child ? childDepth(n) : n.depth;
   let tail = "";
   if (split && !child) {
@@ -194,7 +195,19 @@ function format(mark) {
   selectText(el,a,b);
   input({target:el},n);
 }
-function before(e) {
+function backspace(e,n) {
+  const selection = window.getSelection();
+  const el = e.currentTarget;
+  if (!e.cancelable || el.composing || !selection?.isCollapsed || !el.contains(selection.anchorNode)) return;
+  if (offsets(el)[0] !== 0) return;
+  e.preventDefault();
+  const lines = joinPrevious(tree.value,n);
+  if (!lines) return;
+  const previous = field(n.prev);
+  if (previous) commit(lines,n.prev,previous.textContent.length);
+}
+function before(e,n) {
+  if (!e.isComposing && e.inputType === "deleteContentBackward") return backspace(e,n);
   if (["historyUndo","historyRedo"].includes(e.inputType)) {
     e.preventDefault();
     historyStep(e.inputType === "historyRedo");
@@ -228,8 +241,8 @@ function keys(e,n) {
     e.preventDefault(); insert(cmd,!cmd);
   } else if (e.key === "Tab") {
     e.preventDefault(); indent(e.shiftKey);
-  } else if (e.key === "Backspace" && !el.textContent && !n.children.length && n.id >= 0) {
-    e.preventDefault(); remove();
+  } else if (e.key === "Backspace" && !cmd && !e.altKey) {
+    backspace(e,n);
   } else if (["ArrowUp","ArrowDown"].includes(e.key) && !cmd && !e.shiftKey && !e.altKey) {
     const dir = e.key === "ArrowUp" ? -1 : 1;
     // 长段落内部保留原生换行导航，首尾再跳到相邻可见节点。
@@ -423,9 +436,38 @@ function finishGesture() {
   zoom.value = pinch.scale;
   pinch = null;
 }
+// 轻点另一条时先确定落点，再无滚动聚焦，避免浏览器先把长段落首行滚进来。
+let tap;
+function outlineTouch(e) {
+  if (e.type === "touchstart") {
+    const field = e.target.closest(".node-text");
+    const point = e.touches[0];
+    tap = e.touches.length === 1 && field && field !== document.activeElement
+      ? { field, x:point.clientX, y:point.clientY, time:e.timeStamp } : null;
+    return;
+  }
+  if (!tap) return;
+  const { field, x, y, time } = tap;
+  const point = e.changedTouches[0];
+  if (e.type === "touchcancel" || !point || Math.hypot(point.clientX-x,point.clientY-y)>8) {
+    tap = null;
+    return;
+  }
+  if (e.type !== "touchend") return;
+  tap = null;
+  if (!e.cancelable || e.timeStamp-time > 400 || e.touches.length) return;
+  const pos = document.caretPositionFromPoint?.(x,y);
+  const range = pos ? null : document.caretRangeFromPoint?.(x,y);
+  const node = pos?.offsetNode ?? range?.startContainer;
+  if (!node || !field.contains(node)) return;
+  e.preventDefault();
+  field.focus({preventScroll:true});
+  window.getSelection().collapse(node,pos?.offset ?? range.startOffset);
+}
 function gesture(e) {
   if (ghost.value && e.touches.length === 1 && e.type === "touchmove" && e.cancelable) e.preventDefault();
-  if (props.outline || e.touches.length !== 2) return finishGesture();
+  if (props.outline) return outlineTouch(e);
+  if (e.touches.length !== 2) return finishGesture();
   if (e.cancelable) e.preventDefault();
   const [a,b] = e.touches;
   const distance = Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY));
@@ -465,6 +507,8 @@ function revealCaret() {
     ? selection.getRangeAt(0).cloneRange() : null;
   range?.collapse(false);
   const caret = range?.getBoundingClientRect();
+  // 轻点时选区可能还没就绪，整段文字的边界不能替代光标。
+  if (props.outline && !caret?.height && field.textContent) return;
   const cursor = caret?.height ? caret : field.getBoundingClientRect();
   const view = el.getBoundingClientRect(), bar = dock.value.getBoundingClientRect();
   const top = Math.max(view.top,window.visualViewport?.offsetTop || 0) + 12;
@@ -507,6 +551,7 @@ watch(editing, (id, previous, cleanup) => {
     clearInterval(poll);
   });
 }, { flush:"post" });
+let revealTimer;
 function checkViewport() { fit(true); }
 function fit(onlyChanges = false) {
   if (!canvas.value) return;
@@ -520,7 +565,14 @@ function fit(onlyChanges = false) {
   if (onlyChanges === true && Object.keys(style).every(key => style[key] === viewportStyle.value[key])) return;
   viewportStyle.value = style;
   height.value = Math.max(110,view.top+view.height-canvas.value.getBoundingClientRect().top);
-  if (editing.value !== null) nextTick(revealCaret);
+  clearTimeout(revealTimer);
+  if (editing.value === null) return;
+  if (props.outline) {
+    const top = canvas.value.scrollTop;
+    revealTimer = setTimeout(() => {
+      if (canvas.value?.scrollTop === top) revealCaret();
+    }, 100);
+  } else nextTick(revealCaret);
 }
 onMounted(() => {
   observer = new ResizeObserver(() => paintScale(pinch?.scale));
@@ -537,6 +589,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   cancelDrag?.();
+  clearTimeout(revealTimer);
   observer.disconnect();
   cancelAnimationFrame(frame);
   keyboard?.removeEventListener("geometrychange",fit);
@@ -690,7 +743,7 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
 }
 .editor.raised, .editor.pinned { --dock: var(--dock-bottom, 12px); }
 .raised .canvas { scroll-padding-bottom: calc(var(--dock) + 68px); }
-.raised.outline .drawing { padding-bottom: calc(var(--dock) + 80px); }
+
 .canvas { height: 100%; overflow: auto; overscroll-behavior: contain; scroll-padding: 26px 14px 96px; cursor: grab; }
 .editor:not(.outline) .canvas { touch-action: pan-x pan-y; overflow-anchor: none; scroll-behavior: auto; }
 .stage { position:relative; overflow:clip; }
@@ -698,7 +751,7 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
 .outline .stage { display:contents; }
 .outline .drawing { position:static; transform:none !important; }
 .outline .drawing { display:block; width:100%; padding: 22px clamp(12px,3vw,50px) 130px; }
-.outline .canvas { cursor: auto; }
+.outline .canvas { cursor: auto; overflow-anchor: none; scroll-behavior: auto; }
 .editor :deep(button) { background: transparent; color: inherit; border: 0; padding: 0; font: inherit; display: grid; place-items: center; cursor: pointer; }
 .editor :deep(button:disabled) { opacity: .3; }
 .dock { display:flex; align-items:center; gap:8px; max-width:calc(100% - 32px); position:absolute; right:16px; bottom:var(--dock); }

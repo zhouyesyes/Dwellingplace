@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mapStats } from "../src/lib/mapText.js";
 import { chooseDrop } from "../src/lib/mapDrop.js";
-import { parseOutline, relocate, markdownOutline } from "../src/lib/mapOutline.js";
+import { parseOutline, relocate, markdownOutline, joinPrevious } from "../src/lib/mapOutline.js";
 
 const tree = parseOutline("甲\n  乙\n    丙\n丁\n  戊","标题");
 const [root,a,b,c,d] = tree.nodes;
@@ -71,4 +71,13 @@ test("统计全部非空条目和可见文字，忽略缩进、空白与嵌套�
   assert.deepEqual(mapStats("甲\n  **乙==丙==**\n    ~~丁~~ 𠮷\n  \n"), { chars: 5, items: 3 });
   assert.deepEqual(mapStats(""), { chars: 0, items: 0 });
   assert.deepEqual(mapStats("字".repeat(70000)), { chars: 70000, items: 1 });
+});
+
+test("行首退格只合并相邻同级，保留下级、原格式和撤销前正文", () => {
+  const body = "甲\n  **乙**\n  丙\n    丁\n戊";
+  const tree = parseOutline(body,"标题");
+  const [root,a,b,c,d,e] = tree.nodes;
+  for (const n of [root,a,b,d,e]) assert.equal(joinPrevious(tree,n),undefined);
+  assert.deepEqual(joinPrevious(tree,c),["甲","  **乙**丙","    丁","戊"]);
+  assert.equal(tree.lines.join("\n"),body);
 });
