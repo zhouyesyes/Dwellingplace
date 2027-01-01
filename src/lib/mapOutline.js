@@ -32,3 +32,34 @@ export function relocate(tree, source, target, position) {
   lines.splice(at, 0, ...block);
   return { lines, at };
 }
+
+// 文件标题由导入入口取出。普通小标题紧接同缩进列表时，也算列表的父节点。
+export function markdownOutline(rows) {
+  const lines = [], headings = [];
+  let previousPlain, listOffset = 0;
+  for (const row of rows) {
+    if (!row.trim()) continue;
+    const heading = row.match(/^(#{1,6})[ \t]+(.+)$/);
+    if (heading) {
+      while (headings.length && headings.at(-1) >= heading[1].length) headings.pop();
+      lines.push("  ".repeat(headings.length) + heading[2]);
+      headings.push(heading[1].length);
+      previousPlain = undefined;
+      listOffset = 0;
+      continue;
+    }
+    const indent = row.match(/^[ \t]*/)[0];
+    const depth = indent.replaceAll("\t", "  ").length;
+    const text = row.slice(indent.length);
+    const marker = text.match(/^(?:[-*+]|\d+[.)])[ \t]/);
+    if (marker) {
+      if (previousPlain !== undefined) listOffset = previousPlain === depth ? 2 : 0;
+      previousPlain = undefined;
+    } else {
+      previousPlain = depth;
+      listOffset = 0;
+    }
+    lines.push(" ".repeat(headings.length * 2 + listOffset) + indent + text.slice(marker?.[0].length ?? 0));
+  }
+  return lines.join("\n");
+}
