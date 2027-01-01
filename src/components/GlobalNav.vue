@@ -9,6 +9,7 @@ const route = useRoute();
 const holiday = computed(() => store.settings.appearance?.theme === "christmas");
 const items = [
   { path: "/", label: "主页", icon: "home", art: "Home" },
+  { path: "/bench", label: "工作台", icon: "folder", art: "Workbench" },
   { path: "/record", label: "日常", icon: "calendar", art: "Days" },
   { path: "/memory", label: "记忆", icon: "heart", art: "Memory" },
   { path: "/settings", label: "设置", icon: "settings", art: "Settings" },
@@ -39,13 +40,13 @@ const active = computed(() => items.findIndex(item => item.path === route.path))
 }
 nav {
   position: absolute; bottom: calc(var(--safe-bottom) + 12px); left: 50%; transform: translateX(-50%);
-  width: min(86%, 380px); display: grid; grid-template-columns: repeat(4, 1fr);
+  width: min(86%, 380px); display: grid; grid-template-columns: repeat(5, 1fr);
   padding: 4px; border-radius: 40px; background: color-mix(in srgb, var(--card) 86%, transparent);
   -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px);
   box-shadow: 0 5px 24px #0002, inset 0 0 0 1px #ffffff26;
 }
 .selection {
-  position: absolute; inset: 4px auto 4px 4px; width: calc(25% - 2px); border-radius: 30px;
+  position: absolute; inset: 4px auto 4px 4px; width: calc((100% - 8px) / 5); border-radius: 30px;
   background: color-mix(in srgb, var(--ink) 11%, transparent);
   transform: translateX(calc(var(--index) * 100%));
 }

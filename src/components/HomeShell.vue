@@ -13,6 +13,7 @@ import GroupAvatar from "./GroupAvatar.vue";
 import Icon from "./Icon.vue";
 import SeasonMarker from "./SeasonMarker.vue";
 import { openDevice } from "../lib/deviceActivity.js";
+import Sheet from "./Sheet.vue";
 import PetPortrait from "./pet/PetPortrait.vue";
 import { petForThread } from "../lib/pet.js";
 import MusicPlayer from "./MusicPlayer.vue";
@@ -25,6 +26,8 @@ let timer;
 const greeting = computed(() => now.value.getHours() < 6 || now.value.getHours() >= 18 ? ["The night", "leaves a light."] : now.value.getHours() < 12 ? ["Softly,", "the morning."] : ["The window", "is still open."]);
 const roles = computed(() => [...store.roles].sort((a,b) => Number(b.id === props.role?.id) - Number(a.id === props.role?.id)));
 const groupThreads = computed(() => store.threads.filter(t => t.group));
+const petOpen = ref(false);
+const petChoices = [["octopus","小章鱼"],["crab","小螃蟹"],["none","不设置"]];
 const selectedPetKind = computed(() => petForThread(props.thread, props.role?.id, { requireConfigured: true }) || "none");
 const latest = role => threadsOf(role.id).find(t => t.id === role.lastThreadId) || threadsOf(role.id)[0];
 function preview(thread) {
@@ -105,9 +108,22 @@ onBeforeUnmount(() => clearInterval(timer));
     </template>
     <PetPortrait v-if="!role?.externalAgent && controlsOnly && role" :role="role" :thread="thread" :work="petWork" :working="petWorking"/>
     <p v-if="controlsOnly" class="status-tools-label">CHAT TOOLS</p>
-    <details v-if="compact && role" class="shell-section" :open="controlsOnly"><summary><SeasonMarker name="Chat settings" section/><span>Chat settings</span></summary><button v-for="[label, action] in settings" :key="label" class="space-link" @click="action"><SeasonMarker :name="label"/>{{ label }}</button><label v-if="thread" class="thread-pet-picker"><span><SeasonMarker name="Desktop pet"/>Desktop pet</span><select aria-label="当前对话的桌宠" :value="selectedPetKind" @change="thread.petKind = $event.target.value"><option value="octopus">小章鱼</option><option value="crab">小螃蟹</option><option value="none">不设置</option></select></label></details>
+    <details v-if="compact && role" class="shell-section" :open="controlsOnly"><summary><SeasonMarker name="Chat settings" section/><span>Chat settings</span></summary><button v-for="[label, action] in settings" :key="label" class="space-link" @click="action"><SeasonMarker :name="label"/>{{ label }}</button>
+      <button v-if="thread" class="space-link" aria-haspopup="dialog" @click="petOpen=true">
+        <SeasonMarker name="Desktop pet"/>Desktop pet
+      </button>
+    </details>
     <details v-if="!controlsOnly" class="shell-section"><summary><SeasonMarker name="Shared spaces" section/><span>Shared spaces</span></summary><button v-for="[label, path] in spaces" :key="label" class="space-link" @click="go(path)"><SeasonMarker :name="label"/>{{ label }}</button></details>
     <MusicPlayer v-if="!controlsOnly" :compact="compact" />
+    <Sheet v-if="thread" :open="petOpen" title="当前对话的桌宠" :z="820" @close="petOpen=false">
+      <div class="list-card flat">
+        <button v-for="[kind,label] in petChoices" :key="kind" class="list-row" :aria-pressed="selectedPetKind===kind"
+          @click="thread.petKind=kind; petOpen=false">
+          <span class="grow">{{ label }}</span>
+          <Icon v-if="selectedPetKind===kind" name="check" :size="18"/>
+        </button>
+      </div>
+    </Sheet>
     <div v-if="adding" class="shell-form-mask" @click.self="adding = ''"><form class="shell-form" @submit.prevent="saveNew"><h2>{{ adding === "role" ? "添加小机" : "添加群聊" }}</h2><input v-model="name" autofocus required maxlength="60" placeholder="名字"><label v-for="r in adding === 'group' ? store.roles : []" :key="r.id"><input v-model="selected" type="checkbox" :value="r.id">{{ r.name }}</label><div><button type="button" @click="adding = ''">取消</button><button class="btn" type="submit" :disabled="adding === 'group' && !selected.length">添加</button></div></form></div>
   </section>
 </template>
