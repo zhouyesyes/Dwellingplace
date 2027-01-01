@@ -170,7 +170,7 @@ function keys(e,n) {
 // 在手柄上拖动整支；落在目标中间成为子项，上下边缘用来排序。
 let dragged = false, dragHandle = null;
 function startDrag(e,n) {
-  if (!e.isPrimary || pinch) return;
+  if (!e.isPrimary || e.button || pinch) return;
   dragged = false;
   const handle = dragHandle = e.currentTarget;
   handle.setPointerCapture(e.pointerId);
@@ -200,12 +200,37 @@ function startDrag(e,n) {
   };
   handle.onpointercancel = () => { dragHandle = null; ghost.value = drop.value = null; dragged = false; handle.onpointermove = handle.onpointerup = null; };
 }
-function pan(e) {
-  if (props.outline || e.pointerType === "touch" || e.target.closest(".topic") || e.button) return;
-  const el = canvas.value, x = el.scrollLeft, y = el.scrollTop;
-  el.setPointerCapture(e.pointerId);
-  el.onpointermove = p => el.scrollTo(x+e.clientX-p.clientX,y+e.clientY-p.clientY);
-  el.onlostpointercapture = () => { el.onpointermove = null; };
+function canvasDown(e) {
+  panel.value = "";
+  if (!e.isPrimary || e.button || e.target.closest("button")) return;
+  if (props.outline) {
+    if (!e.target.closest(".topic")) selected.value = null;
+    return;
+  }
+  const el = canvas.value;
+  const topic = e.target.closest(".topic");
+  if (topic?.matches("[data-drag]") || topic?.contains(document.activeElement)) return;
+  if (!topic && !pinch) {
+    if (el.contains(document.activeElement)) document.activeElement.blur();
+    selected.value = null;
+    editing.value = null;
+    active.value = scope.value;
+  }
+  // 未选中的条目也可以作为平移起点。触屏沿用原生惯性滚动。
+  if (e.pointerType === "touch") return;
+  const x = el.scrollLeft, y = el.scrollTop;
+  el.onpointermove = p => {
+    if (p.pointerId !== e.pointerId || !p.buttons) return;
+    const dx = e.clientX-p.clientX, dy = e.clientY-p.clientY;
+    if (!el.hasPointerCapture(e.pointerId)) {
+      if (Math.hypot(dx,dy) < 5) return;
+      el.setPointerCapture(e.pointerId);
+    }
+    el.scrollTo(x+dx,y+dy);
+  };
+  el.onpointerup = el.onpointercancel = el.onlostpointercapture = () => {
+    el.onpointermove = el.onpointerup = el.onpointercancel = el.onlostpointercapture = null;
+  };
 }
 function center(id = active.value) {
   const treeBox = canvas.value?.querySelector(".drawing > .branch");
@@ -213,35 +238,61 @@ function center(id = active.value) {
   const target = !props.outline && fits && treeBox.getBoundingClientRect().height <= canvas.value.clientHeight ? treeBox : field(id);
   target?.scrollIntoView({ inline:"center", block:props.outline ? "nearest" : "center" });
 }
-// 按两指间距缩放，以两指中点下的导图内容为锚点。
-let pinch = null;
+// 导图按原字号排版。缩放只改变绘制比例和滚动范围，不重排所有文字。
+const drawing = ref(), stage = ref();
+let observer, pinch = null, frame = 0;
+function paintScale(scale = zoom.value) {
+  if (!drawing.value || props.outline) return;
+  const w = pinch?.width ?? drawing.value.offsetWidth;
+  const h = pinch?.height ?? drawing.value.offsetHeight;
+  stage.value.style.width = `calc(200vw + ${w*scale}px)`;
+  stage.value.style.height = `calc(200dvh + ${h*scale}px)`;
+  drawing.value.style.transform = `scale(${scale})`;
+}
+function paintGesture() {
+  frame = 0;
+  if (!pinch || !canvas.value) return;
+  const { scale, x, y, left, top, dx, dy } = pinch;
+  paintScale(scale);
+  canvas.value.scrollTo(left + x * scale - dx, top + y * scale - dy);
+}
+function finishGesture() {
+  if (!pinch) return;
+  if (frame) {
+    cancelAnimationFrame(frame);
+    paintGesture();
+  }
+  zoom.value = pinch.scale;
+  pinch = null;
+}
 function gesture(e) {
-  if (props.outline || e.touches.length !== 2) { pinch = null; return; }
+  if (props.outline || e.touches.length !== 2) return finishGesture();
   if (e.cancelable) e.preventDefault();
-  dragHandle?.onpointercancel?.();
   const [a,b] = e.touches;
   const distance = Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY));
   const x = (a.clientX+b.clientX)/2, y = (a.clientY+b.clientY)/2;
-  const box = canvas.value.querySelector(".drawing > .branch");
-  if (!box) return;
   if (!pinch) {
-    const r = box.getBoundingClientRect();
-    pinch = { distance, scale:zoom.value, x:(x-r.left)/zoom.value, y:(y-r.top)/zoom.value };
+    dragHandle?.onpointercancel?.();
     panel.value = "";
     selected.value = null;
+    const r = drawing.value.getBoundingClientRect();
+    const el = canvas.value;
+    // 固定起始中点下的内容坐标，用当前中点反推绝对滚动位置，避免累计误差。
+    pinch = { distance, start:zoom.value, scale:zoom.value,
+      width:drawing.value.offsetWidth, height:drawing.value.offsetHeight,
+      x:(x-r.left)/zoom.value, y:(y-r.top)/zoom.value,
+      left:el.scrollLeft+r.left, top:el.scrollTop+r.top, dx:x, dy:y };
     return;
   }
-  const anchor = pinch;
-  zoom.value = Math.max(.25,Math.min(2,Math.round(anchor.scale*distance/anchor.distance*100)/100));
-  nextTick(()=>{
-    if (!canvas.value) return;
-    const r = box.getBoundingClientRect();
-    canvas.value.scrollBy(r.left+anchor.x*zoom.value-x,r.top+anchor.y*zoom.value-y);
-  });
+  pinch.scale = Math.max(.25,Math.min(2,pinch.start*distance/pinch.distance));
+  pinch.dx = x;
+  pinch.dy = y;
+  if (!frame) frame = requestAnimationFrame(paintGesture);
 }
+watch(zoom, () => paintScale(), { flush:"post" });
 watch([down,()=>props.outline], () => {
   panel.value = "";
-  nextTick(() => center());
+  nextTick(() => { paintScale(); center(); });
 });
 const height = ref(0);
 function fit() {
@@ -251,6 +302,9 @@ function fit() {
   if (canvas.value.contains(document.activeElement)) nextTick(() => document.activeElement.scrollIntoView({block:"nearest",inline:"nearest"}));
 }
 onMounted(() => {
+  observer = new ResizeObserver(() => paintScale(pinch?.scale));
+  observer.observe(drawing.value);
+  paintScale();
   fit();
   window.visualViewport?.addEventListener("resize",fit);
   window.visualViewport?.addEventListener("scroll",fit);
@@ -259,6 +313,8 @@ onMounted(() => {
   if (props.fresh) { focus(-1,0,props.title.length); }
 });
 onBeforeUnmount(() => {
+  observer.disconnect();
+  cancelAnimationFrame(frame);
   window.visualViewport?.removeEventListener("resize",fit);
   window.visualViewport?.removeEventListener("scroll",fit);
   window.removeEventListener("resize",fit);
@@ -314,9 +370,11 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
 
 <template>
   <section class="editor" :class="{ outline, down:down && !outline }" :style="{height:height+'px'}">
-    <div class="canvas" ref="canvas" @touchstart="gesture" @touchmove="gesture" @touchend="gesture" @touchcancel="gesture" @scroll="selected=null" @pointerdown="panel=''; if (!$event.target.closest('.topic')) selected=null; pan($event)">
-      <div class="drawing" :style="{zoom:outline ? 1 : zoom}">
-        <MapBranch :node="get(scope) || tree.root" />
+    <div class="canvas" ref="canvas" @touchstart="gesture" @touchmove="gesture" @touchend="gesture" @touchcancel="gesture" @scroll="selected=null" @pointerdown="canvasDown">
+      <div class="stage" ref="stage">
+        <div class="drawing" ref="drawing">
+          <MapBranch :node="get(scope) || tree.root" />
+        </div>
       </div>
     </div>
     <div v-if="ghost" class="ghost" :style="{left:ghost.x+'px',top:ghost.y+'px'}">{{ ghost.label }}</div>
@@ -376,7 +434,11 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
   --paper: #1d1d20; --fg: #dedee1; --soft: #333438; --rail: #424348; --muted: #92949e; --focus: #92b5eb;
 }
 .canvas { height: 100%; overflow: auto; overscroll-behavior: contain; scroll-padding: 26px 14px 96px; cursor: grab; }
-.drawing { display: flex; width: max-content; min-width: 100%; min-height: 100%; justify-content: center; padding: 55dvh 55vw; }
+.editor:not(.outline) .canvas { touch-action: pan-x pan-y; overflow-anchor: none; scroll-behavior: auto; }
+.stage { position:relative; overflow:clip; }
+.drawing { position:absolute; left:100vw; top:100dvh; display:flex; width:max-content; transform-origin:0 0; }
+.outline .stage { display:contents; }
+.outline .drawing { position:static; transform:none !important; }
 .outline .drawing { display:block; width:100%; padding: 22px clamp(12px,3vw,50px) 130px; }
 .outline .canvas { cursor: auto; }
 .editor :deep(button) { background: transparent; color: inherit; border: 0; padding: 0; font: inherit; display: grid; place-items: center; cursor: pointer; }

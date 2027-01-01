@@ -13,8 +13,8 @@ function finish(el) {
 
 <template>
   <div class="branch" :class="{ root: node.id === -1 }">
-    <div class="topic" @click="!outline && editing!==node.id && pick(node)" :data-drag="!outline && editing!==node.id && node.id>=0 ? 'yes' : null"
-      @pointerdown="!outline && editing!==node.id && node.id>=0 && !$event.target.closest('button') && startDrag($event,node)" :data-node="node.id" :class="[drop?.id === node.id ? drop.position : '',{chosen:selected===node.id}]">
+    <div class="topic" @click="!outline && editing!==node.id && pick(node)" :data-drag="!outline && selected===node.id && node.id>=0 ? 'yes' : null"
+      @pointerdown="!outline && selected===node.id && node.id>=0 && !$event.target.closest('button') && startDrag($event,node)" :data-node="node.id" :class="[drop?.id === node.id ? drop.position : '',{chosen:selected===node.id}]">
       <button v-if="outline && node.id >= 0" class="handle" aria-label="拖动分支" @pointerdown.stop.prevent="startDrag($event,node)" @click="pick(node)"></button>
       <div class="node-text" role="textbox" v-map-text="node.label" :contenteditable="outline || editing===node.id"
         :aria-label="node.id < 0 ? '中心主题' : '分支 ' + (node.id+1)"
@@ -44,7 +44,7 @@ function finish(el) {
 .topic.before { box-shadow: 0 -3px var(--focus); }
 .topic.after { box-shadow: 0 3px var(--focus); }
 .node-text { min-width: 1em; max-width: min(420px,65vw); white-space: pre-wrap; overflow-wrap: anywhere; outline: none; }
-.node-text[contenteditable=false] { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.node-text[contenteditable=false] { cursor: grab; user-select: none; -webkit-user-select: none; }
 .node-text:empty::before { content: attr(data-placeholder); opacity: .5; }
 .node-text :deep(mark) { background: #f4dc86; color: #30270d; border-radius: 3px; }
 .topic.chosen { outline: 2px solid var(--rail); z-index: 2; }
