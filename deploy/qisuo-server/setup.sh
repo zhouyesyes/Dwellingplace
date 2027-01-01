@@ -17,6 +17,68 @@ ask() { # ask 变量名 "问题" "默认值"
   printf -v "$1" '%s' "${__v:-$__d}"
 }
 need() { command -v "$1" >/dev/null 2>&1 || { echo "缺少 $1，请先安装"; exit 1; }; }
+if [[ ${1:-} == --install-trigger ]]; then
+[[ $EUID == 0 ]]
+umask 077
+user=qisuo-trigger
+home=/var/lib/qisuo-trigger
+command -v visudo >/dev/null
+if getent passwd "$user" >/dev/null; then
+    [[ $(getent passwd "$user" | cut -d: -f6) == "$home" && -f "$home/.qisuo" ]] || exit 1
+else
+    useradd --system --user-group --home-dir "$home" --no-create-home --shell /bin/sh "$user"
+    install -d -m 755 "$home"
+    touch "$home/.qisuo"
+fi
+install -d -m 755 "$home/.ssh"
+install -d -m 700 /var/lib/qisuo-actions
+key=/var/lib/qisuo-actions/id_ed25519
+if [[ ! -e "$key" ]]; then
+    ssh-keygen -q -t ed25519 -N '' -C Qisuo-trigger -f "$key"
+fi
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+cat > "$tmp" <<'RUN'
+#!/bin/bash
+set -eu
+/usr/bin/systemctl start qisuo-update.service
+# 只有新通道已成功触发服务才停用旧入口，再检查一次并发到达的提交。
+changed=0
+for unit in qisuo-update.timer qisuo-update.path; do
+  if /usr/bin/systemctl is-enabled --quiet "$unit" 2>/dev/null || /usr/bin/systemctl is-active --quiet "$unit"; then
+    changed=1
+    /usr/bin/systemctl disable --now "$unit"
+  fi
+done
+if (( changed )); then /usr/bin/systemctl start qisuo-update.service; fi
+RUN
+install -m 755 "$tmp" /usr/local/sbin/qisuo-trigger
+echo 'qisuo-trigger ALL=(root) NOPASSWD: /usr/local/sbin/qisuo-trigger' > "$tmp"
+visudo -cf "$tmp"
+install -m 440 "$tmp" /etc/sudoers.d/qisuo-trigger
+printf 'restrict,command="/usr/bin/sudo -n /usr/local/sbin/qisuo-trigger" %s\n' "$(ssh-keygen -y -f "$key")" > "$tmp"
+install -m 644 "$tmp" "$home/.ssh/authorized_keys"
+
+repo=zhouyesyes/Dwellingplace
+hostkey=/etc/ssh/ssh_host_ed25519_key.pub
+test -s "$hostkey"
+github=(gh)
+if [[ -n ${SUDO_USER:-} && $SUDO_USER != root ]]; then github=(sudo -H -u "$SUDO_USER" gh); fi
+if "${github[@]}" auth status --hostname github.com >/dev/null 2>&1; then
+ask host "栖所服务器公网 IPv4"
+ask port "SSH 公网端口" 22
+[[ $host =~ ^[0-9.]+$ && $port =~ ^[0-9]+$ ]] || exit 1
+  "${github[@]}" secret set QISUO_HOST -R "$repo" -b "$host"
+  "${github[@]}" secret set QISUO_HOST_KEY -R "$repo" < "$hostkey"
+  "${github[@]}" variable set QISUO_PORT -R "$repo" -b "$port"
+  "${github[@]}" secret set QISUO_TRIGGER_KEY -R "$repo" < "$key"
+  "${github[@]}" workflow run qisuo.yml -R "$repo" --ref main
+  echo "已请求首次部署，请检查 GitHub Actions"
+else
+  echo "请按 docs/server-auto-update.md 配置 GitHub Actions，私钥请勿发到聊天中"
+fi
+exit
+fi
 need docker; need curl; need openssl
 SUDO=""; docker ps >/dev/null 2>&1 || SUDO="sudo"
 
@@ -43,7 +105,7 @@ build_quiet() { # build_quiet 说明 docker-build 的参数…
 SCRIPT=$(realpath "${BASH_SOURCE[0]}" 2>/dev/null || true)
 mkdir -p "$DIR/data"; chmod 700 "$DIR/data"; cd "$DIR"
 AUTO=0
-if [[ ${1:-} == --enable-auto ]]; then
+if [[ ${1:-} == --enable-auto || ${1:-} == --enable-actions ]]; then
   need systemctl; need flock; need git
   [[ -f settings.env && -n ${BASH_SOURCE[0]} ]] || { echo "请先用原安装账号完成安装"; exit 1; }
   admin=()
@@ -54,13 +116,15 @@ if [[ ${1:-} == --enable-auto ]]; then
   [[ -f $SCRIPT ]] || { echo "请先下载脚本再执行"; exit 1; }
   exec 8>.update.lock
   flock -n 8 || { echo "有更新正在进行，请稍后重试"; exit 1; }
-  mkdir -p update-events
-  chmod 700 update-events
-  if [[ ! -s update-secret ]]; then
-    (umask 077; openssl rand -hex 32 > update-secret)
-  fi
-  if [[ -f /etc/systemd/system/qisuo-update.timer ]]; then
-    "${admin[@]}" systemctl disable --now qisuo-update.timer
+  if [[ $1 == --enable-auto ]]; then
+    mkdir -p update-events
+    chmod 700 update-events
+    if [[ ! -s update-secret ]]; then
+      (umask 077; openssl rand -hex 32 > update-secret)
+    fi
+    if [[ -f /etc/systemd/system/qisuo-update.timer ]]; then
+      "${admin[@]}" systemctl disable --now qisuo-update.timer
+    fi
   fi
   install -m 700 "$SCRIPT" update.sh.new
   bash -n update.sh.new
@@ -78,6 +142,12 @@ ExecStart=/bin/bash "$DIR/update.sh" --auto
 TimeoutStartSec=45min
 UMask=0077
 UNIT
+  if [[ $1 == --enable-actions ]]; then
+    "${admin[@]}" systemctl daemon-reload
+    exec 8>&-
+    "${admin[@]}" bash "$SCRIPT" --install-trigger
+    exit
+  fi
   "${admin[@]}" tee /etc/systemd/system/qisuo-update.path >/dev/null <<UNIT
 [Unit]
 Description=Watch for verified Qisuo push events

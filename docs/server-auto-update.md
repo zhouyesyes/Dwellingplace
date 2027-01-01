@@ -2,7 +2,24 @@
 
 适用于已经用 setup.sh 安装的 Linux 主机。需要 systemd、git、flock、可直接使用 Docker 的原安装账号和 sudo 或 root 权限。先备份 ~/qisuo-server。只允许可信人员合入 main，容器会访问已有数据及凭据。
 
-## 一次性启用或从五分钟定时器迁移
+## 推荐用 GitHub Actions 和 SSH
+
+用原安装账号在服务器执行下方命令。需要 OpenSSH、sudo、visudo 和 GitHub 托管执行器可达的 SSH 端口。首次部署会短暂中断服务。
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/zhouyesyes/Dwellingplace/main/deploy/qisuo-server/setup.sh -o ~/qisuo-enable.sh && bash ~/qisuo-enable.sh --enable-actions
+```
+
+若原账号的 gh 已登录并有仓库管理权限，按提示输入公网 IPv4 和 SSH 端口，脚本写入 Actions 配置并请求首次部署。否则在仓库 Settings → Secrets and variables → Actions 中手动添加以下 Repository secrets。
+
+- QISUO_HOST 填服务器公网 IPv4
+- QISUO_HOST_KEY 填 `cat /etc/ssh/ssh_host_ed25519_key.pub` 输出
+- QISUO_TRIGGER_KEY 填 `sudo cat /var/lib/qisuo-actions/id_ed25519` 完整内容。只粘贴进 GitHub Secret，勿发到聊天或日志。
+- SSH 端口非 22 时，在 Variables 新建 QISUO_PORT 填端口号。
+
+手动配置后在 Actions → Qisuo deploy → Run workflow 选择 main 执行。确认部署成功并核对服务器 `cat ~/qisuo-server/.deployed`。首次 SSH 更新成功后才停旧定时器或路径监听。若以前创建过 Webhook，确认后可在 GitHub 删除对应通知。无需新建 Webhook。暂停 SSH 部署可禁用该工作流。只允许可信人员修改工作流和 main。密钥仅可启动固定的更新命令。
+
+## 旧方式（仅供已使用 Webhook 的主机参考）
 
 合入 main 后在服务器运行。脚本停用旧定时器，首次主动构建并检查服务。切换时会短暂中断请求，请避开正在执行的任务。
 
