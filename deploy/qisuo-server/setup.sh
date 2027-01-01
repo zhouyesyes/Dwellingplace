@@ -40,6 +40,7 @@ build_quiet() { # build_quiet 说明 docker-build 的参数…
   fi
 }
 
+SCRIPT=$(realpath "${BASH_SOURCE[0]}" 2>/dev/null || true)
 mkdir -p "$DIR/data"; chmod 700 "$DIR/data"; cd "$DIR"
 AUTO=0
 if [[ ${1:-} == --enable-auto ]]; then
@@ -50,8 +51,18 @@ if [[ ${1:-} == --enable-auto ]]; then
     admin=(sudo)
     [[ -z $SUDO ]] || { echo "当前账号没有直接运行 Docker 的权限，无法后台更新"; exit 1; }
   fi
-  [[ -f ${BASH_SOURCE[0]} ]] || { echo "请先下载脚本再执行"; exit 1; }
-  install -m 700 "${BASH_SOURCE[0]}" update.sh.new
+  [[ -f $SCRIPT ]] || { echo "请先下载脚本再执行"; exit 1; }
+  exec 8>.update.lock
+  flock -n 8 || { echo "有更新正在进行，请稍后重试"; exit 1; }
+  mkdir -p update-events
+  chmod 700 update-events
+  if [[ ! -s update-secret ]]; then
+    (umask 077; openssl rand -hex 32 > update-secret)
+  fi
+  if [[ -f /etc/systemd/system/qisuo-update.timer ]]; then
+    "${admin[@]}" systemctl disable --now qisuo-update.timer
+  fi
+  install -m 700 "$SCRIPT" update.sh.new
   bash -n update.sh.new
   mv update.sh.new update.sh
   "${admin[@]}" tee /etc/systemd/system/qisuo-update.service >/dev/null <<UNIT
@@ -62,24 +73,33 @@ After=docker.service network-online.target
 Type=oneshot
 User=$(id -un)
 Environment="HOME=$HOME"
+ExecStartPre=/bin/rm -f "$DIR/update-events/pending"
 ExecStart=/bin/bash "$DIR/update.sh" --auto
 TimeoutStartSec=45min
 UMask=0077
 UNIT
-  "${admin[@]}" tee /etc/systemd/system/qisuo-update.timer >/dev/null <<'UNIT'
+  "${admin[@]}" tee /etc/systemd/system/qisuo-update.path >/dev/null <<UNIT
 [Unit]
-Description=Check Qisuo every five minutes
-[Timer]
-OnBootSec=2min
-OnUnitInactiveSec=5min
-AccuracySec=15s
+Description=Watch for verified Qisuo push events
+[Path]
+PathExists=$DIR/update-events/pending
+Unit=qisuo-update.service
 [Install]
-WantedBy=timers.target
+WantedBy=multi-user.target
 UNIT
   "${admin[@]}" systemctl daemon-reload
-  "${admin[@]}" systemctl enable --now qisuo-update.timer
-  "${admin[@]}" systemctl start --no-block qisuo-update.service
-  echo "已启用自动更新。查看日志：journalctl -u qisuo-update -n 30"
+  rm -f .deployed
+  exec 8>&-
+  "${admin[@]}" systemctl enable --now qisuo-update.path
+  "${admin[@]}" systemctl start qisuo-update.service
+  . ./settings.env
+  [[ $(curl -sS -m 5 -X POST -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/github/update") == 401 ]] || {
+    echo "Webhook 入口未就绪，请检查服务日志"; exit 1;
+  }
+  echo "请在 GitHub 仓库 Settings → Webhooks 配置推送通知"
+  echo "Payload URL: https://$DOMAIN/api/github/update"
+  echo "Content type: application/json，选择 Just the push event"
+  echo "Secret 请在服务器执行 cat ~/qisuo-server/update-secret 查看，勿发给他人"
   exit
 fi
 if command -v flock >/dev/null; then
@@ -467,11 +487,15 @@ done
 [ -n "$dsh_ready" ] || { say "DSH 没启动起来，现有栖所主容器还在运行。"; exit 1; }
 (( AUTO )) || $SUDO docker rm -f qisuo-server >/dev/null 2>&1 || true
 $SUDO docker network rm codex-int >/dev/null 2>&1 || true # 旧的栖所服务器也连着它，拿掉服务器以后才删得掉
+UPDATE_MOUNTS=()
+if [[ -s update-secret && -d update-events ]]; then
+  UPDATE_MOUNTS=(-v "$DIR/update-secret:/run/qisuo-secret:ro" -v "$DIR/update-events:/run/qisuo-update")
+fi
 MUSI_DOORBELL_ENV=()
 [ ! -s "$DIR/musi-doorbell.env" ] || MUSI_DOORBELL_ENV=(--env-file "$DIR/musi-doorbell.env")
 # shellcheck disable=SC2086
 $SUDO docker run -d --name qisuo-server --restart unless-stopped --network qisuo-net \
-  "${MUSI_DOORBELL_ENV[@]}" \
+  "${UPDATE_MOUNTS[@]}" "${MUSI_DOORBELL_ENV[@]}" \
   -v "$DIR/codex-previews:/codex-previews" -e CODEX_WORKER_SOCKET=/codex-worker-ipc/codex.sock -v "$DIR/codex-worker-ipc:/codex-worker-ipc:ro" -v "$DIR/codex-workspaces:/codex-workspaces" \
   -e DSH_SOCKET=/dsh-ipc/dsh.sock -v qisuo-dsh-ipc:/dsh-ipc:ro \
   -p "127.0.0.1:$PORT:8080" -e PROXY_TOKEN="$TOKEN" $CHROME_ENV $CLAUDE_ENV $CODEX_ENV -v "$DIR/data:/app/data" -v "$DIR/codex-home:/codex-home" qisuo-server >/dev/null
@@ -485,6 +509,9 @@ done
 
 if (( AUTO )); then
   curl -fsS --max-time 10 "http://127.0.0.1:$PORT/" >/dev/null
+  if [[ -s update-secret ]]; then
+    [[ $(curl -sS -m 5 -X POST -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/github/update") == 401 ]] || exit 1
+  fi
   printf '%s\n' "$REV" > .deployed.new
   mv .deployed.new .deployed
   trap - EXIT INT TERM

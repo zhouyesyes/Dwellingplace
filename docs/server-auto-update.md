@@ -1,15 +1,21 @@
-# 自建栖所自动更新
+# 自建栖所随 main 推送更新
 
-仅适用于已用 setup.sh 安装、有 systemd、git 和 flock 的 Linux 主机。使用原安装账号，需能直接执行 docker ps，并有 sudo 或 root 权限。先备份 ~/qisuo-server。确认信任 main 的提交者，合并后代码会在服务容器中运行并访问现有数据和凭据。
+适用于已经用 setup.sh 安装的 Linux 主机。需要 systemd、git、flock、可直接使用 Docker 的原安装账号和 sudo 或 root 权限。先备份 ~/qisuo-server。只允许可信人员合入 main，容器会访问已有数据及凭据。
 
-将本版合入 main 后，在服务器执行一次：
+## 一次性启用或从五分钟定时器迁移
+
+合入 main 后在服务器运行。脚本停用旧定时器，首次主动构建并检查服务。切换时会短暂中断请求，请避开正在执行的任务。
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/zhouyesyes/Dwellingplace/main/deploy/qisuo-server/setup.sh -o ~/qisuo-enable.sh && bash ~/qisuo-enable.sh --enable-auto
 ```
 
-立即检查一次，此后约每五分钟检查一次。首次会重建。使用本地保存的安装脚本，按 main 的提交构建网页、主服务、仓库执行、截图和 DSH 服务。切换会短暂中断请求，可能打断正在执行的任务。独立浏览器和宿主机安装脚本不自动替换，部署方式变更时需重新安装并启用。
+打开 [GitHub Webhooks](https://github.com/zhouyesyes/Dwellingplace/settings/hooks)，选择 Add webhook。填入脚本打印的 HTTPS 地址，选择 application/json，Secret 用服务器上执行 `cat ~/qisuo-server/update-secret` 得到的值，勿发给任何人。保留 SSL 验证，选 Just the push event 和 Active。创建后在 Recent Deliveries 确认 ping 返回 204。若有访问网关，GitHub 必须能访问该路径。
 
-- 查看定时器用 `systemctl list-timers qisuo-update.timer`，查看版本与失败原因用 `sudo journalctl -u qisuo-update -n 50`。
-- 暂停用 `sudo systemctl disable --now qisuo-update.timer`，不打断本轮。恢复用 `sudo systemctl enable --now qisuo-update.timer`。
-- 构建失败保留运行中的服务。切换期间检查失败会尝试恢复原容器，不回滚挂载目录中的数据。断电或强制终止可能留下 .previous 容器，此时先检查 docker ps -a 和日志，勿直接删除旧容器。
+## 核验和恢复
+
+- 服务验证原始请求体的 HMAC-SHA256，限定仓库和 main。有效推送返回 202 代表已接收。systemd.path 监听本机标记文件，不再定时查询 GitHub。构建时到达的推送合并为下一轮检查，更新器总是从固定仓库读取最新 main，同版本跳过构建。
+- 用 `sudo journalctl -u qisuo-update -n 50` 查看日志，用 `cat ~/qisuo-server/.deployed` 核对成功版本。脚本更新网页、主服务、仓库执行、截图和 DSH。独立浏览器和宿主机脚本需要单独更新。
+- 服务切换期间可能漏收通知，GitHub 不会自动重发失败的投递。可在 Recent Deliveries 点 Redeliver，或运行 `sudo systemctl start qisuo-update.service` 补一次。请求体上限 2 MiB。
+- 暂停用 `sudo systemctl disable --now qisuo-update.path`，恢复用 `sudo systemctl enable --now qisuo-update.path`。暂停不会打断当前更新。
+- 构建失败保留现有服务。切换检查失败尝试恢复旧容器，不回滚挂载数据。断电或强制终止可能留下 .previous 容器，先检查 docker ps -a 和日志，勿直接删除旧容器。

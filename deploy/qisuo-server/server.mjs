@@ -6,6 +6,7 @@
 //   /p/<口令>/<去哪>/…   转发 API：<去哪> 见下面的 TARGETS，比如
 //                        https://app.你的域名/p/口令/openrouter/v1  ≈  https://openrouter.ai/api/v1
 import http from "node:http";
+import { updateHook } from "./update-hook.mjs";
 import { createReadStream, statSync, writeFileSync } from "node:fs";
 import { join, extname, normalize } from "node:path";
 import { timingSafeEqual } from "node:crypto";
@@ -127,6 +128,7 @@ function serveFile(req, res, pathname) {
 http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://x");
+    if (url.pathname === "/api/github/update") return await updateHook(req, res);
     if (url.pathname.startsWith("/api/mail/")) return await mail.handle(req, res, url, CORS);
     if (url.pathname === "/api/bridge/musi" || url.pathname.startsWith("/api/bridge/musi/")) {
       return await musiBridge.handle(req, res, url.pathname.slice(16), url.searchParams, CORS);
