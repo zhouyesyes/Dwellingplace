@@ -2,6 +2,7 @@
 import { toRef, computed, ref, nextTick, provide, watch, onMounted, onBeforeUnmount } from "vue";
 import { parseOutline, relocate, childDepth } from "../../lib/mapOutline.js";
 import { mapTargets, chooseDrop } from "../../lib/mapDrop.js";
+import { mapViewport } from "../../lib/mapViewport.js";
 import MapBranch from "./MapBranch.vue";
 
 import MapIcon from "./MapIcon.vue";
@@ -453,11 +454,7 @@ watch([down,()=>props.outline], () => {
   nextTick(() => { paintScale(); center(); });
 });
 const height = ref(0);
-const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const accessory = ref(false);
-const topFallback = computed(() => editing.value !== null && /iPhone|iPod/.test(navigator.userAgent) && !accessory.value);
-const visibleTop = ref(0);
+const keyboard = navigator.virtualKeyboard;
 const dock = ref(), viewportStyle = ref({});
 // 只滚动画布，不让浏览器把笔记页和工具栏一起推走。
 function revealCaret() {
@@ -470,14 +467,12 @@ function revealCaret() {
   const caret = range?.getBoundingClientRect();
   const cursor = caret?.height ? caret : field.getBoundingClientRect();
   const view = el.getBoundingClientRect(), bar = dock.value.getBoundingClientRect();
-  const top = (topFallback.value ? bar.bottom : Math.max(view.top,window.visualViewport?.offsetTop || 0)) + 12;
-  const bottom = (topFallback.value ? view.bottom : bar.top) - 12;
+  const top = Math.max(view.top,window.visualViewport?.offsetTop || 0) + 12;
+  const bottom = bar.top - 12;
   const dx = Math.min(0,cursor.left-view.left-12) || Math.max(0,cursor.right-view.right+12);
   const dy = Math.min(0,cursor.top-top) || Math.max(0,cursor.bottom-bottom);
   if (dx || dy) el.scrollBy(dx,dy);
 }
-let restingHeight = 0, restingWidth = 0;
-// iOS 上在浏览器把焦点交给按钮前执行轻点，横滑格式栏仍可原生滚动。
 let touchButton;
 function startToolbarTouch(e) {
   const button = e.target.closest("button");
@@ -505,30 +500,26 @@ watch(editing, (id, previous, cleanup) => {
   dock.value?.querySelector(".formats")?.scrollTo(0,0);
   fit();
   // iOS 在焦点切换和键盘动画结束时可能没有派发 resize。
-  const timer = setTimeout(fit, 400);
-  cleanup(() => clearTimeout(timer));
+  const timers = [80,200,350,550,800,1200,1800].map(ms => setTimeout(checkViewport,ms));
+  const poll = setInterval(checkViewport,600);
+  cleanup(() => {
+    timers.forEach(clearTimeout);
+    clearInterval(poll);
+  });
 }, { flush:"post" });
-function fit() {
+function checkViewport() { fit(true); }
+function fit(onlyChanges = false) {
   if (!canvas.value) return;
-  const vv = window.visualViewport;
-  // iOS 的上一项/下一项/完成浮条仍在可视区内。仅软键盘收窄视口时避让。
-  const visible = vv ? vv.height * vv.scale : innerHeight;
-  // 有些独立网页模式下 innerHeight 也随键盘缩小，保留同宽时的完整高度。
-  if (restingWidth !== innerWidth) {
-    restingWidth = innerWidth;
-    restingHeight = innerHeight;
-  }
-  if (editing.value === null) restingHeight = Math.max(restingHeight,innerHeight);
-  accessory.value = appleTouch && Math.max(restingHeight,innerHeight) - visible > 100;
-  // 工具栏的坐标只依赖屏幕可视区，和页面滚动量、画布缩放无关。
-  viewportStyle.value = {
-    top:(vv?.offsetTop || 0)+"px", left:(vv?.offsetLeft || 0)+"px",
-    width:(vv?.width || innerWidth)+"px", height:(vv?.height || innerHeight)+"px"
+  const view = mapViewport(window.visualViewport || {
+    width:innerWidth,height:innerHeight,offsetTop:0,offsetLeft:0
+  },keyboard?.boundingRect);
+  const style = {
+    top:view.top+"px", left:view.left+"px", width:view.width+"px", height:view.height+"px"
   };
-  const bottom = vv ? vv.height + vv.offsetTop : innerHeight;
-  const top = canvas.value.getBoundingClientRect().top;
-  visibleTop.value = Math.max(0,(vv?.offsetTop || 0)-top);
-  height.value = Math.max(110,bottom-top);
+  // 和聊天输入框一样补测键盘动画，尺寸未变时不打断手动滚动。
+  if (onlyChanges === true && Object.keys(style).every(key => style[key] === viewportStyle.value[key])) return;
+  viewportStyle.value = style;
+  height.value = Math.max(110,view.top+view.height-canvas.value.getBoundingClientRect().top);
   if (editing.value !== null) nextTick(revealCaret);
 }
 onMounted(() => {
@@ -536,6 +527,7 @@ onMounted(() => {
   observer.observe(drawing.value);
   paintScale();
   fit();
+  keyboard?.addEventListener("geometrychange",fit);
   window.visualViewport?.addEventListener("resize",fit);
   window.visualViewport?.addEventListener("scroll",fit);
   window.addEventListener("resize",fit);
@@ -547,6 +539,7 @@ onBeforeUnmount(() => {
   cancelDrag?.();
   observer.disconnect();
   cancelAnimationFrame(frame);
+  keyboard?.removeEventListener("geometrychange",fit);
   window.visualViewport?.removeEventListener("resize",fit);
   window.visualViewport?.removeEventListener("scroll",fit);
   window.removeEventListener("resize",fit);
@@ -606,7 +599,7 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
 </script>
 
 <template>
-  <section class="editor" :class="{ outline, topFallback, down:down && !outline, accessory:accessory && editing!==null }" :style="{height:height+'px','--visible-top':visibleTop+'px'}">
+  <section class="editor" :class="{ outline, down:down && !outline, raised:editing!==null }" :style="{height:height+'px'}">
     <div class="canvas" :class="{ dragging:ghost }" ref="canvas" @focusin="syncField" @input="syncField" @click="syncField" @touchstart="gesture" @touchmove="gesture" @touchend="gesture" @touchcancel="gesture" @scroll="cancelDrag || (selected=null)" @pointerdown.capture="suppressTap=false" @click.capture="guardTap" @pointerdown="canvasDown">
       <div class="stage" ref="stage">
         <div class="drawing" ref="drawing">
@@ -642,7 +635,7 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
       </div>
     </Sheet>
     <Teleport to="body" :disabled="editing===null">
-    <div class="editor dock-layer" :class="{ pinned:editing!==null, topFallback, accessory:accessory && editing!==null }"
+    <div class="editor dock-layer" :class="{ pinned:editing!==null }"
       :style="editing!==null ? viewportStyle : undefined">
     <div v-show="!menu" ref="dock" class="dock" @pointerdown.prevent @mousedown.prevent @touchstart="startToolbarTouch" @touchend="endToolbarTouch">
       <div v-if="panel" class="popup">
@@ -695,10 +688,9 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
 :root[data-theme="dark"] .editor {
   --paper: #1d1d20; --fg: #dedee1; --soft: #333438; --rail: #424348; --muted: #92949e; --focus: #92b5eb;
 }
-/* iOS 浮条和候选区可能都算在可视区里，给工具栏和光标一起留位。 */
-.editor.accessory { --dock: min(128px, max(72px, 100% - 100px)); }
-.accessory .canvas { scroll-padding-bottom: calc(var(--dock) + 68px); }
-.accessory.outline .drawing { padding-bottom: 206px; }
+.editor.raised, .editor.pinned { --dock: var(--dock-bottom, 12px); }
+.raised .canvas { scroll-padding-bottom: calc(var(--dock) + 68px); }
+.raised.outline .drawing { padding-bottom: calc(var(--dock) + 80px); }
 .canvas { height: 100%; overflow: auto; overscroll-behavior: contain; scroll-padding: 26px 14px 96px; cursor: grab; }
 .editor:not(.outline) .canvas { touch-action: pan-x pan-y; overflow-anchor: none; scroll-behavior: auto; }
 .stage { position:relative; overflow:clip; }
@@ -713,11 +705,6 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
 .editor .dock { z-index:5; pointer-events:auto; }
 .editor.dock-layer { display:contents; }
 .editor.dock-layer.pinned { display:block; position:fixed; pointer-events:none; background:transparent; z-index:100; }
-.topFallback .dock { top:calc(var(--safe-top, 0px) + 62px); bottom:auto; }
-.topFallback .popup { top:calc(100% + 8px); bottom:auto; }
-.topFallback .canvas { scroll-padding-top:calc(var(--visible-top) + 72px); }
-.topFallback.outline .drawing { padding-top:76px; }
-.editor.topFallback .return { top:calc(var(--visible-top) + 72px); }
 .bar,.popup,.return { display:flex; padding:5px 9px; background:var(--paper); border-radius:32px; box-shadow:0 2px 18px #0002; border:1px solid var(--soft); }
 .tools { min-width:0; }
 .formats { display:flex; min-width:0; overflow-x:auto; scrollbar-width:none; touch-action:pan-x; }
