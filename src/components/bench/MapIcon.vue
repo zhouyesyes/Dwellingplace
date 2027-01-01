@@ -1,6 +1,8 @@
 <script setup>
 defineProps({ name: String });
 const paths = {
+  undo: "M9 5 4 10l5 5M4 10h10a6 6 0 0 1 6 6v2",
+  redo: "M15 5l5 5-5 5m5-5H10a6 6 0 0 0-6 6v2",
   list: "M4 5h.1M4 12h.1M4 19h.1M9 5h11M9 12h11M9 19h11",
   map: "M3 12h7M16 5h-6v14h6M16 3h5v4h-5zM16 17h5v4h-5z",
   peer: "M4 6h1M10 6h10M4 17h1M10 17h10M15 12v10",

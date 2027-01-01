@@ -6,7 +6,7 @@ import MapBranch from "./MapBranch.vue";
 
 import MapIcon from "./MapIcon.vue";
 import Sheet from "../Sheet.vue";
-import { markdown, offsets, selectText, splitText, render } from "../../lib/mapText.js";
+import { markdown, offsets, selectText, splitText, toggleMark, render } from "../../lib/mapText.js";
 const selected = ref(null), editing = ref(null), scope = ref(-1), menu = ref(false), position = ref({});
 const props = defineProps({ title: String, modelValue: String, outline: Boolean, fresh: Boolean });
 const emit = defineEmits(["update:modelValue", "update:title", "save"]);
@@ -29,11 +29,71 @@ function focus(id, start, end = start) {
   selectText(el,start ?? el.textContent.length,end ?? el.textContent.length);
   nextTick(revealCaret);
 }
+// 文本模式保持每行的 DOM 层级不变，缩进时不卸载正在输入的元素。
+const rows = computed(() => {
+  const result = [];
+  function add(node,level) {
+    result.push({node,level});
+    if (!folded.value.has(node.id)) node.children.forEach(child => add(child,level+1));
+  }
+  add(tree.value.root,-1);
+  return result;
+});
+
+const past = ref([]), future = ref([]);
+let typingId = null, typedAt = 0;
+let localBody = props.modelValue;
+function publishBody(body) {
+  localBody = body;
+  emit("update:modelValue",body);
+}
+// 同步或外部替换正文后，不能用旧快照覆盖新内容。
+watch(() => props.modelValue, body => {
+  if (body === localBody) return;
+  localBody = body;
+  past.value.length = future.value.length = 0;
+  typingId = null;
+});
+function snapshot() {
+  const id = current.value.id;
+  const el = document.activeElement;
+  const selection = canvas.value?.contains(el) && el.matches(".node-text") ? offsets(el) : [];
+  return { body:props.modelValue, title:props.title, empty:empty.value, id, selection };
+}
+function remember(typing = false) {
+  const now = Date.now();
+  if (!typing || typingId !== active.value || now-typedAt > 700) {
+    past.value.push(snapshot());
+    if (past.value.length > 50) past.value.shift();
+  }
+  typingId = typing ? active.value : null;
+  typedAt = now;
+  future.value.length = 0;
+}
+function historyStep(redo = false) {
+  const previousTitle = props.title;
+  const state = (redo ? future : past).value.pop();
+  if (!state) return;
+  (redo ? past : future).value.push(snapshot());
+  typingId = null;
+  selected.value = null;
+  scope.value = -1;
+  folded.value.clear();
+  empty.value = state.empty;
+  active.value = state.id;
+  if (props.title !== state.title) emit("update:title",state.title);
+  publishBody(state.body);
+  nextTick(() => {
+    focus(state.id,...state.selection);
+    if (state.title !== previousTitle) save();
+  });
+}
 function write(lines) {
   empty.value = lines.length === 1 && !lines[0];
-  emit("update:modelValue", lines.join("\n"));
+  publishBody(lines.join("\n"));
 }
 function commit(lines, id, pos) {
+  remember();
   selected.value = null;
   scope.value = -1;
   folded.value.clear();
@@ -47,11 +107,17 @@ function input(e, n) {
   // 手打成对标记时在行尾即时排版，不打断输入法组词。
   if (e.inputType === "insertText" && /(?:\*\*[^*]+\*\*|(?<!\*)\*[^*]+\*|~~[^~]+~~|==[^=]+==)$/.test(e.target.textContent)
       && offsets(e.target)[1] === e.target.textContent.length) render(e.target,value);
-  if (n.id < 0) return emit("update:title", value);
+  if (n.id < 0) {
+    if (value === props.title) return;
+    remember(!!e.inputType);
+    return emit("update:title", value);
+  }
   const lines = tree.value.lines.slice();
   // 行首空格留给缩进，避免输入时意外换父节点。
   const label = value.replace(/^[ \t]+/, "");
   if (value !== label) render(e.target,label);
+  if (label === n.label) return;
+  remember(!!e.inputType);
   lines[n.id] = n.indent + label;
   write(lines);
 }
@@ -89,11 +155,15 @@ function paste(e, n) {
 }
 function move(source, target, position) {
   const result = relocate(tree.value, source, target, position);
-  if (result) commit(result.lines, result.at);
+  if (result) {
+    const el = field(source.id);
+    const cursor = document.activeElement === el ? offsets(el)[0] : undefined;
+    commit(result.lines, result.at, cursor);
+  }
 }
 function indent(out) {
   const n = current.value;
-  if (n.id < 0) return insert(true);
+  if (n.id < 0) return;
   if (out && n.parent >= 0) move(n,get(n.parent),"after");
   if (!out && n.prev != null) move(n,get(n.prev),"child");
 }
@@ -119,15 +189,16 @@ function format(mark) {
   focus(n.id,a,b);
   if (a === b) return;
   const [left,right] = splitText(el);
-  const text = el.textContent.slice(a,b);
-  const original = markdown(el);
-  const formatted = mark + text + mark;
-  const label = original === left + formatted + right ? left + text + right : left + formatted + right;
-  render(el,label);
+  render(el,left + toggleMark(el,mark) + right);
   selectText(el,a,b);
   input({target:el},n);
 }
 function before(e) {
+  if (["historyUndo","historyRedo"].includes(e.inputType)) {
+    e.preventDefault();
+    historyStep(e.inputType === "historyRedo");
+    return;
+  }
   if (!e.isComposing && ["insertLineBreak","insertParagraph"].includes(e.inputType)) {
     e.preventDefault(); insert(false,true);
   }
@@ -147,7 +218,10 @@ function keys(e,n) {
   if (e.isComposing || e.keyCode === 229) return;
   const cmd = e.metaKey || e.ctrlKey;
   const el = e.target;
-  if (cmd && ["b","i"].includes(e.key.toLowerCase())) {
+  if (cmd && ["z","y"].includes(e.key.toLowerCase())) {
+    e.preventDefault();
+    historyStep(e.shiftKey || e.key.toLowerCase() === "y");
+  } else if (cmd && ["b","i"].includes(e.key.toLowerCase())) {
     e.preventDefault(); format(e.key.toLowerCase() === "b" ? "**" : "*");
   } else if (e.key === "Enter") {
     e.preventDefault(); insert(cmd,!cmd);
@@ -403,6 +477,21 @@ function revealCaret() {
   if (dx || dy) el.scrollBy(dx,dy);
 }
 let restingHeight = 0, restingWidth = 0;
+// iOS 上在浏览器把焦点交给按钮前执行轻点，横滑格式栏仍可原生滚动。
+let touchButton;
+function startToolbarTouch(e) {
+  const button = e.target.closest("button");
+  touchButton = e.touches.length === 1 && button ? {button, x:e.touches[0].clientX,y:e.touches[0].clientY} : null;
+}
+function endToolbarTouch(e) {
+  const tap = touchButton;
+  touchButton = null;
+  if (!tap || !e.cancelable || e.touches.length) return;
+  const p = e.changedTouches[0];
+  if (Math.hypot(p.clientX-tap.x,p.clientY-tap.y)>8) return;
+  e.preventDefault();
+  tap.button.click();
+}
 function syncField(event) {
   const el = event.target.closest(".node-text[contenteditable=true]");
   if (!el || document.activeElement !== el) return;
@@ -411,7 +500,9 @@ function syncField(event) {
   editing.value = active.value = id;
 }
 watch(editing, (id, previous, cleanup) => {
+  typingId = null;
   if (id === null) return;
+  dock.value?.querySelector(".formats")?.scrollTo(0,0);
   fit();
   // iOS 在焦点切换和键盘动画结束时可能没有派发 resize。
   const timer = setTimeout(fit, 400);
@@ -479,6 +570,10 @@ function enter(n) {
   selected.value = null;
   nextTick(()=>center(n.id));
 }
+function openMenu() {
+  if (canvas.value.contains(document.activeElement)) document.activeElement.blur();
+  menu.value = true;
+}
 async function action(kind) {
   const n = current.value, lines = tree.value.lines.slice();
   menu.value = false;
@@ -506,7 +601,7 @@ async function action(kind) {
     commit(lines,n.id-1);
   }
 }
-watch(()=>props.outline,()=>{ selected.value=null; scope.value=-1; });
+watch(()=>props.outline,()=>{ editing.value=null; selected.value=null; scope.value=-1; });
 provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, active,folded,keys,input,startDrag,toggle,save,paste,before });
 </script>
 
@@ -515,7 +610,10 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
     <div class="canvas" :class="{ dragging:ghost }" ref="canvas" @focusin="syncField" @input="syncField" @click="syncField" @touchstart="gesture" @touchmove="gesture" @touchend="gesture" @touchcancel="gesture" @scroll="cancelDrag || (selected=null)" @pointerdown.capture="suppressTap=false" @click.capture="guardTap" @pointerdown="canvasDown">
       <div class="stage" ref="stage">
         <div class="drawing" ref="drawing">
-          <MapBranch :node="get(scope) || tree.root" />
+          <template v-if="outline">
+            <MapBranch v-for="row in rows" :key="row.node.id" :node="row.node" :level="row.level" />
+          </template>
+          <MapBranch v-else :node="get(scope) || tree.root" />
         </div>
       </div>
     </div>
@@ -532,7 +630,7 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
       <button v-if="current.children.length" @click="toggle(current); selected=null">{{folded.has(current.id)?'展开':'收缩'}}</button>
       <button v-if="current.id>=0 && scope!==current.id" @click="enter(current)">进入此主题</button>
       <button @click="focus(current.id)">编辑</button>
-      <button v-if="current.id>=0" aria-label="更多操作" @click="menu=true"><MapIcon name="more"/></button>
+      <button v-if="current.id>=0" aria-label="更多操作" @click="openMenu"><MapIcon name="more"/></button>
     </div>
     <Sheet :open="menu" title="更多操作" @close="menu=false">
       <div class="options">
@@ -546,7 +644,7 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
     <Teleport to="body" :disabled="editing===null">
     <div class="editor dock-layer" :class="{ pinned:editing!==null, topFallback, accessory:accessory && editing!==null }"
       :style="editing!==null ? viewportStyle : undefined">
-    <div ref="dock" class="dock" @pointerdown.prevent>
+    <div v-show="!menu" ref="dock" class="dock" @pointerdown.prevent @mousedown.prevent @touchstart="startToolbarTouch" @touchend="endToolbarTouch">
       <div v-if="panel" class="popup">
         <template v-if="panel==='layout'">
           <button aria-label="缩小" :disabled="zoom<=.25" @click="zoom=Math.max(.25,zoom-.25); nextTick(()=>center())"><MapIcon name="minus"/></button>
@@ -556,21 +654,31 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
           <button :aria-pressed="down" @click="down=true; panel=''">向下排列</button>
         </template>
       </div>
-      <div v-if="editing!==null" class="bar formats">
-          <button aria-label="加粗" @click="format('**')"><b>B</b></button>
-          <button aria-label="斜体" @click="format('*')"><i>I</i></button>
-          <button aria-label="删除线" @click="format('~~')"><s>S</s></button>
-          <button aria-label="高亮" @click="format('==')"><mark>A</mark></button>
+      <div class="bar tools">
+        <div v-if="editing!==null || outline" class="formats">
+          <template v-if="editing!==null">
+            <button aria-label="加粗" @click="format('**')"><b>B</b></button>
+            <button aria-label="斜体" @click="format('*')"><i>I</i></button>
+            <button aria-label="删除线" @click="format('~~')"><s>S</s></button>
+            <button aria-label="高亮" @click="format('==')"><mark>A</mark></button>
+          </template>
+          <template v-if="outline">
+            <button aria-label="添加同级" @click="insert(false)"><MapIcon name="peer"/></button>
+            <button aria-label="添加子分支" @click="insert(true)"><MapIcon name="child"/></button>
+            <button aria-label="主题操作" :disabled="current.id<0" @click="openMenu"><MapIcon name="more"/></button>
+          </template>
+        </div>
+        <button aria-label="撤销" :disabled="!past.length" @click="historyStep()"><MapIcon name="undo"/></button>
+        <button aria-label="重做" :disabled="!future.length" @click="historyStep(true)"><MapIcon name="redo"/></button>
       </div>
-      <div class="bar">
+      <div v-if="outline" class="bar">
+        <button aria-label="减少缩进" :disabled="!(current.parent >= 0)" @click="indent(true)"><MapIcon name="out"/></button>
+        <button aria-label="增加缩进" :disabled="current.prev == null" @click="indent(false)"><MapIcon name="in"/></button>
+      </div>
+      <div v-else class="bar">
         <button aria-label="添加同级" @click="insert(false)"><MapIcon name="peer"/></button>
         <button aria-label="添加子分支" @click="insert(true)"><MapIcon name="child"/></button>
-        <template v-if="outline">
-          <button aria-label="减少缩进" :disabled="!(current.parent >= 0)" @click="indent(true)"><MapIcon name="out"/></button>
-          <button aria-label="增加缩进" :disabled="current.prev == null" @click="indent(false)"><MapIcon name="in"/></button>
-          <button aria-label="主题操作" :disabled="current.id<0" @click="menu=true"><MapIcon name="more"/></button>
-        </template>
-        <button v-else aria-label="布局" @click="panel=panel==='layout'?'':'layout'"><MapIcon name="map"/></button>
+        <button aria-label="布局" @click="panel=panel==='layout'?'':'layout'"><MapIcon name="map"/></button>
       </div>
     </div>
     </div>
@@ -611,7 +719,8 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
 .topFallback.outline .drawing { padding-top:76px; }
 .editor.topFallback .return { top:calc(var(--visible-top) + 72px); }
 .bar,.popup,.return { display:flex; padding:5px 9px; background:var(--paper); border-radius:32px; box-shadow:0 2px 18px #0002; border:1px solid var(--soft); }
-.formats { min-width:0; overflow-x:auto; scrollbar-width:none; touch-action:pan-x; }
+.tools { min-width:0; }
+.formats { display:flex; min-width:0; overflow-x:auto; scrollbar-width:none; touch-action:pan-x; }
 .bar button,.popup button { height:40px; min-width:48px; }
 .popup { position:absolute; right:0; bottom:calc(100% + 8px); white-space:nowrap; }
 .popup button { min-width:40px; padding:0 8px; border-radius:20px; }
@@ -632,7 +741,9 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
 .ghost { position: fixed; pointer-events: none; transform: translate(-50%,-135%); max-width: min(46vw,210px); overflow:hidden; white-space: nowrap; text-overflow: ellipsis; padding: 8px 16px; background: var(--soft); box-shadow: var(--shadow); border-radius: 10px; z-index: 5; }
 @media (max-width: 520px) {
   .dock { right:10px; }
-  .bar button { min-width:min(11vw,40px); }
+  .dock { gap:8px; }
+  .bar { padding:3px 4px; }
+  .bar button { min-width:min(10vw,40px); }
   .dock { max-width:calc(100% - 20px); }
   .popup button { padding:0 6px; min-width:36px; }
 }

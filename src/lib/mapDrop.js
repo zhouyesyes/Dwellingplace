@@ -10,11 +10,18 @@ export function mapTargets(canvas, source, scope, horizontal, stacked, scale) {
   const root = canvas.querySelector(".drawing > .branch");
   const moving = canvas.querySelector(`[data-node="${source.id}"]`)?.parentElement;
   const movingBox = moving && rect(moving);
-  for (const el of canvas.querySelectorAll(".topic")) {
+  const topics = [...canvas.querySelectorAll(".topic")];
+  const flat = root?.hasAttribute("data-end");
+  const bounds = flat ? new Map(topics.map(el => [Number(el.dataset.node),rect(el)])) : null;
+  for (const el of topics) {
     const id = Number(el.dataset.node);
     if (id >= source.id && id < source.end) continue;
     const branch = el.parentElement;
     const box = rect(el), group = rect(branch);
+    if (flat) {
+      const next = bounds.get(Number(branch.dataset.end));
+      group.bottom = next?.top ?? bounds.get(Number(topics.at(-1).dataset.node)).bottom;
+    }
     const column = horizontal && branch.parentElement.parentElement === root;
     const last = branch.lastElementChild.matches(".children") && branch.lastElementChild.lastElementChild;
     const childBox = last && rect(last.firstElementChild);
@@ -23,6 +30,14 @@ export function mapTargets(canvas, source, scope, horizontal, stacked, scale) {
       ? line(after ? group.right : group.left, box.top, true)
       : line(box.left, after ? group.bottom : group.top);
     const after = sibling(true);
+    if (flat) {
+      const start = box.left, step = parseFloat(getComputedStyle(branch).paddingLeft);
+      const depth = Number(branch.style.getPropertyValue("--level"));
+      const pad = depth ? step/depth : Math.min(23,Math.max(17,innerWidth*.04));
+      targets.push({id,element:el,box,child:line(start+(id<0?0:pad),group.bottom),
+        ...(id<0 ? {} : {before:sibling(false),after})});
+      continue;
+    }
     if (!column && id !== scope) {
       // 最后一个子树被提到上级时，末尾就在原子树开始处，无需拖过自己。
       if (stacked && moving && branch.contains(moving) && Math.abs(group.bottom-movingBox.bottom)<1) {

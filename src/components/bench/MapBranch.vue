@@ -1,6 +1,6 @@
 <script setup>
 import { inject } from "vue";
-const props = defineProps({ node: Object });
+const props = defineProps({ node: Object, level:Number });
 import MapIcon from "./MapIcon.vue";
 import { vMapText, markdown, render } from "../../lib/mapText.js";
 const { folded, keys, input, startDrag, toggle, save, paste, before, outline, editing, pick, selected, insert } = inject("map");
@@ -12,7 +12,7 @@ function finish(el) {
 </script>
 
 <template>
-  <div class="branch" :class="{ root: node.id === -1 }">
+  <div class="branch" :style="level>0 ? {'--level':level} : null" :data-end="outline ? node.end : null" :class="{ root: node.id === -1 }">
     <div class="topic" @click="!outline && editing!==node.id && pick(node)" :data-drag="!outline && editing!==node.id && node.id>=0 ? 'yes' : null"
       @pointerdown="!outline && editing!==node.id && node.id>=0 && !$event.target.closest('button') && startDrag($event,node)" :data-node="node.id" :class="{chosen:selected===node.id}">
       <button v-if="outline && node.id >= 0" class="handle" aria-label="拖动分支" @pointerdown.stop.prevent="startDrag($event,node)" @click="pick(node)"></button>
@@ -28,7 +28,7 @@ function finish(el) {
       <button v-if="outline && node.children.length" class="fold" :aria-label="folded.has(node.id) ? '展开' : '折叠'" @click="toggle(node)"><MapIcon name="fold" :style="{transform:folded.has(node.id)?'rotate(-90deg)':''}"/></button>
       <button v-if="!outline && selected===node.id" class="branch-add" aria-label="添加下级" @click.stop="insert(true)"><MapIcon name="plus"/></button>
     </div>
-    <div v-if="node.children.length && !folded.has(node.id)" class="children">
+    <div v-if="!outline && node.children.length && !folded.has(node.id)" class="children">
       <MapBranch v-for="child in node.children" :key="child.id" :node="child" />
     </div>
   </div>
@@ -78,11 +78,13 @@ function finish(el) {
 .down .children .children > .branch::after { top:0; left:-16px; }
 .down .children .children > .branch:last-child::after { height:29px; }
 .down .drawing > .branch > .children > .branch > .children { margin-left:0; }
-.outline .branch { display: block; padding: 0; }
-.outline .children { border-left: 1px solid var(--rail); padding: 0 0 0 clamp(4px,1vw,10px); margin-left: 12px; }
-.outline .root > .children { padding: 0; margin: 0; border: none; }
-.outline .children::before,.outline .branch::before,.outline .branch::after { display: none; }
-.outline .branch > .topic, .outline .root > .children > .branch > .topic { padding: 3px 0; background: transparent; color: inherit; align-items: flex-start; }
+.outline .branch { display:block; padding:0; }
+.outline .branch:not(.root) {
+  --step:clamp(17px, 4vw, 23px);
+  padding-left:calc(var(--level,0) * var(--step));
+  background:repeating-linear-gradient(to right,var(--rail) 0 1px,transparent 1px var(--step)) 12px 0 / calc(var(--level,0) * var(--step)) 100% no-repeat;
+}
+.outline .branch > .topic { padding: 3px 0; background: transparent; color: inherit; align-items: flex-start; }
 .outline .root > .topic { font-size: 23px; margin-bottom: 10px; }
 .outline .node-text { flex: 1; max-width: none; }
 .outline .topic:focus-within { outline: none; }

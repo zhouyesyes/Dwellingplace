@@ -33,20 +33,47 @@ export function selectText(el,a,b=a) {
   sel.removeAllRanges();
   sel.addRange(range);
 }
-export function render(el, value) {
-  const focused = document.activeElement === el;
-  const [a,b] = offsets(el);
+// 选区两侧由 splitText 保留，选区内只开关指定样式。
+export function toggleMark(el, mark) {
+  const range = window.getSelection().getRangeAt(0);
+  const part = range.cloneContents();
+  // cloneContents 不包含选区共同祖先上的样式。
+  let parent = range.commonAncestorContainer;
+  if (parent.nodeType === 3) parent = parent.parentElement;
+  while (parent && parent !== el) {
+    if (marks[parent.localName]) {
+      const wrapper = document.createElement(parent.localName);
+      wrapper.append(...part.childNodes);
+      part.append(wrapper);
+    }
+    parent = parent.parentElement;
+  }
+  const styled = [...part.querySelectorAll(tags[mark])];
+  const remove = styled.length && styled.map(node=>node.textContent).join("") === part.textContent;
+  for (const node of styled) node.replaceWith(...node.childNodes);
+  const text = markdown(part);
+  return remove ? text : mark + text + mark;
+}
+function fragments(value,depth = 0) {
+  if (depth >= 4) return [value];
   const nodes = [];
   let at = 0;
-  for (const m of value.matchAll(/(\*\*|~~|==|\*)(.+?)\1/g)) {
+  for (const m of value.matchAll(/(\*\*\*|\*\*|~~|==|\*)(.+?)\1/g)) {
     if (m.index > at) nodes.push(value.slice(at,m.index));
-    const tag = document.createElement(tags[m[1]]);
-    tag.textContent = m[2];
+    const both = m[1] === "***";
+    const tag = document.createElement(both ? "strong" : tags[m[1]]);
+    const inner = both ? tag.appendChild(document.createElement("em")) : tag;
+    inner.append(...fragments(m[2],depth+1));
     nodes.push(tag);
     at = m.index+m[0].length;
   }
   if (at < value.length) nodes.push(value.slice(at));
-  el.replaceChildren(...nodes);
+  return nodes;
+}
+export function render(el, value) {
+  const focused = document.activeElement === el;
+  const [a,b] = offsets(el);
+  el.replaceChildren(...fragments(value));
   if (focused) selectText(el,a,b);
 }
 export const vMapText = {
