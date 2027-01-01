@@ -1,0 +1,38 @@
+name: Qisuo deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: qisuo-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - name: 通知栖所服务器拉取最新 main
+        env:
+          TARGET: ${{ secrets.QISUO_HOST }}
+          HOST_KEY: ${{ secrets.QISUO_HOST_KEY }}
+          KEY: ${{ secrets.QISUO_TRIGGER_KEY }}
+          PORT: ${{ vars.QISUO_PORT || '22' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEY" && "$GITHUB_EVENT_NAME" == push ]]; then
+            echo "::warning::尚未配置栖所 SSH 授权，旧更新方式不变"
+            exit 0
+          fi
+          umask 077
+          [[ "$TARGET" =~ ^[0-9.]+$ && "$PORT" =~ ^[0-9]+$ && "$HOST_KEY" == 'ssh-ed25519 '* && -n "$KEY" ]]
+          d=$(mktemp -d)
+          trap 'rm -rf -- "$d"' EXIT
+          printf '%s\n' "$KEY" > "$d/key"
+          printf 'qisuo-seoul %s\n' "$HOST_KEY" > "$d/hosts"
+          ssh -T -F /dev/null -i "$d/key" -p "$PORT" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o HostKeyAlias=qisuo-seoul -o HostKeyAlgorithms=ssh-ed25519 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/hosts" \
+            -o ConnectTimeout=20 -o ServerAliveInterval=30 "qisuo-trigger@$TARGET" deploy
