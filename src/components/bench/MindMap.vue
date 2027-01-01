@@ -169,7 +169,7 @@ function keys(e,n) {
 }
 
 // 在手柄上拖动整支；落在目标中间成为子项，上下边缘用来排序。
-let dragged = false, cancelDrag;
+let dragged = false, cancelDrag, suppressTap = false;
 function edgeSpeed(point, lo, hi) {
   const band = Math.min(64, (hi-lo)/4);
   const distance = Math.min(point-lo, hi-point);
@@ -187,7 +187,7 @@ function startDrag(e,n) {
   handle.setPointerCapture(e.pointerId);
   handle.addEventListener("contextmenu", ev => ev.preventDefault(), options);
 
-  let targets, parentHint;
+  let targets, parentHint, moved = false;
   function target() {
     const r = el.getBoundingClientRect();
     const d = chooseDrop(targets, x-r.left+el.scrollLeft, y-r.top+el.scrollTop);
@@ -202,13 +202,13 @@ function startDrag(e,n) {
     const vy = edgeSpeed(y,r.top,r.bottom);
     const dt = last ? Math.min(40,now-last)/1000 : 1/60;
     last = now;
-    if (vx || vy) {
+    if (moved && (vx || vy)) {
       const left = el.scrollLeft, top = el.scrollTop;
       const step = v => v ? Math.sign(v)*Math.max(1,Math.abs(v)*dt) : 0;
       el.scrollBy(step(vx),step(vy));
       if (left !== el.scrollLeft || top !== el.scrollTop) raf = requestAnimationFrame(tick);
     }
-    const d = target();
+    const d = moved ? target() : null;
     // 父项的末尾可能在屏外，同时标明它接收子项。
     const parent = d?.position === "child" ? d.element : null;
     if (parent !== parentHint) {
@@ -217,23 +217,32 @@ function startDrag(e,n) {
       parentHint = parent;
     }
     drop.value = d;
+    if (d?.line.stem && Math.abs(y-r.top-d.top) < 85) {
+      ghost.value.y = r.top+d.top-10;
+      ghost.value.x = Math.min(innerWidth-36,d.left+74);
+    }
   }
   function begin() {
     clearTimeout(hold);
     targets ??= mapTargets(el,n,scope.value,down.value && !props.outline,
       down.value || props.outline,props.outline ? 1 : zoom.value);
+    if (!dragged) {
+      suppressTap = true;
+      if (!props.outline) window.getSelection()?.removeAllRanges();
+      selected.value = null;
+    }
     dragged = true;
     ghost.value = { x:Math.max(36,Math.min(innerWidth-36,x)), y, label:n.label || "空分支" };
     if (!raf) { last = 0; raf = requestAnimationFrame(tick); }
   }
-  const hold = setTimeout(begin, 300);
+  const hold = setTimeout(begin, 380);
   function finish(commitDrop = false) {
     clearTimeout(hold);
     cancelAnimationFrame(raf);
     events.abort();
     parentHint?.classList.remove("accept-child");
     cancelDrag = null;
-    const d = commitDrop && dragged && target();
+    const d = commitDrop && dragged && moved && target();
     if (dragged) selected.value = null;
     drop.value = ghost.value = null;
     if (handle.hasPointerCapture(e.pointerId)) handle.releasePointerCapture(e.pointerId);
@@ -245,7 +254,17 @@ function startDrag(e,n) {
     if (p.pointerId !== e.pointerId) return;
     x = p.clientX;
     y = p.clientY;
-    if (dragged || Math.hypot(x-e.clientX,y-e.clientY)>=5) begin();
+    const distance = Math.hypot(x-e.clientX,y-e.clientY);
+    if (!dragged && distance < 8) return;
+    if (!dragged && !props.outline) {
+      // 长按前一旦开始滑动，本次手势只能平移，停下来也不再启动拖动。
+      suppressTap = true;
+      selected.value = null;
+      finish();
+      return;
+    }
+    moved = true;
+    begin();
   }, options);
   window.addEventListener("pointerup", p => {
     if (p.pointerId !== e.pointerId) return;
@@ -258,6 +277,11 @@ function startDrag(e,n) {
   }, options);
   window.addEventListener("blur", cancelDrag, { signal:events.signal });
 }
+function guardTap(e) {
+  if (!suppressTap || !e.detail) return;
+  e.preventDefault();
+  e.stopPropagation();
+}
 function canvasDown(e) {
   panel.value = "";
   if (!e.isPrimary || e.button || e.target.closest("button")) return;
@@ -267,9 +291,10 @@ function canvasDown(e) {
   }
   const el = canvas.value;
   const topic = e.target.closest(".topic");
-  if (topic?.matches("[data-drag]") || topic?.contains(document.activeElement)) return;
+  if (topic?.contains(document.activeElement)) return;
   if (!topic && !pinch) {
     if (el.contains(document.activeElement)) document.activeElement.blur();
+    window.getSelection()?.removeAllRanges();
     selected.value = null;
     editing.value = null;
     active.value = scope.value;
@@ -278,7 +303,7 @@ function canvasDown(e) {
   if (e.pointerType === "touch") return;
   const x = el.scrollLeft, y = el.scrollTop;
   el.onpointermove = p => {
-    if (p.pointerId !== e.pointerId || !p.buttons) return;
+    if (p.pointerId !== e.pointerId || !p.buttons || cancelDrag) return;
     const dx = e.clientX-p.clientX, dy = e.clientY-p.clientY;
     if (!el.hasPointerCapture(e.pointerId)) {
       if (Math.hypot(dx,dy) < 5) return;
@@ -324,7 +349,7 @@ function finishGesture() {
   pinch = null;
 }
 function gesture(e) {
-  if (cancelDrag && e.touches.length === 1 && e.type === "touchmove" && e.cancelable) e.preventDefault();
+  if (ghost.value && e.touches.length === 1 && e.type === "touchmove" && e.cancelable) e.preventDefault();
   if (props.outline || e.touches.length !== 2) return finishGesture();
   if (e.cancelable) e.preventDefault();
   const [a,b] = e.touches;
@@ -357,12 +382,19 @@ const height = ref(0);
 const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const accessory = ref(false);
+let restingHeight = 0, restingWidth = 0;
 function fit() {
   if (!canvas.value) return;
   const vv = window.visualViewport;
   // iOS 的上一项/下一项/完成浮条仍在可视区内。仅软键盘收窄视口时避让。
   const visible = vv ? vv.height * vv.scale : innerHeight;
-  accessory.value = appleTouch && innerHeight - visible > 100;
+  // 有些独立网页模式下 innerHeight 也随键盘缩小，保留同宽时的完整高度。
+  if (restingWidth !== innerWidth) {
+    restingWidth = innerWidth;
+    restingHeight = innerHeight;
+  }
+  if (editing.value === null) restingHeight = Math.max(restingHeight,innerHeight);
+  accessory.value = appleTouch && Math.max(restingHeight,innerHeight) - visible > 100;
   const bottom = vv ? vv.height + vv.offsetTop : innerHeight;
   height.value = Math.max(110,bottom - canvas.value.getBoundingClientRect().top);
   const field = document.activeElement;
@@ -440,7 +472,7 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
 
 <template>
   <section class="editor" :class="{ outline, down:down && !outline, accessory:accessory && editing!==null }" :style="{height:height+'px'}">
-    <div class="canvas" :class="{ dragging:ghost }" ref="canvas" @touchstart="gesture" @touchmove="gesture" @touchend="gesture" @touchcancel="gesture" @scroll="cancelDrag || (selected=null)" @pointerdown="canvasDown">
+    <div class="canvas" :class="{ dragging:ghost }" ref="canvas" @touchstart="gesture" @touchmove="gesture" @touchend="gesture" @touchcancel="gesture" @scroll="cancelDrag || (selected=null)" @pointerdown.capture="suppressTap=false" @click.capture="guardTap" @pointerdown="canvasDown">
       <div class="stage" ref="stage">
         <div class="drawing" ref="drawing">
           <MapBranch :node="get(scope) || tree.root" />
@@ -448,6 +480,10 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
       </div>
     </div>
     <div v-if="drop" class="drop-guide">
+      <div v-if="drop.line.stem" class="insert-stem" :style="{
+        left:drop.left-drop.line.inset+'px', bottom:'calc(100% - '+drop.top+'px)',
+        height:drop.line.stem+'px', width:drop.line.inset+2+'px'
+      }"></div>
       <div class="insert-line" :class="{vertical:drop.line.vertical}" :style="{left:drop.left+'px',top:drop.top+'px'}"></div>
     </div>
     <div v-if="ghost" class="ghost" :style="{left:ghost.x+'px',top:ghost.y+'px'}">{{ ghost.label }}</div>
@@ -506,9 +542,10 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
 :root[data-theme="dark"] .editor {
   --paper: #1d1d20; --fg: #dedee1; --soft: #333438; --rail: #424348; --muted: #92949e; --focus: #92b5eb;
 }
-.editor.accessory { --dock: 72px; }
-.accessory .canvas { scroll-padding-bottom: 140px; }
-.accessory.outline .drawing { padding-bottom: 150px; }
+/* iOS 浮条和候选区可能都算在可视区里，给工具栏和光标一起留位。 */
+.editor.accessory { --dock: min(128px, max(72px, 100% - 100px)); }
+.accessory .canvas { scroll-padding-bottom: calc(var(--dock) + 68px); }
+.accessory.outline .drawing { padding-bottom: 206px; }
 .canvas { height: 100%; overflow: auto; overscroll-behavior: contain; scroll-padding: 26px 14px 96px; cursor: grab; }
 .editor:not(.outline) .canvas { touch-action: pan-x pan-y; overflow-anchor: none; scroll-behavior: auto; }
 .stage { position:relative; overflow:clip; }
@@ -535,6 +572,7 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
 .dragging :deep(.accept-child) { outline:2px dashed var(--focus); outline-offset:2px; }
 .dragging :deep(.branch-add) { visibility:hidden; }
 .drop-guide { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:4; }
+.insert-stem { position:absolute; border-left:2px dashed var(--focus); border-bottom:2px dashed var(--focus); transform:translateY(2px); }
 .insert-line { position:absolute; width:88px; border-top:2px dashed var(--focus); }
 .insert-line.vertical { width:0; height:54px; border-top:0; border-left:2px dashed var(--focus); }
 .insert-line::before { content:""; position:absolute; width:7px; height:7px; border-radius:50%; background:var(--focus); transform:translate(-50%,-50%); }

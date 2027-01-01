@@ -52,3 +52,16 @@ test("横向首层的列间空隙给出竖向插入线", () => {
   assert.equal(chooseDrop([target],140,34).position,"child");
   assert.equal(chooseDrop([target],185,34).line,target.after);
 });
+
+test("末项从同级竖线接出，可将最后一支连同子树提升一级", () => {
+  const t = parseOutline("章节\n  礼仪\n    正文\n    内隐特征\n      人格","根");
+  const after = {left:140,top:500,inset:16,stem:400,tail:true};
+  const targets = [{id:1, box:{left:140,top:80,right:200,bottom:120}, after}];
+  for (const [x,y] of [[124,300],[142,533]]) {
+    const d = chooseDrop(targets,x,y);
+    assert.equal(d.line,after);
+    const result = relocate(t,t.nodes[4],t.nodes[d.id+1],d.position);
+    assert.deepEqual(result.lines,["章节","  礼仪","    正文","  内隐特征","    人格"]);
+  }
+  assert.equal(chooseDrop(targets,124,600),null);
+});

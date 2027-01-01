@@ -13,8 +13,8 @@ function finish(el) {
 
 <template>
   <div class="branch" :class="{ root: node.id === -1 }">
-    <div class="topic" @click="!outline && editing!==node.id && pick(node)" :data-drag="!outline && selected===node.id && node.id>=0 ? 'yes' : null"
-      @pointerdown="!outline && selected===node.id && node.id>=0 && !$event.target.closest('button') && startDrag($event,node)" :data-node="node.id" :class="{chosen:selected===node.id}">
+    <div class="topic" @click="!outline && editing!==node.id && pick(node)" :data-drag="!outline && editing!==node.id && node.id>=0 ? 'yes' : null"
+      @pointerdown="!outline && editing!==node.id && node.id>=0 && !$event.target.closest('button') && startDrag($event,node)" :data-node="node.id" :class="{chosen:selected===node.id}">
       <button v-if="outline && node.id >= 0" class="handle" aria-label="拖动分支" @pointerdown.stop.prevent="startDrag($event,node)" @click="pick(node)"></button>
       <div class="node-text" role="textbox" v-map-text="node.label" :contenteditable="outline || editing===node.id"
         :aria-label="node.id < 0 ? '中心主题' : '分支 ' + (node.id+1)"
@@ -42,14 +42,14 @@ function finish(el) {
 .root > .children > .branch > .topic { background: var(--soft); }
 .topic:focus-within { outline: 1.5px solid var(--focus); outline-offset: 2px; }
 .node-text { min-width: 1em; max-width: min(420px,65vw); white-space: pre-wrap; overflow-wrap: anywhere; outline: none; }
-.node-text[contenteditable=false] { cursor: grab; user-select: none; -webkit-user-select: none; }
+.node-text[contenteditable=false] { -webkit-touch-callout:none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .node-text:empty::before { content: attr(data-placeholder); opacity: .5; }
 .node-text :deep(mark) { background: #f4dc86; color: #30270d; border-radius: 3px; }
 .topic.chosen { outline: 2px solid var(--rail); z-index: 2; }
 .topic button.branch-add { position:absolute; left:calc(100% + 5px); top:calc(50% - 13px); width:26px; height:26px; border-radius:50%; color:var(--paper); background:var(--fg); }
 .down .drawing > .branch > .topic button.branch-add { left:calc(50% - 13px); top:calc(100% + 5px); }
 .branch .topic .handle,.branch .topic .fold { width: 24px; height: 28px; flex: none; color: var(--muted); }
-.topic[data-drag] { -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; }
+.topic[data-drag] { -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; cursor:grab; }
 .topic .handle::before { content:""; width:5px; height:5px; border-radius:50%; background:currentColor; }
 .branch .topic .handle { height:1.65em; font-size:16px; }
 .topic .handle { touch-action: none; cursor: grab; user-select: none; -webkit-touch-callout: none; font-size: 20px; }

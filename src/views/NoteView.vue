@@ -138,6 +138,7 @@ async function remove() {
 
 <style scoped>
 .page.mapped { max-width: none; padding: var(--safe-top) 0 0; background: var(--card); }
+.mapped .top, .mapped .crumb { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
 .mapped .top { margin: 0; padding: 5px 14px; height: 54px; }
 .mapped .tips { padding: 12px 20px 90px; }
 .top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }

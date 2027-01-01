@@ -8,6 +8,8 @@ export function mapTargets(canvas, source, scope, horizontal, stacked, scale) {
   }
   const targets = [];
   const root = canvas.querySelector(".drawing > .branch");
+  const moving = canvas.querySelector(`[data-node="${source.id}"]`)?.parentElement;
+  const movingBox = moving && rect(moving);
   for (const el of canvas.querySelectorAll(".topic")) {
     const id = Number(el.dataset.node);
     if (id >= source.id && id < source.end) continue;
@@ -20,6 +22,17 @@ export function mapTargets(canvas, source, scope, horizontal, stacked, scale) {
     const sibling = after => column
       ? line(after ? group.right : group.left, box.top, true)
       : line(box.left, after ? group.bottom : group.top);
+    const after = sibling(true);
+    if (!column && id !== scope) {
+      // 最后一个子树被提到上级时，末尾就在原子树开始处，无需拖过自己。
+      if (stacked && moving && branch.contains(moving) && Math.abs(group.bottom-movingBox.bottom)<1) {
+        after.top = movingBox.top;
+      }
+      const anchor = horizontal ? box.top+19*scale : (box.top+box.bottom)/2;
+      after.inset = (horizontal ? 16 : 20)*scale;
+      after.stem = Math.max(0,after.top-anchor);
+      after.tail = !branch.nextElementSibling || branch.nextElementSibling === moving;
+    }
     let child;
     if (horizontal && id === scope) {
       child = line(last ? rect(last).right : box.left, childBox ? childBox.top : box.bottom+12, true);
@@ -28,7 +41,7 @@ export function mapTargets(canvas, source, scope, horizontal, stacked, scale) {
     } else {
       child = line(childBox ? childBox.left : box.right+40*scale, childBox ? group.bottom : (box.top+box.bottom)/2);
     }
-    targets.push({ id, element:el, box, column, child, ...(id === scope ? {} : {before:sibling(false), after:sibling(true)}) });
+    targets.push({ id, element:el, box, column, child, ...(id === scope ? {} : {before:sibling(false), after}) });
   }
   return targets;
 }
@@ -36,6 +49,19 @@ export function mapTargets(canvas, source, scope, horizontal, stacked, scale) {
 // 文字中部作为父节点。空隙处按各层插入线的起点选层，向左可退到上级。
 export function chooseDrop(targets,x,y) {
   let best = null, score = 32;
+  // 末项下方即使没有下一条，也能从左侧同级连线拖入。优先匹配最近的竖线。
+  let tail = null, nearest = Infinity;
+  for (const t of targets) {
+    const line = t.after;
+    if (!line?.tail || !line.stem) continue;
+    const distance = Math.abs(x-(line.left-line.inset));
+    const atEnd = y >= line.top && x >= line.left-line.inset && x <= line.left+line.inset*.75;
+    if ((!atEnd && distance > Math.min(14,line.inset*.85)) || distance >= nearest) continue;
+    if (y < line.top-line.stem || y > line.top+48) continue;
+    nearest = distance;
+    tail = {id:t.id,element:t.element,position:"after",line};
+  }
+  if (tail) return tail;
   for (const t of targets) {
     const b = t.box;
     if (x >= b.left && x <= b.right && y >= b.top && y <= b.bottom) {
@@ -50,7 +76,7 @@ export function chooseDrop(targets,x,y) {
       const along = line.vertical ? y-line.top : x-line.left;
       const span = line.vertical ? 56 : Math.max(76,b.right-b.left);
       if (Math.abs(across)>30 || along < -22 || along > span+22) continue;
-      const distance = Math.abs(across) + (along < 0 ? -along : Math.min(16,along*.22));
+      const distance = Math.abs(across) + (position === "child" ? 0.5 : 0) + (along < 0 ? -along : Math.min(16,along*.22));
       if (distance < score) {
         score = distance;
         best = {id:t.id,element:t.element,position,line};
