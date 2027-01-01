@@ -382,7 +382,23 @@ const height = ref(0);
 const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const accessory = ref(false);
+const topFallback = computed(() => editing.value !== null && /iPhone|iPod/.test(navigator.userAgent) && !accessory.value);
+const visibleTop = ref(0);
 let restingHeight = 0, restingWidth = 0;
+function syncField(event) {
+  const el = event.target.closest(".node-text[contenteditable=true]");
+  if (!el || document.activeElement !== el) return;
+  const id = Number(el.closest(".topic").dataset.node);
+  selected.value = null;
+  editing.value = active.value = id;
+}
+watch(editing, (id, previous, cleanup) => {
+  if (id === null) return;
+  fit();
+  // iOS 在焦点切换和键盘动画结束时可能没有派发 resize。
+  const timer = setTimeout(fit, 400);
+  cleanup(() => clearTimeout(timer));
+}, { flush:"post" });
 function fit() {
   if (!canvas.value) return;
   const vv = window.visualViewport;
@@ -396,7 +412,9 @@ function fit() {
   if (editing.value === null) restingHeight = Math.max(restingHeight,innerHeight);
   accessory.value = appleTouch && Math.max(restingHeight,innerHeight) - visible > 100;
   const bottom = vv ? vv.height + vv.offsetTop : innerHeight;
-  height.value = Math.max(110,bottom - canvas.value.getBoundingClientRect().top);
+  const top = canvas.value.getBoundingClientRect().top;
+  visibleTop.value = Math.max(0,(vv?.offsetTop || 0)-top);
+  height.value = Math.max(110,bottom-top);
   const field = document.activeElement;
   if (canvas.value.contains(field)) nextTick(() => {
     if (document.activeElement === field) field.scrollIntoView({block:"nearest",inline:"nearest"});
@@ -410,6 +428,7 @@ onMounted(() => {
   window.visualViewport?.addEventListener("resize",fit);
   window.visualViewport?.addEventListener("scroll",fit);
   window.addEventListener("resize",fit);
+  window.addEventListener("scroll",fit);
   nextTick(()=>center(-1));
   if (props.fresh) { focus(-1,0,props.title.length); }
 });
@@ -420,6 +439,7 @@ onBeforeUnmount(() => {
   window.visualViewport?.removeEventListener("resize",fit);
   window.visualViewport?.removeEventListener("scroll",fit);
   window.removeEventListener("resize",fit);
+  window.removeEventListener("scroll",fit);
 });
 function pick(n) {
   if (dragged) { dragged = false; return; }
@@ -471,8 +491,8 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
 </script>
 
 <template>
-  <section class="editor" :class="{ outline, down:down && !outline, accessory:accessory && editing!==null }" :style="{height:height+'px'}">
-    <div class="canvas" :class="{ dragging:ghost }" ref="canvas" @touchstart="gesture" @touchmove="gesture" @touchend="gesture" @touchcancel="gesture" @scroll="cancelDrag || (selected=null)" @pointerdown.capture="suppressTap=false" @click.capture="guardTap" @pointerdown="canvasDown">
+  <section class="editor" :class="{ outline, topFallback, down:down && !outline, accessory:accessory && editing!==null }" :style="{height:height+'px','--visible-top':visibleTop+'px'}">
+    <div class="canvas" :class="{ dragging:ghost }" ref="canvas" @focusin="syncField" @input="syncField" @click="syncField" @touchstart="gesture" @touchmove="gesture" @touchend="gesture" @touchcancel="gesture" @scroll="cancelDrag || (selected=null)" @pointerdown.capture="suppressTap=false" @click.capture="guardTap" @pointerdown="canvasDown">
       <div class="stage" ref="stage">
         <div class="drawing" ref="drawing">
           <MapBranch :node="get(scope) || tree.root" />
@@ -557,6 +577,12 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
 .editor :deep(button) { background: transparent; color: inherit; border: 0; padding: 0; font: inherit; display: grid; place-items: center; cursor: pointer; }
 .editor :deep(button:disabled) { opacity: .3; }
 .dock { display:flex; align-items:center; gap:8px; max-width:calc(100% - 32px); position:absolute; right:16px; bottom:var(--dock); }
+.editor .dock { z-index:5; }
+.topFallback .dock { top:calc(var(--visible-top) + 8px); bottom:auto; }
+.topFallback .popup { top:calc(100% + 8px); bottom:auto; }
+.topFallback .canvas { scroll-padding-top:calc(var(--visible-top) + 72px); }
+.topFallback.outline .drawing { padding-top:76px; }
+.editor.topFallback .return { top:calc(var(--visible-top) + 72px); }
 .bar,.popup,.return { display:flex; padding:5px 9px; background:var(--paper); border-radius:32px; box-shadow:0 2px 18px #0002; border:1px solid var(--soft); }
 .formats { min-width:0; overflow-x:auto; scrollbar-width:none; touch-action:pan-x; }
 .bar button,.popup button { height:40px; min-width:48px; }

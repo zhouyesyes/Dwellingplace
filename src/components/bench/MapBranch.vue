@@ -3,10 +3,10 @@ import { inject } from "vue";
 const props = defineProps({ node: Object });
 import MapIcon from "./MapIcon.vue";
 import { vMapText, markdown, render } from "../../lib/mapText.js";
-const { active, folded, keys, input, startDrag, toggle, save, paste, before, outline, editing, pick, selected, insert } = inject("map");
+const { folded, keys, input, startDrag, toggle, save, paste, before, outline, editing, pick, selected, insert } = inject("map");
 function finish(el) {
   render(el,markdown(el));
-  editing.value = null;
+  if (editing.value === props.node.id) editing.value = null;
   if (props.node.id < 0) save();
 }
 </script>
@@ -21,7 +21,7 @@ function finish(el) {
         :data-placeholder="node.id < 0 ? '标题' : '输入内容'"
 
 
-        @focus="active=node.id; editing=node.id; selected=null"
+
         @blur="finish($event.target)" @input="input($event,node)" @paste="paste($event,node)"
         @compositionstart="$event.target.composing=true" @compositionend="$event.target.composing=false; input($event,node)"
         @drop.prevent @keydown="keys($event,node)" @beforeinput="before($event,node)" />
