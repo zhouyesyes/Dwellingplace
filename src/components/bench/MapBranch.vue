@@ -3,7 +3,7 @@ import { inject } from "vue";
 const props = defineProps({ node: Object });
 import MapIcon from "./MapIcon.vue";
 import { vMapText, markdown, render } from "../../lib/mapText.js";
-const { active, folded, drop, keys, input, startDrag, toggle, save, paste, before, outline, editing, pick, selected, insert } = inject("map");
+const { active, folded, keys, input, startDrag, toggle, save, paste, before, outline, editing, pick, selected, insert } = inject("map");
 function finish(el) {
   render(el,markdown(el));
   editing.value = null;
@@ -14,7 +14,7 @@ function finish(el) {
 <template>
   <div class="branch" :class="{ root: node.id === -1 }">
     <div class="topic" @click="!outline && editing!==node.id && pick(node)" :data-drag="!outline && selected===node.id && node.id>=0 ? 'yes' : null"
-      @pointerdown="!outline && selected===node.id && node.id>=0 && !$event.target.closest('button') && startDrag($event,node)" :data-node="node.id" :class="[drop?.id === node.id ? drop.position : '',{chosen:selected===node.id}]">
+      @pointerdown="!outline && selected===node.id && node.id>=0 && !$event.target.closest('button') && startDrag($event,node)" :data-node="node.id" :class="{chosen:selected===node.id}">
       <button v-if="outline && node.id >= 0" class="handle" aria-label="拖动分支" @pointerdown.stop.prevent="startDrag($event,node)" @click="pick(node)"></button>
       <div class="node-text" role="textbox" v-map-text="node.label" :contenteditable="outline || editing===node.id"
         :aria-label="node.id < 0 ? '中心主题' : '分支 ' + (node.id+1)"
@@ -40,9 +40,7 @@ function finish(el) {
 .topic { display: flex; align-items: center; flex: none; border-radius: 10px; padding: 6px 9px; font-size: 16px; line-height: 1.65; cursor: text; }
 .root > .topic { background: var(--fg); color: var(--paper); font-weight: 600; padding: 8px 15px; }
 .root > .children > .branch > .topic { background: var(--soft); }
-.topic:focus-within,.topic.child { outline: 1.5px solid var(--focus); outline-offset: 2px; }
-.topic.before { box-shadow: 0 -3px var(--focus); }
-.topic.after { box-shadow: 0 3px var(--focus); }
+.topic:focus-within { outline: 1.5px solid var(--focus); outline-offset: 2px; }
 .node-text { min-width: 1em; max-width: min(420px,65vw); white-space: pre-wrap; overflow-wrap: anywhere; outline: none; }
 .node-text[contenteditable=false] { cursor: grab; user-select: none; -webkit-user-select: none; }
 .node-text:empty::before { content: attr(data-placeholder); opacity: .5; }
@@ -88,6 +86,5 @@ function finish(el) {
 .outline .root > .topic { font-size: 23px; margin-bottom: 10px; }
 .outline .node-text { flex: 1; max-width: none; }
 .outline .topic:focus-within { outline: none; }
-.outline .topic.child { background: var(--soft); }
 .outline .branch.root { width: 100%; }
 </style>

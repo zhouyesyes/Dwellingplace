@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { chooseDrop } from "../src/lib/mapDrop.js";
 import { parseOutline, relocate, markdownOutline } from "../src/lib/mapOutline.js";
 
 const tree = parseOutline("甲\n  乙\n    丙\n丁\n  戊","标题");
@@ -27,4 +28,27 @@ test("保留已有缩进、导出的空条目和 Markdown 标题层级", () => {
   assert.equal(markdownOutline(["- 甲", "  - ", "  - 乙", "- 丙"]), "甲\n  \n  乙\n丙");
   assert.equal(markdownOutline(["甲", "  - 乙", "丙", "\t丁"]), "甲\n  乙\n丙\n\t丁");
   assert.equal(markdownOutline(["## 甲", "- 乙", "### 丙", "- 丁", "## 戊"]), "甲\n  乙\n  丙\n    丁\n戊");
+});
+
+test("同一空隙按横向位置切换上下级，预览与整支移动结果一致", () => {
+  const t = parseOutline("甲\n  一\n乙\n丙\n  二","根");
+  const targets = [
+    { id:0, box:{left:10,right:80,top:0,bottom:30}, after:{left:10,top:80}, child:{left:42,top:80} },
+    { id:1, box:{left:42,right:100,top:40,bottom:80}, after:{left:42,top:80} }
+  ];
+  for (const x of [10,42]) {
+    const d = chooseDrop(targets,x+3,84);
+    assert.equal(d.line.left,x);
+    const moved = relocate(t,t.nodes[4],t.nodes[d.id+1],d.position);
+    assert.deepEqual(moved.lines,x===10 ? ["甲","  一","丙","  二","乙"] : ["甲","  一","  丙","    二","乙"]);
+  }
+  assert.equal(chooseDrop(targets,200,200),null);
+});
+
+test("横向首层的列间空隙给出竖向插入线", () => {
+  const target = { id:4, column:true, box:{left:100,right:180,top:10,bottom:50},
+    before:{left:90,top:10,vertical:true}, after:{left:190,top:10,vertical:true}, child:{left:132,top:70} };
+  assert.equal(chooseDrop([target],92,34).line,target.before);
+  assert.equal(chooseDrop([target],140,34).position,"child");
+  assert.equal(chooseDrop([target],185,34).line,target.after);
 });

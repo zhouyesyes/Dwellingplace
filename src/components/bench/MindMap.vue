@@ -1,6 +1,7 @@
 <script setup>
 import { toRef, computed, ref, nextTick, provide, watch, onMounted, onBeforeUnmount } from "vue";
 import { parseOutline, relocate, childDepth } from "../../lib/mapOutline.js";
+import { mapTargets, chooseDrop } from "../../lib/mapDrop.js";
 import MapBranch from "./MapBranch.vue";
 
 import MapIcon from "./MapIcon.vue";
@@ -184,16 +185,14 @@ function startDrag(e,n) {
   const options = { capture:true, signal:events.signal };
   let x = e.clientX, y = e.clientY, raf = 0, last = 0;
   handle.setPointerCapture(e.pointerId);
+  handle.addEventListener("contextmenu", ev => ev.preventDefault(), options);
 
+  let targets, parentHint;
   function target() {
-    const hit = document.elementFromPoint(x,y)?.closest(".topic");
-    if (!hit || !el.contains(hit)) return null;
-    const id = Number(hit.dataset.node);
-    if (id >= n.id && id < n.end) return null;
-    const r = hit.getBoundingClientRect();
-    const fraction = down.value && !props.outline && get(id)?.parent === scope.value
-      ? (x-r.left)/r.width : (y-r.top)/r.height;
-    return { id, position: id < 0 ? "child" : fraction < .3 ? "before" : fraction > .7 ? "after" : "child" };
+    const r = el.getBoundingClientRect();
+    const d = chooseDrop(targets, x-r.left+el.scrollLeft, y-r.top+el.scrollTop);
+    if (!d) return null;
+    return { ...d, left:d.line.left-el.scrollLeft, top:d.line.top-el.scrollTop };
   }
   // 手指在边缘停住时不会再有 pointermove，逐帧滚动并重新判断指下的落点。
   function tick(now) {
@@ -205,23 +204,34 @@ function startDrag(e,n) {
     last = now;
     if (vx || vy) {
       const left = el.scrollLeft, top = el.scrollTop;
-      el.scrollBy(vx*dt,vy*dt);
+      const step = v => v ? Math.sign(v)*Math.max(1,Math.abs(v)*dt) : 0;
+      el.scrollBy(step(vx),step(vy));
       if (left !== el.scrollLeft || top !== el.scrollTop) raf = requestAnimationFrame(tick);
     }
     const d = target();
-    if (drop.value?.id !== d?.id || drop.value?.position !== d?.position) drop.value = d;
+    // 父项的末尾可能在屏外，同时标明它接收子项。
+    const parent = d?.position === "child" ? d.element : null;
+    if (parent !== parentHint) {
+      parentHint?.classList.remove("accept-child");
+      parent?.classList.add("accept-child");
+      parentHint = parent;
+    }
+    drop.value = d;
   }
   function begin() {
     clearTimeout(hold);
+    targets ??= mapTargets(el,n,scope.value,down.value && !props.outline,
+      down.value || props.outline,props.outline ? 1 : zoom.value);
     dragged = true;
-    ghost.value = { x, y, right:x > innerWidth/2, label:n.label || "空分支" };
-    if (!raf) raf = requestAnimationFrame(tick);
+    ghost.value = { x:Math.max(36,Math.min(innerWidth-36,x)), y, label:n.label || "空分支" };
+    if (!raf) { last = 0; raf = requestAnimationFrame(tick); }
   }
   const hold = setTimeout(begin, 300);
   function finish(commitDrop = false) {
     clearTimeout(hold);
     cancelAnimationFrame(raf);
     events.abort();
+    parentHint?.classList.remove("accept-child");
     cancelDrag = null;
     const d = commitDrop && dragged && target();
     if (dragged) selected.value = null;
@@ -314,6 +324,7 @@ function finishGesture() {
   pinch = null;
 }
 function gesture(e) {
+  if (cancelDrag && e.touches.length === 1 && e.type === "touchmove" && e.cancelable) e.preventDefault();
   if (props.outline || e.touches.length !== 2) return finishGesture();
   if (e.cancelable) e.preventDefault();
   const [a,b] = e.touches;
@@ -424,7 +435,7 @@ async function action(kind) {
   }
 }
 watch(()=>props.outline,()=>{ selected.value=null; scope.value=-1; });
-provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, active,folded,drop,keys,input,startDrag,toggle,save,paste,before });
+provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, active,folded,keys,input,startDrag,toggle,save,paste,before });
 </script>
 
 <template>
@@ -436,7 +447,10 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
         </div>
       </div>
     </div>
-    <div v-if="ghost" class="ghost" :class="{ right:ghost.right }" :style="{left:ghost.x+'px',top:ghost.y+'px'}">{{ ghost.label }}</div>
+    <div v-if="drop" class="drop-guide">
+      <div class="insert-line" :class="{vertical:drop.line.vertical}" :style="{left:drop.left+'px',top:drop.top+'px'}"></div>
+    </div>
+    <div v-if="ghost" class="ghost" :style="{left:ghost.x+'px',top:ghost.y+'px'}">{{ ghost.label }}</div>
     <button v-if="scope>=0" class="return" aria-label="返回完整导图" @click="enter(tree.root)"><MapIcon name="back"/></button>
     <div v-if="selected!==null && !ghost" class="context" :style="position" @pointerdown.prevent>
       <button v-if="current.children.length" @click="toggle(current); selected=null">{{folded.has(current.id)?'展开':'收缩'}}</button>
@@ -518,9 +532,13 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
 .context button+button { border-left:1px solid #8886; }
 .options button { display:block; width:100%; text-align:left; background:none; border:0; padding:16px; border-bottom:1px solid var(--line); }
 .options .danger { color:var(--danger); }
+.dragging :deep(.accept-child) { outline:2px dashed var(--focus); outline-offset:2px; }
 .dragging :deep(.branch-add) { visibility:hidden; }
-.ghost.right { transform: translate(-100%,-125%); }
-.ghost { position: fixed; pointer-events: none; transform: translate(0,-125%); max-width: min(46vw,210px); overflow:hidden; white-space: nowrap; text-overflow: ellipsis; padding: 8px 16px; background: var(--soft); box-shadow: var(--shadow); border-radius: 10px; z-index: 5; }
+.drop-guide { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:4; }
+.insert-line { position:absolute; width:88px; border-top:2px dashed var(--focus); }
+.insert-line.vertical { width:0; height:54px; border-top:0; border-left:2px dashed var(--focus); }
+.insert-line::before { content:""; position:absolute; width:7px; height:7px; border-radius:50%; background:var(--focus); transform:translate(-50%,-50%); }
+.ghost { position: fixed; pointer-events: none; transform: translate(-50%,-135%); max-width: min(46vw,210px); overflow:hidden; white-space: nowrap; text-overflow: ellipsis; padding: 8px 16px; background: var(--soft); box-shadow: var(--shadow); border-radius: 10px; z-index: 5; }
 @media (max-width: 520px) {
   .dock { right:10px; }
   .bar button { min-width:min(11vw,40px); }
