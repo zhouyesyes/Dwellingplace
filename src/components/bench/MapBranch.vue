@@ -51,7 +51,7 @@ function finish(el) {
 .topic button.branch-add { position:absolute; left:calc(100% + 5px); top:calc(50% - 13px); width:26px; height:26px; border-radius:50%; color:var(--paper); background:var(--fg); }
 .down .drawing > .branch > .topic button.branch-add { left:calc(50% - 13px); top:calc(100% + 5px); }
 .branch .topic .handle,.branch .topic .fold { width: 24px; height: 28px; flex: none; color: var(--muted); }
-.topic[data-drag] { touch-action:none; cursor:grab; }
+.topic[data-drag] { -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; }
 .topic .handle::before { content:""; width:5px; height:5px; border-radius:50%; background:currentColor; }
 .branch .topic .handle { height:1.65em; font-size:16px; }
 .topic .handle { touch-action: none; cursor: grab; user-select: none; -webkit-touch-callout: none; font-size: 20px; }

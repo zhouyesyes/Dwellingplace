@@ -168,37 +168,85 @@ function keys(e,n) {
 }
 
 // 在手柄上拖动整支；落在目标中间成为子项，上下边缘用来排序。
-let dragged = false, dragHandle = null;
+let dragged = false, cancelDrag;
+function edgeSpeed(point, lo, hi) {
+  const band = Math.min(64, (hi-lo)/4);
+  const distance = Math.min(point-lo, hi-point);
+  if (distance >= band) return 0;
+  const strength = 1 - Math.max(0,distance)/band;
+  return (point-lo < hi-point ? -1 : 1) * (90 + 810*strength*strength);
+}
 function startDrag(e,n) {
-  if (!e.isPrimary || e.button || pinch) return;
+  if (!e.isPrimary || e.button || pinch || cancelDrag) return;
   dragged = false;
-  const handle = dragHandle = e.currentTarget;
+  const handle = e.currentTarget, el = canvas.value;
+  const events = new AbortController();
+  const options = { capture:true, signal:events.signal };
+  let x = e.clientX, y = e.clientY, raf = 0, last = 0;
   handle.setPointerCapture(e.pointerId);
-  handle.onpointermove = p => {
-    if (!ghost.value && Math.hypot(p.clientX-e.clientX,p.clientY-e.clientY)<5) return;
-    dragged = true;
-    ghost.value = { x:p.clientX, y:p.clientY, label:n.label || "空分支" };
-    const bounds = canvas.value.getBoundingClientRect();
-    const step = (v,lo,hi) => v < lo+28 ? -12 : v > hi-28 ? 12 : 0;
-    canvas.value.scrollBy(step(p.clientX,bounds.left,bounds.right),step(p.clientY,bounds.top,bounds.bottom));
-    const hit = document.elementFromPoint(p.clientX,p.clientY)?.closest(".topic");
-    drop.value = null;
-    if (!hit || !canvas.value.contains(hit)) return;
+
+  function target() {
+    const hit = document.elementFromPoint(x,y)?.closest(".topic");
+    if (!hit || !el.contains(hit)) return null;
     const id = Number(hit.dataset.node);
-    if (id >= n.id && id < n.end) return;
+    if (id >= n.id && id < n.end) return null;
     const r = hit.getBoundingClientRect();
-    const y = down.value && !props.outline && get(id)?.parent === scope.value ? (p.clientX-r.left)/r.width : (p.clientY-r.top)/r.height;
-    drop.value = { id, position: id < 0 ? "child" : y < .3 ? "before" : y > .7 ? "after" : "child" };
-  };
-  handle.onpointerup = () => {
-    dragHandle = null;
-    const d = drop.value;
-    setTimeout(() => { dragged = false; }, 0);
+    const fraction = down.value && !props.outline && get(id)?.parent === scope.value
+      ? (x-r.left)/r.width : (y-r.top)/r.height;
+    return { id, position: id < 0 ? "child" : fraction < .3 ? "before" : fraction > .7 ? "after" : "child" };
+  }
+  // 手指在边缘停住时不会再有 pointermove，逐帧滚动并重新判断指下的落点。
+  function tick(now) {
+    raf = 0;
+    const r = el.getBoundingClientRect();
+    const vx = props.outline ? 0 : edgeSpeed(x,r.left,r.right);
+    const vy = edgeSpeed(y,r.top,r.bottom);
+    const dt = last ? Math.min(40,now-last)/1000 : 1/60;
+    last = now;
+    if (vx || vy) {
+      const left = el.scrollLeft, top = el.scrollTop;
+      el.scrollBy(vx*dt,vy*dt);
+      if (left !== el.scrollLeft || top !== el.scrollTop) raf = requestAnimationFrame(tick);
+    }
+    const d = target();
+    if (drop.value?.id !== d?.id || drop.value?.position !== d?.position) drop.value = d;
+  }
+  function begin() {
+    clearTimeout(hold);
+    dragged = true;
+    ghost.value = { x, y, right:x > innerWidth/2, label:n.label || "空分支" };
+    if (!raf) raf = requestAnimationFrame(tick);
+  }
+  const hold = setTimeout(begin, 300);
+  function finish(commitDrop = false) {
+    clearTimeout(hold);
+    cancelAnimationFrame(raf);
+    events.abort();
+    cancelDrag = null;
+    const d = commitDrop && dragged && target();
+    if (dragged) selected.value = null;
     drop.value = ghost.value = null;
-    handle.onpointermove = handle.onpointerup = null;
+    if (handle.hasPointerCapture(e.pointerId)) handle.releasePointerCapture(e.pointerId);
+    setTimeout(() => { dragged = false; }, 0);
     if (d && get(n.id)?.label === n.label) move(n,get(d.id),d.position);
-  };
-  handle.onpointercancel = () => { dragHandle = null; ghost.value = drop.value = null; dragged = false; handle.onpointermove = handle.onpointerup = null; };
+  }
+  cancelDrag = () => finish();
+  window.addEventListener("pointermove", p => {
+    if (p.pointerId !== e.pointerId) return;
+    x = p.clientX;
+    y = p.clientY;
+    if (dragged || Math.hypot(x-e.clientX,y-e.clientY)>=5) begin();
+  }, options);
+  window.addEventListener("pointerup", p => {
+    if (p.pointerId !== e.pointerId) return;
+    x = p.clientX;
+    y = p.clientY;
+    finish(true);
+  }, options);
+  window.addEventListener("pointercancel", p => {
+    if (p.pointerId === e.pointerId) finish();
+  }, options);
+  window.addEventListener("blur", cancelDrag, { signal:events.signal });
 }
 function canvasDown(e) {
   panel.value = "";
@@ -272,7 +320,7 @@ function gesture(e) {
   const distance = Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY));
   const x = (a.clientX+b.clientX)/2, y = (a.clientY+b.clientY)/2;
   if (!pinch) {
-    dragHandle?.onpointercancel?.();
+    cancelDrag?.();
     panel.value = "";
     selected.value = null;
     const r = drawing.value.getBoundingClientRect();
@@ -313,6 +361,7 @@ onMounted(() => {
   if (props.fresh) { focus(-1,0,props.title.length); }
 });
 onBeforeUnmount(() => {
+  cancelDrag?.();
   observer.disconnect();
   cancelAnimationFrame(frame);
   window.visualViewport?.removeEventListener("resize",fit);
@@ -370,16 +419,16 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
 
 <template>
   <section class="editor" :class="{ outline, down:down && !outline }" :style="{height:height+'px'}">
-    <div class="canvas" ref="canvas" @touchstart="gesture" @touchmove="gesture" @touchend="gesture" @touchcancel="gesture" @scroll="selected=null" @pointerdown="canvasDown">
+    <div class="canvas" :class="{ dragging:ghost }" ref="canvas" @touchstart="gesture" @touchmove="gesture" @touchend="gesture" @touchcancel="gesture" @scroll="cancelDrag || (selected=null)" @pointerdown="canvasDown">
       <div class="stage" ref="stage">
         <div class="drawing" ref="drawing">
           <MapBranch :node="get(scope) || tree.root" />
         </div>
       </div>
     </div>
-    <div v-if="ghost" class="ghost" :style="{left:ghost.x+'px',top:ghost.y+'px'}">{{ ghost.label }}</div>
+    <div v-if="ghost" class="ghost" :class="{ right:ghost.right }" :style="{left:ghost.x+'px',top:ghost.y+'px'}">{{ ghost.label }}</div>
     <button v-if="scope>=0" class="return" aria-label="返回完整导图" @click="enter(tree.root)"><MapIcon name="back"/></button>
-    <div v-if="selected!==null" class="context" :style="position" @pointerdown.prevent>
+    <div v-if="selected!==null && !ghost" class="context" :style="position" @pointerdown.prevent>
       <button v-if="current.children.length" @click="toggle(current); selected=null">{{folded.has(current.id)?'展开':'收缩'}}</button>
       <button v-if="current.id>=0 && scope!==current.id" @click="enter(current)">进入此主题</button>
       <button @click="focus(current.id)">编辑</button>
@@ -456,7 +505,9 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
 .context button+button { border-left:1px solid #8886; }
 .options button { display:block; width:100%; text-align:left; background:none; border:0; padding:16px; border-bottom:1px solid var(--line); }
 .options .danger { color:var(--danger); }
-.ghost { position: fixed; pointer-events: none; transform: translate(-20%,-125%); max-width: 210px; overflow:hidden; white-space: nowrap; text-overflow: ellipsis; padding: 8px 16px; background: var(--soft); box-shadow: var(--shadow); border-radius: 10px; z-index: 5; }
+.dragging :deep(.branch-add) { visibility:hidden; }
+.ghost.right { transform: translate(-100%,-125%); }
+.ghost { position: fixed; pointer-events: none; transform: translate(0,-125%); max-width: min(46vw,210px); overflow:hidden; white-space: nowrap; text-overflow: ellipsis; padding: 8px 16px; background: var(--soft); box-shadow: var(--shadow); border-radius: 10px; z-index: 5; }
 @media (max-width: 520px) {
   .dock { right:10px; }
   .bar button { min-width:min(11vw,40px); }
