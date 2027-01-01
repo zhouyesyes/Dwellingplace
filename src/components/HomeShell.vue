@@ -68,7 +68,7 @@ const settings = computed(() => [
   ["Switch conversation", () => emit("threads")],
 ]);
 const spaces = [
-  ["Library", "/books"], ["Workbench", "/bench"],
+  ["Library", "/books"],
   ["Letters", "/letters"], ["Mailbox", "/mail/" + MAIN],
   ["Co-writing settings", "/write"],
 ];
