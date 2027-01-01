@@ -27,7 +27,7 @@ function focus(id, start, end = start) {
   el.contentEditable = "true";
   el.focus({ preventScroll: true });
   selectText(el,start ?? el.textContent.length,end ?? el.textContent.length);
-  el.scrollIntoView({ inline: "nearest", block: "nearest" });
+  nextTick(revealCaret);
 }
 function write(lines) {
   empty.value = lines.length === 1 && !lines[0];
@@ -384,6 +384,24 @@ const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
 const accessory = ref(false);
 const topFallback = computed(() => editing.value !== null && /iPhone|iPod/.test(navigator.userAgent) && !accessory.value);
 const visibleTop = ref(0);
+const dock = ref(), viewportStyle = ref({});
+// 只滚动画布，不让浏览器把笔记页和工具栏一起推走。
+function revealCaret() {
+  const el = canvas.value, field = document.activeElement;
+  if (!el?.contains(field) || !dock.value || editing.value === null) return;
+  const selection = window.getSelection();
+  const range = selection?.rangeCount && field.contains(selection.focusNode)
+    ? selection.getRangeAt(0).cloneRange() : null;
+  range?.collapse(false);
+  const caret = range?.getBoundingClientRect();
+  const cursor = caret?.height ? caret : field.getBoundingClientRect();
+  const view = el.getBoundingClientRect(), bar = dock.value.getBoundingClientRect();
+  const top = (topFallback.value ? bar.bottom : Math.max(view.top,window.visualViewport?.offsetTop || 0)) + 12;
+  const bottom = (topFallback.value ? view.bottom : bar.top) - 12;
+  const dx = Math.min(0,cursor.left-view.left-12) || Math.max(0,cursor.right-view.right+12);
+  const dy = Math.min(0,cursor.top-top) || Math.max(0,cursor.bottom-bottom);
+  if (dx || dy) el.scrollBy(dx,dy);
+}
 let restingHeight = 0, restingWidth = 0;
 function syncField(event) {
   const el = event.target.closest(".node-text[contenteditable=true]");
@@ -411,14 +429,16 @@ function fit() {
   }
   if (editing.value === null) restingHeight = Math.max(restingHeight,innerHeight);
   accessory.value = appleTouch && Math.max(restingHeight,innerHeight) - visible > 100;
+  // 工具栏的坐标只依赖屏幕可视区，和页面滚动量、画布缩放无关。
+  viewportStyle.value = {
+    top:(vv?.offsetTop || 0)+"px", left:(vv?.offsetLeft || 0)+"px",
+    width:(vv?.width || innerWidth)+"px", height:(vv?.height || innerHeight)+"px"
+  };
   const bottom = vv ? vv.height + vv.offsetTop : innerHeight;
   const top = canvas.value.getBoundingClientRect().top;
   visibleTop.value = Math.max(0,(vv?.offsetTop || 0)-top);
   height.value = Math.max(110,bottom-top);
-  const field = document.activeElement;
-  if (canvas.value.contains(field)) nextTick(() => {
-    if (document.activeElement === field) field.scrollIntoView({block:"nearest",inline:"nearest"});
-  });
+  if (editing.value !== null) nextTick(revealCaret);
 }
 onMounted(() => {
   observer = new ResizeObserver(() => paintScale(pinch?.scale));
@@ -523,7 +543,10 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
         <button class="danger" @click="action('remove')">删除当前主题及下级主题</button>
       </div>
     </Sheet>
-    <div class="dock" @pointerdown.prevent>
+    <Teleport to="body" :disabled="editing===null">
+    <div class="editor dock-layer" :class="{ pinned:editing!==null, topFallback, accessory:accessory && editing!==null }"
+      :style="editing!==null ? viewportStyle : undefined">
+    <div ref="dock" class="dock" @pointerdown.prevent>
       <div v-if="panel" class="popup">
         <template v-if="panel==='layout'">
           <button aria-label="缩小" :disabled="zoom<=.25" @click="zoom=Math.max(.25,zoom-.25); nextTick(()=>center())"><MapIcon name="minus"/></button>
@@ -550,6 +573,8 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
         <button v-else aria-label="布局" @click="panel=panel==='layout'?'':'layout'"><MapIcon name="map"/></button>
       </div>
     </div>
+    </div>
+    </Teleport>
   </section>
 </template>
 
@@ -577,8 +602,10 @@ provide("map",{ outline:toRef(props,"outline"),editing,pick,selected,insert, act
 .editor :deep(button) { background: transparent; color: inherit; border: 0; padding: 0; font: inherit; display: grid; place-items: center; cursor: pointer; }
 .editor :deep(button:disabled) { opacity: .3; }
 .dock { display:flex; align-items:center; gap:8px; max-width:calc(100% - 32px); position:absolute; right:16px; bottom:var(--dock); }
-.editor .dock { z-index:5; }
-.topFallback .dock { top:calc(var(--visible-top) + 8px); bottom:auto; }
+.editor .dock { z-index:5; pointer-events:auto; }
+.editor.dock-layer { display:contents; }
+.editor.dock-layer.pinned { display:block; position:fixed; pointer-events:none; background:transparent; z-index:100; }
+.topFallback .dock { top:calc(var(--safe-top, 0px) + 62px); bottom:auto; }
 .topFallback .popup { top:calc(100% + 8px); bottom:auto; }
 .topFallback .canvas { scroll-padding-top:calc(var(--visible-top) + 72px); }
 .topFallback.outline .drawing { padding-top:76px; }
