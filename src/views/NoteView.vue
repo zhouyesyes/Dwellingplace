@@ -1,4 +1,5 @@
 <script setup>
+import { mapStats } from "../lib/mapText.js";
 import { exportFile } from "../lib/benchFiles.js";
 // 一篇笔记：纯文字，自动保存。点正文进入编辑。
 // 底下：ta们挂的小纸条（她点好才改）
@@ -57,6 +58,7 @@ const text = computed({
   get: () => note.value?.body ?? "",
   set: v => note.value && editNote(note.value, { body: v }),
 });
+const stats = computed(() => mapStats(text.value));
 async function startEdit(e) {
   if (e?.target?.closest?.("[data-tok]")) return;
   const sel = String(getSelection?.() || "");
@@ -125,6 +127,7 @@ async function remove() {
     </section>
 
     <Sheet :open="menu && !picking" :title="note.title" @close="menu = false">
+      <p v-if="menu && note.mindMap" class="map-stats">{{ stats.chars.toLocaleString("zh-CN") }} 字 · {{ stats.items.toLocaleString("zh-CN") }} 条</p>
       <div class="acts">
         <button class="act" @click="exportFile(note); menu=false"><Icon name="file" :size="20" />导出 Markdown</button>
         <button class="act" @click="exportFile(note, 'txt'); menu=false"><Icon name="file" :size="20" />导出 TXT</button>
@@ -137,6 +140,7 @@ async function remove() {
 </template>
 
 <style scoped>
+.map-stats { margin: -6px 4px 14px; color: var(--text-2); font-size: .85rem; font-variant-numeric: tabular-nums; }
 .page.mapped { max-width: none; padding: var(--safe-top) 0 0; background: var(--card); }
 .mapped .top, .mapped .crumb { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
 .mapped .top { margin: 0; padding: 5px 14px; height: 54px; }

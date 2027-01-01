@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mapStats } from "../src/lib/mapText.js";
 import { chooseDrop } from "../src/lib/mapDrop.js";
 import { parseOutline, relocate, markdownOutline } from "../src/lib/mapOutline.js";
 
@@ -64,4 +65,10 @@ test("末项从同级竖线接出，可将最后一支连同子树提升一级",
     assert.deepEqual(result.lines,["章节","  礼仪","    正文","  内隐特征","    人格"]);
   }
   assert.equal(chooseDrop(targets,124,600),null);
+});
+
+test("统计全部非空条目和可见文字，忽略缩进、空白与嵌套格式", () => {
+  assert.deepEqual(mapStats("甲\n  **乙==丙==**\n    ~~丁~~ 𠮷\n  \n"), { chars: 5, items: 3 });
+  assert.deepEqual(mapStats(""), { chars: 0, items: 0 });
+  assert.deepEqual(mapStats("字".repeat(70000)), { chars: 70000, items: 1 });
 });

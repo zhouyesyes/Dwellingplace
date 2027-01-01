@@ -54,11 +54,29 @@ export function toggleMark(el, mark) {
   const text = markdown(part);
   return remove ? text : mark + text + mark;
 }
+const inlineMarks = /(\*\*\*|\*\*|~~|==|\*)(.+?)\1/g;
+function plainText(value, depth = 0) {
+  if (depth >= 4) return value;
+  return value.replace(inlineMarks, (_, mark, text) => plainText(text, depth + 1));
+}
+
+// 从完整正文统计，折叠与否不影响结果。
+export function mapStats(body) {
+  let chars = 0, items = 0;
+  for (const line of body.split("\n")) {
+    const text = plainText(line).replace(/\s/g, "");
+    if (!text) continue;
+    items++;
+    chars += Array.from(text).length;
+  }
+  return { chars, items };
+}
+
 function fragments(value,depth = 0) {
   if (depth >= 4) return [value];
   const nodes = [];
   let at = 0;
-  for (const m of value.matchAll(/(\*\*\*|\*\*|~~|==|\*)(.+?)\1/g)) {
+  for (const m of value.matchAll(inlineMarks)) {
     if (m.index > at) nodes.push(value.slice(at,m.index));
     const both = m[1] === "***";
     const tag = document.createElement(both ? "strong" : tags[m[1]]);
