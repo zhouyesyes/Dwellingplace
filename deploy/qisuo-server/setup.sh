@@ -29,17 +29,75 @@ build_quiet() { # build_quiet 说明 docker-build 的参数…
   rc=$?
   set -e
   if [ "$rc" -eq 0 ]; then
-    grep -E '^#[0-9]+ \[' "$log" | sed -E 's/^#[0-9]+ //' | awk '!seen[$0]++' | cut -c1-90 | sed 's/^/  /'
+    grep -E '^#[0-9]+ \[' "$log" | sed -E 's/^#[0-9]+ //' | awk '!seen[$0]++' | cut -c1-90 | sed 's/^/  /' || true
     echo "  $what 构建成功 ✓"
     rm -f "$log"
   else
     say "$what 构建失败，下面是最后的报错（完整日志在 $log）："
     tail -n 60 "$log"
+    if (( AUTO )); then rm -f "$log"; fi
     exit 1
   fi
 }
 
 mkdir -p "$DIR/data"; chmod 700 "$DIR/data"; cd "$DIR"
+AUTO=0
+if [[ ${1:-} == --enable-auto ]]; then
+  need systemctl; need flock; need git
+  [[ -f settings.env && -n ${BASH_SOURCE[0]} ]] || { echo "请先用原安装账号完成安装"; exit 1; }
+  admin=()
+  if (( EUID != 0 )); then
+    admin=(sudo)
+    [[ -z $SUDO ]] || { echo "当前账号没有直接运行 Docker 的权限，无法后台更新"; exit 1; }
+  fi
+  [[ -f ${BASH_SOURCE[0]} ]] || { echo "请先下载脚本再执行"; exit 1; }
+  install -m 700 "${BASH_SOURCE[0]}" update.sh.new
+  bash -n update.sh.new
+  mv update.sh.new update.sh
+  "${admin[@]}" tee /etc/systemd/system/qisuo-update.service >/dev/null <<UNIT
+[Unit]
+Description=Update Qisuo from main
+After=docker.service network-online.target
+[Service]
+Type=oneshot
+User=$(id -un)
+Environment="HOME=$HOME"
+ExecStart=/bin/bash "$DIR/update.sh" --auto
+TimeoutStartSec=45min
+UMask=0077
+UNIT
+  "${admin[@]}" tee /etc/systemd/system/qisuo-update.timer >/dev/null <<'UNIT'
+[Unit]
+Description=Check Qisuo every five minutes
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=5min
+AccuracySec=15s
+[Install]
+WantedBy=timers.target
+UNIT
+  "${admin[@]}" systemctl daemon-reload
+  "${admin[@]}" systemctl enable --now qisuo-update.timer
+  "${admin[@]}" systemctl start --no-block qisuo-update.service
+  echo "已启用自动更新。查看日志：journalctl -u qisuo-update -n 30"
+  exit
+fi
+if command -v flock >/dev/null; then
+  exec 9>.update.lock
+  flock -n 9 || { echo "已有更新在运行"; exit 1; }
+fi
+if [[ ${1:-} == --auto ]]; then
+  AUTO=1
+  [[ -s settings.env ]] || exit 1
+  need flock
+  REV=$(GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code "$REPO" refs/heads/main | cut -f1)
+  [[ $REV =~ ^[0-9a-f]{40}$ ]] || exit 1
+  [[ $(docker inspect -f '{{.State.Running}}' qisuo-server) == true ]] || exit 1
+  if [[ -f .deployed && $(<.deployed) == "$REV" ]]; then exit 0; fi
+  say "更新到 $REV"
+else
+  rm -f .deployed
+fi
 if [ -f settings.env ]; then
   # shellcheck disable=SC1091
   . ./settings.env
@@ -55,6 +113,9 @@ else
   chmod 600 settings.env
 fi
 
+if (( AUTO )); then
+  : "${CHROME:?}" "${CLAUDE:?}"
+else
 # 他的浏览器：第一次问一下装不装（以后不再问；想改就编辑 settings.env 里的 CHROME=y / n）
 if [ -z "${CHROME:-}" ]; then
   ask CHROME "要给他装一个浏览器吗？能打开网页、看网页里的图（大约多占 500MB 内存）y / n" "y"
@@ -69,26 +130,26 @@ if [ -z "${CLAUDE:-}" ]; then
 fi
 # 工作间已经拆掉了：settings.env 里以前记的工作间设置也清掉
 sed -i -E '/^(CODEX|CODEX_KEY|CODEX_GITHUB|GATE_ALLOW)=/d' settings.env
+fi
 BRIDGE_REF="8db89c1a3c516a8ae7ddeb7adb070c98caafe3f2" # chrome-mcp-bridge 2.4.1
 $SUDO docker network create qisuo-net >/dev/null 2>&1 || true
 
 cat > Dockerfile <<'DOCKER'
-# 构建顺序按「多久变一次」排：最不爱变的放前面，这样重跑安装时前面的层直接用缓存
-# 第一段：只装依赖。依赖清单（package-lock.json）没变，这一段就整段用缓存，不用再 npm ci
-FROM node:24.22.3-bookworm-slim AS deps
+# 两个镜像共用同一份源码，依赖仅在清单变化时重装。
+FROM node:24.22.3-bookworm-slim AS source
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 ARG REPO
-ARG LOCKHASH=0
-RUN echo "依赖指纹 $LOCKHASH" && git clone --depth 1 "$REPO" /clone && mkdir /deps && cp /clone/package.json /clone/package-lock.json /deps/ \
- && cd /deps && npm ci --no-audit --no-fund && rm -rf /clone /root/.npm
-
-# 第二段：拉最新代码、构建网页（每次都重做，只有这一步是必须的）
-FROM node:24.22.3-bookworm-slim AS build
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
-ARG REPO
-ARG CACHEBUST=1
-RUN echo "$CACHEBUST" >/dev/null && git clone --depth 1 "$REPO" /src
+ARG CACHEBUST
+ARG REF
 WORKDIR /src
+RUN echo "$CACHEBUST" && git init && git fetch --depth 1 "$REPO" "$REF" && git checkout FETCH_HEAD
+
+FROM node:24.22.3-bookworm-slim AS deps
+WORKDIR /deps
+COPY --from=source /src/package.json /src/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+FROM source AS build
 COPY --from=deps /deps/node_modules /src/node_modules
 RUN npm run build
 
@@ -119,19 +180,20 @@ RUN chmod +x /app/qisuo-git.mjs && mkdir -p /app/codex-bin && ln -s /app/qisuo-g
 COPY --from=build /src/dist /app/dist
 DOCKER
 
-# 依赖清单的指纹：没变就让 npm ci 那一层吃缓存（取不到就用当前时间，等于不用缓存，照样能装）
-RAW_MAIN="https://raw.githubusercontent.com/zhouyesyes/Dwellingplace/main"
-LOCKHASH=$( { curl -fsSL -m 20 "$RAW_MAIN/package-lock.json" && curl -fsSL -m 20 "$RAW_MAIN/package.json"; } | sha256sum | cut -c1-16 ) || LOCKHASH=""
-[ -n "$LOCKHASH" ] && [ "$LOCKHASH" != "e3b0c44298fc1c14" ] || LOCKHASH="$(date +%s)"
-
-say "下载最新的栖所并构建（第一次要几分钟）…"
-BUILD_REV="$(date +%s)"
-build_quiet "栖所" --build-arg REPO="$REPO" --build-arg CACHEBUST="$BUILD_REV" --build-arg LOCKHASH="$LOCKHASH" --build-arg CLAUDE_WEEK="$(date +%G%V)" -t qisuo-server .
-build_quiet "DSH" --target dsh --build-arg REPO="$REPO" --build-arg CACHEBUST="$BUILD_REV" --build-arg LOCKHASH="$LOCKHASH" -t qisuo-dsh .
+BUILD_REV=${REV:-refs/heads/main}
+CACHE_KEY=$BUILD_REV
+if (( ! AUTO )); then
+  # 手动安装不依赖宿主机的 git
+  CACHE_KEY=$(date +%s)
+fi
+say "下载最新的栖所并构建…"
+build_quiet "栖所" --build-arg REPO="$REPO" --build-arg REF="$BUILD_REV" --build-arg CACHEBUST="$CACHE_KEY" --build-arg CLAUDE_WEEK="$(date +%G%V)" -t qisuo-server .
+build_quiet "DSH" --target dsh --build-arg REPO="$REPO" --build-arg REF="$BUILD_REV" --build-arg CACHEBUST="$CACHE_KEY" -t qisuo-dsh .
 $SUDO docker run --rm --network none qisuo-dsh dsh --profile acp --help >/dev/null
 
 CHROME_ENV=""
 if [ "$CHROME" = "y" ]; then
+  if (( ! AUTO )); then
   say "装他的浏览器（第一次要几分钟）…"
   mkdir -p chrome "$DIR/chrome-profile"
   RAW="https://raw.githubusercontent.com/zhouyesyes/Dwellingplace/main/deploy/qisuo-server/chrome"
@@ -141,11 +203,22 @@ if [ "$CHROME" = "y" ]; then
   # 不开任何端口：只有栖所服务器在内部网络里能连到它
   $SUDO docker run -d --name qisuo-chrome --restart unless-stopped --network qisuo-net \
     --memory 1500m --shm-size 512m -v "$DIR/chrome-profile:/profile" qisuo-chrome >/dev/null
+  fi
   CHROME_ENV="-e CHROME_URL=http://qisuo-chrome:9224 -e CHROME_CTL_URL=http://qisuo-chrome:9225 -e CHROME_PROFILE=/chrome-profile -v $DIR/chrome-profile:/chrome-profile"
 else
-  $SUDO docker rm -f qisuo-chrome >/dev/null 2>&1 || true
+  (( AUTO )) || $SUDO docker rm -f qisuo-chrome >/dev/null 2>&1 || true
 fi
 
+if (( AUTO )); then
+  CLAUDE_ENV=""
+  if [[ $CLAUDE == y && -s claude.env ]]; then
+    for f in claude.env memory.env routine.env; do
+      if [[ -s $f ]]; then CLAUDE_ENV+=" --env-file $DIR/$f"; fi
+    done
+  fi
+  CODEX_ENV=""
+  if [[ -s codex.env ]]; then CODEX_ENV="--env-file $DIR/codex.env"; fi
+else
 # 工作间已经拆掉了：以前装过的话，把它的容器、镜像、内部网络一起拿掉（文件夹留着，删不删你定，见 docs/worklog.md）
 $SUDO docker rm -f qisuo-codex qisuo-codex-gate >/dev/null 2>&1 || true
 $SUDO docker rmi qisuo-codex qisuo-codex-gate >/dev/null 2>&1 || true
@@ -287,14 +360,17 @@ else
 fi
 
 # 仓库执行单独隔离。先验证 Bubblewrap，再替换主容器。
+fi
 say "检查 Codex 仓库执行环境…"
 # Bubblewrap 要在自己的 PID 命名空间里挂载 proc，Docker 的路径遮蔽会拦住它。
 WORKER_SECURITY=(--security-opt seccomp=unconfined --security-opt no-new-privileges --security-opt systempaths=unconfined)
 if [ -r /sys/module/apparmor/parameters/enabled ] && grep -q '^Y' /sys/module/apparmor/parameters/enabled; then
+  if (( ! AUTO )); then
   need apparmor_parser
   # Ubuntu 的 unprivileged_userns 规则需要一个显式声明 userns 的专用 profile。
   printf '%s\n' 'profile qisuo-codex-worker flags=(unconfined) { userns, }' | $SUDO tee /etc/apparmor.d/qisuo-codex-worker >/dev/null
   $SUDO apparmor_parser -r /etc/apparmor.d/qisuo-codex-worker
+  fi
   WORKER_SECURITY+=(--security-opt apparmor=qisuo-codex-worker)
 fi
 if ! $SUDO docker run --rm --network none "${WORKER_SECURITY[@]}" --entrypoint bwrap qisuo-server \
@@ -308,7 +384,35 @@ if [ ! -e "$DIR/codex-workspaces" ] && [ -d "$DIR/data/codex-chat-work" ]; then
 fi
 mkdir -p "$DIR/codex-workspaces" "$DIR/codex-worker-ipc/git"
 chmod 700 "$DIR/codex-workspaces" "$DIR/codex-worker-ipc" "$DIR/codex-worker-ipc/git"
-$SUDO docker rm -f qisuo-codex-worker >/dev/null 2>&1 || true
+# 自动切换时先留存旧容器，失败按相反顺序恢复。
+services=(qisuo-server qisuo-dsh qisuo-codex-preview qisuo-codex-worker)
+rollback() {
+  trap - EXIT INT TERM
+  set +e
+  echo "新版未通过检查，恢复旧容器"
+  for name in qisuo-codex-worker qisuo-codex-preview qisuo-dsh qisuo-server; do
+    if docker container inspect "$name.previous" >/dev/null 2>&1; then
+      docker rm -f "$name" >/dev/null 2>&1
+      docker rename "$name.previous" "$name" && docker start "$name"
+    fi
+  done
+  exit 1
+}
+if (( AUTO )); then
+  for name in "${services[@]}"; do
+    docker container inspect "$name" >/dev/null
+    if docker container inspect "$name.previous" >/dev/null 2>&1; then
+      echo "存在未完成的切换 $name.previous，请先检查容器"; exit 1
+    fi
+  done
+  trap rollback EXIT
+  trap 'exit 1' INT TERM
+  for name in "${services[@]}"; do
+    docker rename "$name" "$name.previous"
+    docker stop "$name.previous" >/dev/null
+  done
+fi
+(( AUTO )) || $SUDO docker rm -f qisuo-codex-worker >/dev/null 2>&1 || true
 rm -f "$DIR/codex-worker-ipc/codex.sock" "$DIR/codex-worker-ipc/git/git.sock"
 $SUDO docker run -d --name qisuo-codex-worker --restart unless-stopped --init \
   "${WORKER_SECURITY[@]}" --pids-limit 384 --shm-size 256m \
@@ -329,7 +433,7 @@ fi
 say "启动独立 Chromium 截图服务…"
 mkdir -p "$DIR/codex-previews"
 chmod 700 "$DIR/codex-previews"
-$SUDO docker rm -f qisuo-codex-preview >/dev/null 2>&1 || true
+(( AUTO )) || $SUDO docker rm -f qisuo-codex-preview >/dev/null 2>&1 || true
 rm -f "$DIR/codex-previews/preview.sock"
 if $SUDO docker run -d --name qisuo-codex-preview --restart unless-stopped --init --network none \
   --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp:rw,nosuid,nodev,size=256m \
@@ -340,16 +444,18 @@ if $SUDO docker run -d --name qisuo-codex-preview --restart unless-stopped --ini
     sleep 1
   done
   if ! $SUDO docker exec qisuo-codex-preview node /app/codex-preview.mjs --check; then
+    if (( AUTO )); then exit 1; fi
     say "Chromium 截图自检没通过，继续更新栖所；截图功能可能暂时不可用。"
   fi
 else
+    if (( AUTO )); then exit 1; fi
   say "Chromium 截图服务没启动，继续更新栖所。"
 fi
 
 say "启动…"
 # DSH 只通过 Unix socket 收消息。工作文件放内存，结束这轮后清掉。
 $SUDO docker volume create qisuo-dsh-ipc >/dev/null
-$SUDO docker rm -f qisuo-dsh >/dev/null 2>&1 || true
+(( AUTO )) || $SUDO docker rm -f qisuo-dsh >/dev/null 2>&1 || true
 $SUDO docker run -d --name qisuo-dsh --restart unless-stopped --init --read-only \
   --network bridge --cap-drop ALL --security-opt no-new-privileges --memory 768m --pids-limit 128 \
   --tmpfs /tmp:rw,nosuid,nodev,size=128m -v qisuo-dsh-ipc:/dsh-ipc qisuo-dsh >/dev/null
@@ -359,7 +465,7 @@ for _ in $(seq 1 10); do
   sleep 1
 done
 [ -n "$dsh_ready" ] || { say "DSH 没启动起来，现有栖所主容器还在运行。"; exit 1; }
-$SUDO docker rm -f qisuo-server >/dev/null 2>&1 || true
+(( AUTO )) || $SUDO docker rm -f qisuo-server >/dev/null 2>&1 || true
 $SUDO docker network rm codex-int >/dev/null 2>&1 || true # 旧的栖所服务器也连着它，拿掉服务器以后才删得掉
 MUSI_DOORBELL_ENV=()
 [ ! -s "$DIR/musi-doorbell.env" ] || MUSI_DOORBELL_ENV=(--env-file "$DIR/musi-doorbell.env")
@@ -372,11 +478,24 @@ $SUDO docker run -d --name qisuo-server --restart unless-stopped --network qisuo
 
 ok=""
 for _ in $(seq 1 20); do
-  if curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then ok=1; break; fi
+  if curl -fsS --max-time 5 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then ok=1; break; fi
   sleep 2
 done
 [ -n "$ok" ] || { say "没启动起来，看看日志："; $SUDO docker logs --tail 30 qisuo-server; exit 1; }
 
+if (( AUTO )); then
+  curl -fsS --max-time 10 "http://127.0.0.1:$PORT/" >/dev/null
+  printf '%s\n' "$REV" > .deployed.new
+  mv .deployed.new .deployed
+  trap - EXIT INT TERM
+  for name in "${services[@]}"; do
+    old=$(docker inspect -f '{{.Image}}' "$name.previous")
+    docker rm "$name.previous" >/dev/null
+    if [[ $(docker image inspect -f '{{len .RepoTags}}' "$old") == 0 ]]; then docker image rm "$old" >/dev/null 2>&1 || true; fi
+  done
+  say "已上线 $REV"
+  exit 0
+fi
 say "试试从这台服务器连 OpenRouter…"
 code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 "http://127.0.0.1:$PORT/p/$TOKEN/openrouter/v1/models" || true)
 if [ "$code" = "200" ]; then echo "  连得上 ✓"; else echo "  没连上（返回 $code）。网页照样能用，API 转发可能不行，把这句截图给我。"; fi
