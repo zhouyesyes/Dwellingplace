@@ -9,7 +9,7 @@ import MapIcon from "./MapIcon.vue";
 import Sheet from "../Sheet.vue";
 import { markdown, offsets, selectText, splitText, toggleMark, render } from "../../lib/mapText.js";
 const selected = ref(null), editing = ref(null), scope = ref(-1), menu = ref(false), position = ref({});
-const props = defineProps({ title: String, modelValue: String, outline: Boolean, fresh: Boolean });
+const props = defineProps({ noteId:String, title: String, modelValue: String, outline: Boolean, fresh: Boolean });
 const emit = defineEmits(["update:modelValue", "update:title", "save"]);
 const canvas = ref(), active = ref(-1), panel = ref("");
 const zoom = defineModel("zoom",{ type:Number, default:1 });
@@ -554,7 +554,7 @@ watch(editing, (id, previous, cleanup) => {
 let revealTimer;
 function checkViewport() { fit(true); }
 function fit(onlyChanges = false) {
-  if (!canvas.value) return;
+  if (!canvas.value || paused) return;
   const view = mapViewport(window.visualViewport || {
     width:innerWidth,height:innerHeight,offsetTop:0,offsetLeft:0
   },keyboard?.boundingRect);
@@ -574,7 +574,102 @@ function fit(onlyChanges = false) {
     }, 100);
   } else nextTick(revealCaret);
 }
+// 位置仅存在这台设备，按文件区分。只在离开时测量，滚动中不遍历长文档。
+const placeKey = props.noteId && "bench-place:" + props.noteId;
+const mode = () => props.outline ? "outline" : down.value ? "down" : "right";
+function savePlace() {
+  const el = canvas.value;
+  if (!placeKey || !el?.clientHeight || !drawing.value) return;
+  const view = el.getBoundingClientRect();
+  const box = drawing.value.getBoundingClientRect();
+  const place = { mode:mode(), x:view.left-box.left, y:view.top-box.top,
+    scope:scope.value, folded:[...folded.value] };
+  if (props.outline) {
+    // 记录第一条可见条目和条目内偏移，换屏宽后仍能回到这一段。
+    const rows = drawing.value.children;
+    let lo = 0, hi = rows.length;
+    while (lo < hi) {
+      const mid = (lo+hi) >>> 1;
+      if (rows[mid].getBoundingClientRect().bottom <= view.top) lo = mid+1;
+      else hi = mid;
+    }
+    if (rows[lo]) {
+      place.row = Number(rows[lo].firstElementChild.dataset.node);
+      place.offset = view.top-rows[lo].getBoundingClientRect().top;
+    }
+  }
+  try { localStorage.setItem(placeKey,JSON.stringify(place)); } catch {}
+}
+function readPlace() {
+  if (!placeKey) return;
+  try {
+    const p = JSON.parse(localStorage.getItem(placeKey));
+    if (p?.mode !== mode() || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
+    if (Array.isArray(p.folded)) folded.value = new Set(p.folded.filter(id => get(id)?.children.length));
+    if (!props.outline && Number.isInteger(p.scope) && get(p.scope)) scope.value = p.scope;
+    return p;
+  } catch {}
+}
+const initialPlace = readPlace();
+function restorePlace(p) {
+  const el = canvas.value;
+  if (!el) return;
+  if (!p) return center(-1);
+  const view = el.getBoundingClientRect();
+  const box = drawing.value.getBoundingClientRect();
+  const row = props.outline && Number.isInteger(p.row) && field(p.row)?.closest(".branch");
+  const y = row && Number.isFinite(p.offset)
+    ? row.getBoundingClientRect().top + Math.min(p.offset,row.offsetHeight-1)
+    : box.top + p.y;
+  el.scrollBy(box.left+p.x-view.left,y-view.top);
+}
+
+// 切后台先收好未结束的输入法文字，再让笔记的隐藏事件落盘。
+let paused;
+function pauseEditor() {
+  if (paused) return;
+  cancelDrag?.();
+  finishGesture();
+  tap = touchButton = null;
+  suppressTap = false;
+  clearTimeout(revealTimer);
+  savePlace();
+  paused = {};
+  const id = editing.value;
+  if (id === null) return;
+  const el = field(id);
+  if (!el) return;
+  if (el.composing) {
+    el.composing = false;
+    input({target:el},get(id));
+  }
+  if (id < 0) save();
+  const selection = el.contains(window.getSelection()?.anchorNode) ? offsets(el) : [];
+  paused = { id, label:markdown(el), selection };
+}
+function resumeEditor() {
+  if (!paused || document.hidden) return;
+  const state = paused;
+  paused = null;
+  fit();
+  const el = state.id == null ? null : field(state.id);
+  if (!el || menu.value || markdown(el) !== state.label || get(state.id)?.label !== state.label) return;
+  if (document.activeElement !== document.body && document.activeElement !== el) return;
+  focus(state.id,...state.selection);
+  if (document.activeElement !== el) editing.value = null;
+}
+function visibility() {
+  if (document.hidden) pauseEditor();
+  else resumeEditor();
+}
+const lifecycle = new AbortController();
 onMounted(() => {
+  const options = { signal:lifecycle.signal, capture:true };
+  document.addEventListener("visibilitychange",visibility,options);
+  window.addEventListener("pagehide",pauseEditor,options);
+  window.addEventListener("pageshow",resumeEditor,options);
+  window.addEventListener("blur",pauseEditor,{signal:lifecycle.signal});
+  window.addEventListener("focus",resumeEditor,{signal:lifecycle.signal});
   observer = new ResizeObserver(() => paintScale(pinch?.scale));
   observer.observe(drawing.value);
   paintScale();
@@ -584,10 +679,12 @@ onMounted(() => {
   window.visualViewport?.addEventListener("scroll",fit);
   window.addEventListener("resize",fit);
   window.addEventListener("scroll",fit);
-  nextTick(()=>center(-1));
-  if (props.fresh) { focus(-1,0,props.title.length); }
+  nextTick(()=>restorePlace(initialPlace));
+  if (props.fresh && !initialPlace) { focus(-1,0,props.title.length); }
 });
 onBeforeUnmount(() => {
+  lifecycle.abort();
+  if (!paused) savePlace();
   cancelDrag?.();
   clearTimeout(revealTimer);
   observer.disconnect();

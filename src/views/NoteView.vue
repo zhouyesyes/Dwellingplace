@@ -108,7 +108,7 @@ async function remove() {
 
     <input v-if="!note.mindMap" ref="titleEl" v-model="titleText" class="title" placeholder="标题" enterkeyhint="done" @blur="saveTitle" @keydown.enter.prevent="$event.target.blur()" />
 
-    <MindMap v-if="note.mindMap" :key="id" v-model="text" v-model:title="titleText" :outline="outline" v-model:down="down" v-model:zoom="zoom" :fresh="!!route.query.fresh" @save="saveTitle" />
+    <MindMap v-if="note.mindMap" :key="id" :note-id="id" v-model="text" v-model:title="titleText" :outline="outline" v-model:down="down" v-model:zoom="zoom" :fresh="!!route.query.fresh" @save="saveTitle" />
     <textarea v-else-if="editing" ref="body" v-model="text" v-auto-grow class="body" placeholder="写点什么…" @blur="flushNote(id)" />
     <div v-else class="body read" @click="startEdit">{{ text }}<span v-if="!text" class="ph">点一下开始写…</span></div>
 

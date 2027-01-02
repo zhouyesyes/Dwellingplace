@@ -5,6 +5,11 @@ import MapIcon from "./MapIcon.vue";
 import { vMapText, markdown, render } from "../../lib/mapText.js";
 const { folded, keys, input, startDrag, toggle, save, paste, before, outline, editing, pick, selected, insert } = inject("map");
 function finish(el) {
+  // 切到其他应用可能只有 blur，没有 compositionend。
+  if (el.composing) {
+    el.composing = false;
+    input({target:el},props.node);
+  }
   render(el,markdown(el));
   if (editing.value === props.node.id) editing.value = null;
   if (props.node.id < 0) save();
