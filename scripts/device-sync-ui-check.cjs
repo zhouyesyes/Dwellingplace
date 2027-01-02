@@ -189,7 +189,7 @@ const fs=require('node:fs'), os=require('node:os'), path=require('node:path'), h
     await a.locator(".devices summary").click();
     a.once('dialog',d=>d.accept());
     await a.locator('.device').filter({hasText:'我的平板'}).getByRole('button',{name:'撤销'}).click();
-    await until(()=>a.locator('.device').filter({hasText:'我的平板'}).innerText().then(s=>s.includes('已撤销')));
+    await until(()=>a.locator('.device').filter({hasText:'我的平板'}).count().then(n=>n===0));
     await b.evaluate(async()=>{await(await import('/src/lib/sync.js')).syncNow();});
     assert(await b.evaluate(async()=>(await import('/src/lib/sync.js')).syncState.revoked));
     assert.equal(await b.evaluate(async()=>(await import('/src/lib/kv.js')).get('note:new')),'新设备离线内容');

@@ -70,15 +70,34 @@ function stableHash(meta) {
 }
 const stamp = (k, rev, h, val) => (k === "meta" && val !== undefined ? { rev, h, hs: stableHash(val) } : { rev, h });
 
+// Safari 有时只给出 Fetch is aborted。响应头返回后，读取正文也可能超时。
+let failures = 0;
+function transportError(e, stage, signal) {
+  const interrupted = signal?.aborted || /abort|timeout/i.test(e?.name + ' ' + e?.message);
+  if (!interrupted && !/failed to fetch|load failed|networkerror/i.test(e?.message)) return e;
+  const reason = signal?.reason?.name === 'TimeoutError' || e?.name === 'TimeoutError'
+    ? '超时' : interrupted ? '中断' : '连接失败';
+  return new Error(stage + reason + '，本地数据已保留，稍后自动重试。');
+}
 async function call(path, init = {}) {
-  const r = await fetch(syncState.url + path, { cache: "no-store", signal: AbortSignal.timeout(30_000), ...init,
-    headers: { ...init.headers, ...(credential ? { Authorization: `Bearer ${credential}` } : {}) },
-  });
+  const transfer = path.startsWith('/item?');
+  const stage = !transfer ? '检查云端更新' : init.method ? '上传数据' : '下载数据';
+  const signal = AbortSignal.timeout(transfer ? 180_000 : 30_000);
+  let r;
+  try {
+    r = await fetch(syncState.url + path, { cache: "no-store", signal, ...init,
+      headers: { ...init.headers, ...(credential ? { Authorization: `Bearer ${credential}` } : {}) },
+    });
+  } catch (e) { throw transportError(e, stage, signal); }
   if (r.status === 401) {
     if (credential) { syncState.revoked = true; syncState.on = false; clearInterval(pollTimer); }
     throw new Error(credential ? "这台设备凭证已失效或被撤销，请重新绑定；本地数据保留" : "旧同步已升级或口令不对，请到同步页面绑定；本地数据保留");
   }
-  return r;
+  const read = async format => {
+    try { return await r[format](); }
+    catch (e) { throw transportError(e, stage, signal); }
+  };
+  return { ok: r.ok, status: r.status, headers: r.headers, json: () => read('json'), blob: () => read('blob') };
 }
 const q = k => `k=${encodeURIComponent(k)}`;
 
@@ -178,7 +197,7 @@ async function* downloads(items, needed = () => true) {
       if (group.length && item.size > 4 * 1024 * 1024) break;
       group.push(item);
       i++;
-    } while (i < items.length && group.length < 4 && (group[0].size || 0) <= 4 * 1024 * 1024);
+    } while (i < items.length && group.length < (failures ? 1 : 4) && (group[0].size || 0) <= 4 * 1024 * 1024);
     const results = group.map(it => needed(it)
       ? fetchItem(it.k).catch(error => ({ error }))
       : null);
@@ -473,7 +492,9 @@ export function syncNow(force = false) {
   if (force) forceNext = true;
   if (running) return running;
   running = (async () => {
+    clearTimeout(pushTimer);
     syncState.busy = true;
+    syncState.error = "";
     syncState.updated = false;
     syncState.deferred = false;
     try {
@@ -503,8 +524,11 @@ export function syncNow(force = false) {
       syncState.busy = false;
       running = null;
       clearTimeout(lazyTimer);
-      if (forceNext) schedulePush(0);
-      else if (syncState.error || dirty.size > held.size || syncState.deferred) schedulePush(5000);
+      // 强制同步在拉取阶段失败时仍保留强制标记，但必须先退避，不能零延时循环。
+      failures = syncState.error ? Math.min(failures + 1, 3) : 0;
+      if (failures && syncState.on) schedulePush(5000 * 2 ** (failures - 1));
+      else if (forceNext && syncState.on) schedulePush(0);
+      else if (syncState.on && (dirty.size > held.size || syncState.deferred)) schedulePush(5000);
       else if (held.size) lazyTimer = setTimeout(() => syncNow(true), Math.max(1000, LAZY_MS - (Date.now() - heldSince)));
     }
   })();
@@ -553,6 +577,7 @@ async function beginSync() {
   }
   // 改鉴权方式时保留 seq、known、base 和待同步项，仍是原来那份云端数据。
   if (!conf.device && !attemptedMigration) conf = await migrateLegacy(conf);
+  failures = 0;
   credential = conf.device?.token || "";
   showBinding(conf);
   syncState.revoked = false;
@@ -570,7 +595,7 @@ async function beginSync() {
   }
   await saveDirty();
   clearInterval(pollTimer);
-  pollTimer = setInterval(() => { if (document.visibilityState === "visible") syncNow(); }, 20_000);
+  pollTimer = setInterval(() => { if (!failures && document.visibilityState === "visible") syncNow(); }, 20_000);
   if (started) return syncNow(true);
   started = true;
   // 回完一条就交

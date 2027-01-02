@@ -50,6 +50,26 @@ const assert = require('node:assert/strict');
   await sync(); await sync();
   assert(items.get('msgs:test').val.some(m=>m.id==='local'));
   assert(items.get('msgs:test').val.some(m=>m.text==='云端再次修改'));
+  // 模拟 Safari 在一次强制同步拉取期间中断，不能立即无限重试。
+  const interrupted = await page.evaluate(async () => {
+    const s = await import('/src/lib/sync.js');
+    const original = window.fetch;
+    let attempts = 0;
+    window.fetch = async (url, options) => {
+      if (!String(url).includes('/changes?')) return original(url, options);
+      attempts++;
+      throw new DOMException('Fetch is aborted', 'AbortError');
+    };
+    try {
+      await s.syncNow(true);
+      await new Promise(resolve => setTimeout(resolve, 350));
+      return { attempts, error: s.syncState.error, busy: s.syncState.busy };
+    } finally { window.fetch = original; }
+  });
+  assert.equal(interrupted.attempts, 1);
+  assert.match(interrupted.error, /检查云端更新中断/);
+  assert.equal(interrupted.busy, false);
+  await sync();
   failures = true; await set('retry','失败仍保留'); await sync();
   assert.equal(await get('retry'),'失败仍保留');
   assert(await page.evaluate(async ()=>(await import('/src/lib/sync.js')).syncState.pending>0));

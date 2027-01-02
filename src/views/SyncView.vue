@@ -43,7 +43,8 @@ const status = computed(() => {
   return syncState.lastAt ? '已同步' : '等待同步';
 });
 const lastSync = computed(() => {
-  if (!syncState.lastAt) return '联网后自动同步';
+  if (syncState.busy) return syncState.pending ? `${syncState.pending} 项待上传` : '正在核对本机与云端数据';
+  if (!syncState.lastAt) return syncState.error ? '尚未完成首次同步' : '联网后自动同步';
   const time = new Date(syncState.lastAt);
   const day = time.toDateString() === new Date(clock.value).toDateString() ? '今天' : time.toLocaleDateString('zh-CN');
   return '上次同步 · ' + day + ' ' + time.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
